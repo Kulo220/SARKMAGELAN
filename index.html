@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052106">
+  <link rel="stylesheet" href="style.css?v=202612052112">
 </head>
 <body>
 
@@ -105,6 +105,9 @@
             <label>Pour qui ?
               <select id="gain-goal"></select>
             </label>
+            <label id="gain-missions-wrap" hidden>Missions accomplies dans cette tâche
+              <input type="number" id="gain-missions" min="1" max="999" value="1" inputmode="numeric">
+            </label>
             <label>Note (optionnel)
               <input type="text" id="gain-note" maxlength="140" placeholder="ex : 2 rochers à 40 % de Quantainium">
             </label>
@@ -139,6 +142,8 @@
             <div class="seg" id="goal-kind-seg">
               <button type="button" data-kind="ship" class="active">🚀 Vaisseau</button>
               <button type="button" data-kind="mining">⛏ Minage</button>
+              <button type="button" data-kind="missions">📜 Missions</button>
+              <button type="button" data-kind="salvage">♻ Salvage</button>
               <button type="button" data-kind="money">¤ Montant libre</button>
             </div>
           </div>
@@ -187,6 +192,38 @@
             <div id="mg-plan"></div>
           </div>
 
+          <!-- Missions : type + nombre -->
+          <div id="goal-missions-panel" class="goal-panel" hidden>
+            <div class="row">
+              <label>Type de mission
+                <select id="ms-type">
+                  <option>Cargo planétaire</option>
+                  <option>Cargo stellaire</option>
+                  <option>Cargo interstellaire</option>
+                  <option>Livraison de colis</option>
+                  <option>Chasse de primes</option>
+                  <option>Mercenaire</option>
+                  <option>Contrat de salvage</option>
+                  <option>Contrat de minage</option>
+                  <option>Investigation</option>
+                  <option value="__other">Autre…</option>
+                </select>
+              </label>
+              <label id="ms-other-wrap" hidden>Nom du type
+                <input type="text" id="ms-other" maxlength="40" placeholder="ex : Escorte">
+              </label>
+              <label>Nombre de missions
+                <input type="number" id="ms-count" min="1" max="999" value="10" inputmode="numeric">
+              </label>
+            </div>
+            <p class="muted small">Pour faire avancer l'objectif : dans « Tâche effectuée », choisis cet objectif dans « Pour qui ? » et indique combien de missions la tâche représente.</p>
+          </div>
+
+          <!-- Salvage : montant à générer -->
+          <div id="goal-salvage-panel" class="goal-panel" hidden>
+            <p class="muted small">L'objectif compte <strong>automatiquement</strong> l'argent de toutes les tâches dont l'activité est « Salvage », enregistrées à partir d'aujourd'hui (pour un objectif perso : seulement les tiennes). Indique le montant à générer ci-dessous.</p>
+          </div>
+
           <!-- Formulaire commun -->
           <form id="goal-form">
             <div class="goal-form-body">
@@ -197,7 +234,7 @@
                 <label>Titre
                   <input type="text" id="goal-title" maxlength="80" placeholder="ex : Anvil Carrack">
                 </label>
-                <label>Montant à atteindre (aUEC)
+                <label id="goal-target-wrap"><span id="goal-target-label">Montant à atteindre (aUEC)</span>
                   <input type="text" id="goal-target" placeholder="Prix repris du vaisseau choisi" inputmode="decimal" readonly class="locked">
                 </label>
                 <label class="check perso-check"><input type="checkbox" id="goal-personal"> <span><strong>👤 Objectif personnel</strong> : il est pour moi. Les autres le voient et peuvent me faire des dons, mais seul moi peux le valider.</span></label>
@@ -474,6 +511,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052106"></script>
+  <script type="module" src="app.js?v=202612052112"></script>
 </body>
 </html>

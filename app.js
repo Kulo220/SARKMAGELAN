@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052106';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052106';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052106';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052112';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052112';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052112';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -418,8 +418,23 @@ window.__who = (id) => who(id);
 
 const sum = (arr) => arr.reduce((s, g) => s + Number(g.amount), 0);
 
+const isCount = (goal) => goal.kind === 'missions';
+/** Tâches qui alimentent un objectif (salvage : automatique par activité et date) */
+function goalGains(goal) {
+  if (goal.kind === 'salvage') {
+    const since = goal.details?.since || (goal.created_at || '').slice(0, 10);
+    return state.gains.filter((g) => g.goal_id === goal.id || (g.activity === 'Salvage' && g.earned_on >= since
+      && (!goal.personal || g.player_id === goal.created_by)));
+  }
+  return state.gains.filter((g) => g.goal_id === goal.id);
+}
 function goalProgress(goal) {
-  const gains = state.gains.filter((g) => g.goal_id === goal.id);
+  const gains = goalGains(goal);
+  if (isCount(goal)) {
+    const parts = gains.map((g) => ({ player_id: g.player_id, amount: Math.max(1, Number(g.missions) || 1) }));
+    const collected = sum(parts);
+    return { collected, pct: Math.min(100, (collected / goal.target) * 100), contributors: totalsByPlayer(parts), pending: [], pendingTotal: 0 };
+  }
   const contribs = (state.contribs || []).filter((c) => c.goal_id === goal.id);
   const confirmed = contribs.filter((c) => c.status === 'confirmed');
   const pending = contribs.filter((c) => c.status === 'pending');
@@ -464,15 +479,16 @@ function renderSelects() {
   const goalSel = $('#gain-goal');
   let prevGoal = goalSel.value;
   if (!prevGoal) { try { prevGoal = localStorage.getItem('gain-target') || 'personal'; } catch { prevGoal = 'personal'; } }
-  const active = state.goals.filter((g) => !g.completed && !g.personal);
-  const minePerso = state.goals.filter((g) => !g.completed && g.personal && isOwner(g));
-  const othersPerso = state.goals.filter((g) => !g.completed && g.personal && !isOwner(g));
+  const active = state.goals.filter((g) => !g.completed && !g.personal && g.kind !== 'salvage');
+  const minePerso = state.goals.filter((g) => !g.completed && g.personal && isOwner(g) && g.kind !== 'salvage');
+  const othersPerso = state.goals.filter((g) => !g.completed && g.personal && !isOwner(g) && !isCount(g) && g.kind !== 'salvage');
   goalSel.innerHTML = `<option value="personal">👤 Gain personnel (pour moi, pas pour le groupe)</option>
     <option value="pot">🏦 Cagnotte du groupe (aucun objectif précis)</option>` +
-    (minePerso.length ? `<optgroup label="Mes objectifs perso">${minePerso.map((g) => `<option value="${g.id}">👤 ${esc(g.title)}</option>`).join('')}</optgroup>` : '') +
-    (active.length ? `<optgroup label="Contribuer à un projet du groupe">${active.map((g) => `<option value="${g.id}">🎯 ${esc(g.title)}</option>`).join('')}</optgroup>` : '') +
+    (minePerso.length ? `<optgroup label="Mes objectifs perso">${minePerso.map((g) => `<option value="${g.id}">${isCount(g) ? '📜' : '👤'} ${esc(g.title)}</option>`).join('')}</optgroup>` : '') +
+    (active.length ? `<optgroup label="Contribuer à un projet du groupe">${active.map((g) => `<option value="${g.id}">${isCount(g) ? '📜' : '🎯'} ${esc(g.title)}</option>`).join('')}</optgroup>` : '') +
     (othersPerso.length ? `<optgroup label="🎁 Faire un don à… (objectif perso d'un autre joueur)">${othersPerso.map((g) => `<option value="${g.id}">🎁 ${esc(pseudo(g.created_by))} — ${esc(g.title)}</option>`).join('')}</optgroup>` : '');
   goalSel.value = ['personal', 'pot'].includes(prevGoal) || [...active, ...minePerso, ...othersPerso].some((g) => String(g.id) === prevGoal) ? prevGoal : 'personal';
+  updateMissionsField();
 
   // filtre historique
   const histSel = $('#history-player');
@@ -523,6 +539,9 @@ function goalCard(goal, { compact = false } = {}) {
   const reached = collected >= goal.target;
   const remaining = Math.max(0, goal.target - collected);
   const k = KIND[goal.kind] || KIND.money;
+  const unit = isCount(goal) ? (goal.target > 1 ? 'missions' : 'mission') : 'aUEC';
+  const extra = goal.kind === 'missions' && goal.details?.mission_type ? `<div class="goal-detail">📜 ${esc(goal.details.mission_type)}</div>`
+    : goal.kind === 'salvage' ? `<div class="goal-detail">♻ Compte les tâches Salvage depuis le ${prettyDate(goal.details?.since || (goal.created_at || '').slice(0, 10))}${goal.personal ? ' (les tiennes)' : ''}</div>` : '';
   const imgUrl = safeUrl(goal.image_url);
   const img = imgUrl
     ? `<div class="goal-img"><img src="${esc(imgUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-goal-img="${goal.id}"><span class="goal-badge">${k.label}</span></div>`
@@ -537,12 +556,12 @@ function goalCard(goal, { compact = false } = {}) {
       💰 Vente : ${esc(d.sell || '—')}${d.refined ? ` · ${String(d.refined).replace('.', ',')} SCU` : ''}
     </div>` : '';
   const chips = contributors.slice(0, compact ? 3 : 6)
-    .map((c) => `<span class="chip">${who(c.id, false)} · ${fmt(c.total)}</span>`).join('');
+    .map((c) => `<span class="chip">${who(c.id, false)} · ${fmt(c.total)}${isCount(goal) ? '' : ''}</span>`).join('');
   let actions = '';
   if (!compact && !goal.personal) {
     actions = `
     <div class="goal-actions">
-      <button class="btn btn-sm" data-act="toggle" data-id="${goal.id}">${goal.completed ? 'Réactiver' : '✓ Acheté / terminé'}</button>
+      <button class="btn btn-sm" data-act="toggle" data-id="${goal.id}">${goal.completed ? 'Réactiver' : goal.kind === 'ship' ? '✓ Acheté / terminé' : '✓ Terminé'}</button>
       <button class="btn btn-sm btn-ghost" data-act="del-goal" data-id="${goal.id}">Supprimer</button>
     </div>`;
   } else if (!compact && isOwner(goal)) {
@@ -552,7 +571,7 @@ function goalCard(goal, { compact = false } = {}) {
         <span><button class="btn btn-sm" data-act="confirm-don" data-id="${c.id}" title="J'ai bien reçu l'argent en jeu">✓ Reçu</button>
         <button class="icon-btn" data-act="reject-don" data-id="${c.id}" title="Refuser / pas reçu">✕</button></span></div>`).join('')}</div>` : ''}
     <div class="goal-actions">
-      ${goal.completed ? '' : `<button class="btn btn-sm" data-act="own-add" data-id="${goal.id}">＋ Mon argent</button>`}
+      ${goal.completed || isCount(goal) || goal.kind === 'salvage' ? '' : `<button class="btn btn-sm" data-act="own-add" data-id="${goal.id}">＋ Mon argent</button>`}
       <button class="btn btn-sm" data-act="toggle" data-id="${goal.id}">${goal.completed ? 'Réactiver' : '✓ Terminé'}</button>
       <button class="btn btn-sm btn-ghost" data-act="del-goal" data-id="${goal.id}">Supprimer</button>
     </div>`;
@@ -561,7 +580,9 @@ function goalCard(goal, { compact = false } = {}) {
     ${myPending.length ? `<div class="don-wait">⏳ Ton don de ${fmt(sum(myPending))} aUEC attend la confirmation de ${esc(pseudo(goal.created_by))}
       <button class="icon-btn" data-act="cancel-don" data-id="${myPending[0].id}" title="Annuler mon don">✕</button></div>` : ''}
     <div class="goal-actions">
-      ${goal.completed ? '<span class="muted small">Objectif terminé par son propriétaire.</span>' : `<button class="btn btn-sm" data-act="donate" data-id="${goal.id}">🎁 Faire un don</button>`}
+      ${goal.completed ? '<span class="muted small">Objectif terminé par son propriétaire.</span>'
+        : isCount(goal) || goal.kind === 'salvage' ? '<span class="muted small">Objectif perso : seul son propriétaire le fait avancer.</span>'
+        : `<button class="btn btn-sm" data-act="donate" data-id="${goal.id}">🎁 Faire un don</button>`}
     </div>`;
   }
   return `
@@ -569,10 +590,10 @@ function goalCard(goal, { compact = false } = {}) {
       ${img}
       <div class="goal-body">
         <div class="goal-title">${esc(goal.title)}</div>
-        ${ownerBadge}${detail}${shipDetail}
+        ${ownerBadge}${detail}${shipDetail}${extra}
         <div class="goal-progress"><span style="width:${pct}%"></span></div>
-        <div class="goal-nums"><span><strong>${fmt(collected)}</strong> / ${fmt(goal.target)} aUEC</span><span class="goal-pct">${Math.floor(pct)} %</span></div>
-        <div class="goal-remaining">${reached ? '🎉 Objectif atteint !' : `Reste ${fmt(remaining)} aUEC`}${pendingTotal ? ` <span class="muted">· ${fmt(pendingTotal)} en attente</span>` : ''}</div>
+        <div class="goal-nums"><span><strong>${fmt(collected)}</strong> / ${fmt(goal.target)} ${unit}</span><span class="goal-pct">${Math.floor(pct)} %</span></div>
+        <div class="goal-remaining">${reached ? '🎉 Objectif atteint !' : `Reste ${fmt(remaining)} ${unit}`}${pendingTotal ? ` <span class="muted">· ${fmt(pendingTotal)} en attente</span>` : ''}</div>
         ${chips ? `<div class="goal-contrib">${chips}</div>` : ''}
         ${compact ? '' : contribList(goal)}
         ${actions}
@@ -583,9 +604,9 @@ function goalCard(goal, { compact = false } = {}) {
 /** Liste dépliable de toutes les contributions d'un objectif (supprimables par tous) */
 function contribList(goal) {
   const items = [
-    ...state.gains.filter((g) => g.goal_id === goal.id).map((g) => ({
+    ...goalGains(goal).map((g) => ({
       type: 'gain', id: g.id, who: g.player_id, amount: g.amount, date: g.earned_on,
-      label: g.task || g.activity || 'Tâche',
+      label: (g.task || g.activity || 'Tâche') + (isCount(goal) ? ` · ${Math.max(1, Number(g.missions) || 1)} mission${(Number(g.missions) || 1) > 1 ? 's' : ''}` : ''),
     })),
     ...(state.contribs || []).filter((c) => c.goal_id === goal.id && c.status !== 'rejected').map((c) => ({
       type: 'contrib', id: c.id, who: c.from_id, amount: c.amount, date: (c.created_at || '').slice(0, 10),
@@ -674,6 +695,13 @@ const fmtDuration = (min) => {
 };
 const hhmm = (t) => (t ? String(t).slice(0, 5) : '');
 
+function updateMissionsField() {
+  const v = $('#gain-goal').value;
+  const g = /^\d+$/.test(v) ? goalById(Number(v)) : null;
+  $('#gain-missions-wrap').hidden = !(g && isCount(g));
+}
+$('#gain-goal').addEventListener('change', updateMissionsField);
+
 function updateGainHint() {
   const min = minutesBetween($('#gain-start').value, $('#gain-end').value);
   const amount = parseAmount($('#gain-amount').value);
@@ -719,7 +747,16 @@ $('#gain-form').addEventListener('submit', async (e) => {
     note: $('#gain-note').value.trim() || null,
   };
   if (personal) row.personal = true;
+  if (targetGoal && isCount(targetGoal)) {
+    const n = parseInt($('#gain-missions').value, 10);
+    if (!(n >= 1 && n <= 999)) { btn.disabled = false; return toast('Nombre de missions invalide (1 à 999)', true); }
+    row.missions = n;
+  }
   let { error } = await sb.from('gains').insert(row);
+  if (error && row.missions && /missions/i.test(error.message)) {
+    btn.disabled = false;
+    return toast('La base doit être mise à jour pour les objectifs de missions (script SQL dans le chat).', true);
+  }
   let warn = '';
   if (error && personal && /personal/i.test(error.message)) {
     btn.disabled = false;
@@ -747,8 +784,9 @@ $('#gain-form').addEventListener('submit', async (e) => {
   }
   btn.disabled = false;
   ['#gain-amount', '#gain-note', '#gain-task', '#gain-start', '#gain-end'].forEach((sel) => { $(sel).value = ''; });
+  $('#gain-missions').value = '1';
   updateGainHint();
-  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)} 💰${warn}`, !!warn);
+  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)}${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${warn}`, !!warn);
   await loadAll();
 });
 
@@ -948,6 +986,8 @@ const KIND = {
   ship: { label: 'Vaisseau', sym: '🚀', hint: 'Choisis un vaisseau dans la liste ci-dessus : le prix en jeu est repris automatiquement.', ph: 'ex : Anvil Carrack' },
   mining: { label: 'Minage', sym: '⛏', hint: 'Titre et montant calculés à partir du plan de minage ci-dessus (modifiables).', ph: 'ex : 32 SCU de Quantainium' },
   money: { label: 'Objectif', sym: '¤', hint: 'Donne un titre et le montant à atteindre.', ph: 'ex : Fonds pour le prochain vaisseau' },
+  missions: { label: 'Missions', sym: '📜', hint: 'Choisis le type et le nombre de missions ci-dessus : le titre se remplit tout seul.', ph: 'ex : 12 missions de cargo planétaire' },
+  salvage: { label: 'Salvage', sym: '♻', hint: 'Indique le montant à générer en salvage.', ph: 'ex : Générer 130 000 aUEC en salvage' },
 };
 
 function setGoalKind(kind) {
@@ -956,6 +996,10 @@ function setGoalKind(kind) {
   $$('#goal-kind-seg button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
   $('#goal-ship-panel').hidden = kind !== 'ship';
   $('#goal-mining-panel').hidden = kind !== 'mining';
+  $('#goal-missions-panel').hidden = kind !== 'missions';
+  $('#goal-salvage-panel').hidden = kind !== 'salvage';
+  $('#goal-target-wrap').hidden = kind === 'missions';
+  $('#goal-target-label').textContent = kind === 'salvage' ? 'Montant à générer en salvage (aUEC)' : 'Montant à atteindre (aUEC)';
   $('#goal-target').readOnly = kind === 'ship';
   $('#goal-target').classList.toggle('locked', kind === 'ship');
   $('#goal-pick-hint').textContent = KIND[kind].hint;
@@ -966,7 +1010,26 @@ function setGoalKind(kind) {
   clearPickedShip();
   if (kind === 'ship') initShipCatalog();
   if (kind === 'mining') initMiningGoal();
+  if (kind === 'missions') updateMissionsTitle();
 }
+
+// ---- objectif « missions »
+const missionType = () => ($('#ms-type').value === '__other' ? $('#ms-other').value.trim() : $('#ms-type').value);
+function updateMissionsTitle() {
+  $('#ms-other-wrap').hidden = $('#ms-type').value !== '__other';
+  const n = Math.max(1, Math.min(999, parseInt($('#ms-count').value, 10) || 0));
+  const t = missionType();
+  $('#goal-title').value = t ? `${n} mission${n > 1 ? 's' : ''} de ${t.toLowerCase()}` : '';
+}
+['#ms-type', '#ms-other', '#ms-count'].forEach((sel) => $(sel).addEventListener('input', updateMissionsTitle));
+// ---- objectif « salvage » : titre proposé à partir du montant
+$('#goal-target').addEventListener('input', () => {
+  if (state.goalKind !== 'salvage') return;
+  const v = parseAmount($('#goal-target').value);
+  const t = $('#goal-title');
+  if (!t.value || t.dataset.auto === '1') { t.value = v > 0 ? `Générer ${fmt(v)} aUEC en salvage` : ''; t.dataset.auto = '1'; }
+});
+$('#goal-title').addEventListener('input', () => { $('#goal-title').dataset.auto = ''; });
 $$('#goal-kind-seg button').forEach((b) => b.addEventListener('click', () => setGoalKind(b.dataset.kind)));
 
 function clearPickedShip() {
@@ -1449,7 +1512,12 @@ $('#goal-form').addEventListener('submit', async (e) => {
   if (kind === 'ship' && !ship) return toast('Choisis un vaisseau dans la liste', true);
   if (kind === 'mining' && !state.goalDetails) return toast('Choisis un minerai et une quantité', true);
   const v = ship ? shipGoalValues(ship) : null;
-  const target = ship ? v.target : parseAmount($('#goal-target').value);
+  let target = ship ? v.target : parseAmount($('#goal-target').value);
+  if (kind === 'missions') {
+    target = parseInt($('#ms-count').value, 10);
+    if (!(target >= 1 && target <= 999)) return toast('Nombre de missions invalide (1 à 999)', true);
+    if (!missionType()) return toast('Indique le type de mission', true);
+  }
   if (!target || target <= 0) return toast('Montant invalide (ex : 34M, 2500000)', true);
   const title = ($('#goal-title').value.trim() || v?.title || '').slice(0, 80);
   if (!title) return toast('Donne un titre à l\'objectif', true);
@@ -1466,6 +1534,8 @@ $('#goal-form').addEventListener('submit', async (e) => {
   const row = { kind, title, ship_slug: ship?.slug || null, image_url: image || null, target };
   if ($('#goal-personal').checked) row.personal = true;
   if (kind === 'mining') row.details = state.goalDetails;
+  if (kind === 'missions') row.details = { mission_type: missionType(), count: target };
+  if (kind === 'salvage') row.details = { activity: 'Salvage', since: localDate() };
   if (ship) row.details = { mode: state.shipMode, days: v.days, where: v.where || null, ship_id: ship.id };
   let { error } = await sb.from('goals').insert(row);
   // base pas encore mise à jour (colonne details absente) : on enregistre sans le détail
@@ -1475,7 +1545,7 @@ $('#goal-form').addEventListener('submit', async (e) => {
   }
   if (error) {
     if (row.personal && /personal/i.test(error.message)) return toast('La base doit être mise à jour pour les objectifs perso (script SQL dans le chat).', true);
-    if (/goals_kind_check|details/i.test(error.message)) return toast('La base doit être mise à jour pour les objectifs de minage (script SQL dans le chat).', true);
+    if (/goals_kind_check|details/i.test(error.message)) return toast('La base doit être mise à jour pour ce type d\'objectif (script SQL dans le chat).', true);
     return toast(error.message, true);
   }
   $('#goal-form').reset();
@@ -1618,9 +1688,9 @@ function activityLine(a) {
   const d = a.details || {};
   switch (a.kind) {
     case 'goal_created': {
-      const k = { ship: 'vaisseau', mining: 'minage', money: 'montant libre' }[d.goal_kind];
+      const k = { ship: 'vaisseau', mining: 'minage', money: 'montant libre', missions: 'missions', salvage: 'salvage' }[d.goal_kind];
       if (d.personal) return { icon: '👤', text: `${who} a créé l'objectif perso ${what}${a.amount ? ` <span class="muted">(${fmt(a.amount)} aUEC)</span>` : ''}` };
-      return { icon: '🎯', text: `${who} a ajouté ${what} comme nouveau projet${k ? ` <span class="muted">(${k}${a.amount ? ` · objectif ${fmt(a.amount)} aUEC` : ''})</span>` : ''}` };
+      return { icon: '🎯', text: `${who} a ajouté ${what} comme nouveau projet${k ? ` <span class="muted">(${k}${a.amount && d.goal_kind !== 'missions' ? ` · objectif ${fmt(a.amount)} aUEC` : ''})</span>` : ''}` };
     }
     case 'goal_completed': return { icon: '🎉', text: `Le projet ${what} est atteint ! <span class="muted">(validé par ${who})</span>` };
     case 'goal_reopened': return { icon: '↩', text: `${who} a réactivé le projet ${what}` };
