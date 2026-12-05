@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052112';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052112';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052112';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052114';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052114';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052114';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -124,7 +124,7 @@ async function enter(user) {
   state.user = user;
   $('#login-view').hidden = true;
   $('#app-view').hidden = false;
-  $('#gain-date').value = localDate();
+  resetEndTime();
   try {
     await loadAll();
   } catch (e) {
@@ -695,6 +695,18 @@ const fmtDuration = (min) => {
 };
 const hhmm = (t) => (t ? String(t).slice(0, 5) : '');
 
+// ---- heure de fin : automatiquement l'heure actuelle (tant qu'on ne la modifie pas)
+const nowHHMM = () => new Date().toTimeString().slice(0, 5);
+function resetEndTime() {
+  $('#gain-end').value = nowHHMM();
+  $('#gain-end').dataset.auto = '1';
+  $('#gain-date').value = localDate();
+}
+$('#gain-end').addEventListener('input', () => { $('#gain-end').dataset.auto = ''; });
+setInterval(() => {
+  if ($('#gain-end').dataset.auto === '1') { $('#gain-end').value = nowHHMM(); updateGainHint(); }
+}, 30000);
+
 function updateMissionsField() {
   const v = $('#gain-goal').value;
   const g = /^\d+$/.test(v) ? goalById(Number(v)) : null;
@@ -725,8 +737,8 @@ $('#gain-form').addEventListener('submit', async (e) => {
   const task = $('#gain-task').value.trim();
   if (!task) return toast('Donne un nom à la tâche', true);
   const start = $('#gain-start').value || null;
-  const end = $('#gain-end').value || null;
-  if ((start && !end) || (!start && end)) return toast('Indique l\'heure de début et l\'heure de fin (ou aucune des deux)', true);
+  // fin remplie automatiquement à l'heure actuelle : ignorée s'il n'y a pas d'heure de début
+  const end = start ? ($('#gain-end').value || nowHHMM()) : null;
   const btn = e.submitter;
   btn.disabled = true;
   const goalVal = $('#gain-goal').value;
@@ -775,7 +787,8 @@ $('#gain-form').addEventListener('submit', async (e) => {
       goal_id: donationTo.id, from_id: state.user.id, amount, kind: 'donation', status: 'pending', note: task,
     });
     btn.disabled = false;
-    ['#gain-amount', '#gain-note', '#gain-task', '#gain-start', '#gain-end'].forEach((sel) => { $(sel).value = ''; });
+    ['#gain-amount', '#gain-note', '#gain-task', '#gain-start'].forEach((sel) => { $(sel).value = ''; });
+    resetEndTime();
     updateGainHint();
     if (dErr) { toast(`Tâche enregistrée, mais le don n'a pas pu être créé : ${dErr.message}`, true); await loadAll(); return; }
     toast(`Tâche enregistrée et don de ${fmt(amount)} aUEC envoyé à ${pseudo(donationTo.created_by)} (en attente) 🎁`);
@@ -783,7 +796,8 @@ $('#gain-form').addEventListener('submit', async (e) => {
     return;
   }
   btn.disabled = false;
-  ['#gain-amount', '#gain-note', '#gain-task', '#gain-start', '#gain-end'].forEach((sel) => { $(sel).value = ''; });
+  ['#gain-amount', '#gain-note', '#gain-task', '#gain-start'].forEach((sel) => { $(sel).value = ''; });
+  resetEndTime();
   $('#gain-missions').value = '1';
   updateGainHint();
   toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)}${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${warn}`, !!warn);
