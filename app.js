@@ -1,14 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052344';
-import * as adminMod from './admin.js?v=202612052344';
-import * as sessionsMod from './sessions.js?v=202612052344';
-import * as statsMod from './stats.js?v=202612052344';
-import * as tradeMod from './trade.js?v=202612052344';
-import * as payoutMod from './payout.js?v=202612052344';
-import * as logsyncMod from './logsync.js?v=202612052344';
-import { openEquipment } from './equipment.js?v=202612052344';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052344';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052344';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612060025';
+import * as adminMod from './admin.js?v=202612060025';
+import * as sessionsMod from './sessions.js?v=202612060025';
+import * as statsMod from './stats.js?v=202612060025';
+import * as tradeMod from './trade.js?v=202612060025';
+import * as payoutMod from './payout.js?v=202612060025';
+import * as logsyncMod from './logsync.js?v=202612060025';
+import { openEquipment } from './equipment.js?v=202612060025';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612060025';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612060025';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -539,6 +539,8 @@ function renderAll() {
   if (!$('#tab-admin').hidden) adminMod.render();
   if (!$('#tab-calendar').hidden) logsyncMod.render();
   renderFleet();
+  renderFleetRoi();
+  renderGainShips();
   renderMembers();
   if (!$('#profile-modal').hidden) renderMyFleet();
   if (goalForm.ships && !$('#goal-ship-panel').hidden) renderCatalog();
@@ -931,12 +933,20 @@ $('#gain-form').addEventListener('submit', async (e) => {
     note: $('#gain-note').value.trim() || null,
   };
   if (personal) row.personal = true;
+  const shipId = Number($('#gain-ship').value) || null;
+  if (shipId) row.fleet_id = shipId;
+  try { localStorage.setItem('gain-ship', shipId ? String(shipId) : ''); } catch { /* indisponible */ }
   if (targetGoal && isCount(targetGoal)) {
     const n = parseInt($('#gain-missions').value, 10);
     if (!(n >= 1 && n <= 999)) { btn.disabled = false; return toast('Nombre de missions invalide (1 à 999)', true); }
     row.missions = n;
   }
   let { error } = await sb.from('gains').insert(row);
+  if (error && row.fleet_id && /fleet_id/i.test(error.message)) {
+    delete row.fleet_id;
+    ({ error } = await sb.from('gains').insert(row));
+    toast('Lance le script SQL « base complète » pour suivre la rentabilité des vaisseaux.', true);
+  }
   if (error && row.missions && /missions/i.test(error.message)) {
     btn.disabled = false;
     return toast('La base doit être mise à jour pour les objectifs de missions (script SQL dans le chat).', true);
@@ -972,7 +982,9 @@ $('#gain-form').addEventListener('submit', async (e) => {
   resetEndTime();
   $('#gain-missions').value = '1';
   updateGainHint();
-  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)}${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${warn}`, !!warn);
+  const usedShip = row.fleet_id && (state.fleet || []).find((r) => r.id === row.fleet_id);
+  const roiNow = usedShip && Number(usedShip.price) ? ((fleetEarned(usedShip.id) + amount) / Number(usedShip.price)) * 100 : null;
+  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)}${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${roiNow != null ? ` · ${usedShip.ship_name} rentabilisé à ${fmtPct(roiNow)}${roiNow >= 100 ? ' 🎉' : ''}` : ''}${warn}`, !!warn);
   await loadAll();
 });
 
@@ -1040,7 +1052,7 @@ function renderCalendar() {
                 ${g.started_at ? `<div class="kb-time">🕒 ${hhmm(g.started_at)} → ${hhmm(g.ended_at)} <span>${fmtDuration(min)}</span></div>` : ''}
                 <div class="kb-name">${esc(g.task || g.activity || 'Gain')}</div>
                 <div class="kb-amount">+${fmt(g.amount)} <small>aUEC</small>${min ? ` <span class="muted small">· ${fmt(g.amount / (min / 60))}/h</span>` : ''}</div>
-                <div class="kb-tags">${g.activity ? `<span class="chip">${esc(g.activity)}</span>` : ''}${goal ? `<span class="chip goal">🎯 ${esc(goal.title)}</span>` : ''}${g.personal ? '<span class="chip perso">👤 Perso</span>' : ''}</div>
+                <div class="kb-tags">${g.activity ? `<span class="chip">${esc(g.activity)}</span>` : ''}${goal ? `<span class="chip goal">🎯 ${esc(goal.title)}</span>` : ''}${g.personal ? '<span class="chip perso">👤 Perso</span>' : ''}${g.fleet_id ? `<span class="chip">🚀 ${esc((state.fleet || []).find((r) => r.id === g.fleet_id)?.ship_name || 'vaisseau')}</span>` : ''}</div>
               </article>`;
           }).join('') || '<div class="kb-empty">—</div>'}
         </div>
@@ -1179,6 +1191,23 @@ document.addEventListener('click', async (e) => {
     const { error } = await sb.from('goals').update({ completed: !g.completed }).eq('id', id);
     if (error) return toast(error.message, true);
     toast(g.completed ? 'Objectif réactivé' : 'Bravo, objectif terminé ! 🚀');
+    // vaisseau acheté : on propose de l'ajouter à la flotte avec son prix (pour la rentabilité)
+    const sd = g.details || {};
+    if (!g.completed && g.kind === 'ship' && sd.mode !== 'rent' && !state.fleetMissing) {
+      const qty = Math.max(1, Number(sd.qty) || 1);
+      const name = g.title.replace(/^\d+\s*×\s*/, '');
+      const unit = Number(sd.unit_price) || Math.round(g.target / qty);
+      if (confirm(`Ajouter ${qty > 1 ? `${qty} × ` : ''}${name} à ta flotte, avec son prix (${fmt(unit)} aUEC) pour suivre sa rentabilité ?`)) {
+        const known = goalForm.ships?.find((x) => x.id === sd.ship_id);
+        const rows = Array.from({ length: qty }, () => ({
+          owner_id: state.user.id, ship_id: sd.ship_id || null, ship_name: name, maker: known?.maker || null,
+          image_url: g.image_url || null, roles: (known?.roles || []).filter((r) => r !== 'Autre'), scu: known?.scu || 0, price: unit,
+        }));
+        let { error: fErr } = await sb.from('fleet').insert(rows);
+        if (fErr && /price/i.test(fErr.message)) { rows.forEach((r) => delete r.price); ({ error: fErr } = await sb.from('fleet').insert(rows)); }
+        if (fErr) toast(fErr.message, true); else toast(`${name} ajouté à ta flotte 🚀`);
+      }
+    }
   }
 
   await loadAll();
@@ -2139,6 +2168,56 @@ function renderMembers() {
 // ---------------------------------------------------------------- flotte
 const FLEET_DB_MSG = 'La base doit être mise à jour pour la flotte (script SQL dans le chat).';
 const fleetUI = { q: '', owner: '', role: '', sort: 'count' };
+
+// ---- rentabilité : gains des tâches faites avec le vaisseau ÷ prix payé
+const fleetEarned = (id) => state.gains.filter((g) => g.fleet_id === id).reduce((t, g) => t + Number(g.amount), 0);
+function roiOf(r) {
+  const earned = fleetEarned(r.id);
+  const price = Number(r.price) || 0;
+  return { earned, price, pct: price ? (earned / price) * 100 : null, tasks: state.gains.filter((g) => g.fleet_id === r.id).length };
+}
+const fmtPct = (p) => `${(p >= 100 ? Math.floor(p) : Math.round(p * 10) / 10).toLocaleString('fr-FR')} %`;
+/** Barre + texte de rentabilité d'un vaisseau */
+function roiBlock(r, { mine = false } = {}) {
+  const x = roiOf(r);
+  if (!x.price) {
+    return `<div class="roi muted small">${x.earned ? `${fmt(x.earned)} aUEC gagnés · ` : ''}${mine ? '<button type="button" class="link small roi-set" data-fleet-price="' + r.id + '">💰 Indiquer le prix payé</button> pour voir la rentabilité' : 'prix payé non indiqué'}</div>`;
+  }
+  const ok = x.pct >= 100;
+  return `<div class="roi ${ok ? 'paid' : ''}">
+      <div class="roi-head"><span>${ok ? '✅ Rentabilisé' : '📈 Rentabilité'} <b>${fmtPct(x.pct)}</b></span>
+        <span class="muted small">${fmt(x.earned)} / ${fmt(x.price)} aUEC${mine ? ` <button type="button" class="link small roi-set" data-fleet-price="${r.id}" title="Modifier le prix payé">✎</button>` : ''}</span></div>
+      <div class="roi-bar"><span style="width:${Math.min(100, x.pct)}%"></span></div>
+      ${ok ? `<div class="good small">Bénéfice net : +${fmt(x.earned - x.price)} aUEC</div>` : `<div class="muted small">Encore ${fmt(x.price - x.earned)} aUEC pour le rentabiliser</div>`}
+    </div>`;
+}
+function renderGainShips() {
+  const sel = $('#gain-ship');
+  const mine = (state.fleet || []).filter((r) => r.owner_id === state.user?.id).sort((a, b) => a.ship_name.localeCompare(b.ship_name, 'fr') || a.id - b.id);
+  $('#gain-ship-wrap').hidden = !mine.length;
+  if (!mine.length) { sel.innerHTML = ''; return; }
+  const cur = sel.value || (() => { try { return localStorage.getItem('gain-ship') || ''; } catch { return ''; } })();
+  const total = {}; const seen = {};
+  mine.forEach((r) => { total[r.ship_name] = (total[r.ship_name] || 0) + 1; });
+  sel.innerHTML = '<option value="">— Aucun (à pied, vaisseau d\'un autre…) —</option>' + mine.map((r) => {
+    const x = roiOf(r);
+    seen[r.ship_name] = (seen[r.ship_name] || 0) + 1;
+    const nb = total[r.ship_name] > 1 ? ` n°${seen[r.ship_name]}` : '';
+    return `<option value="${r.id}">${esc(r.ship_name)}${nb}${x.pct != null ? ` · ${fmtPct(x.pct)} rentabilisé` : ''}</option>`;
+  }).join('');
+  sel.value = mine.some((r) => String(r.id) === cur) ? cur : '';
+}
+function renderFleetRoi() {
+  const rows = (state.fleet || []).filter((r) => Number(r.price) > 0 || fleetEarned(r.id) > 0);
+  $('#fleet-roi-card').hidden = !rows.length;
+  if (!rows.length) return;
+  rows.sort((a, b) => (roiOf(b).pct ?? -1) - (roiOf(a).pct ?? -1));
+  $('#fleet-roi').innerHTML = rows.map((r) => `
+    <div class="roi-item">
+      <div class="mf-thumb">${shipImgTag(safeUrl(r.image_url), r.ship_name)}</div>
+      <div class="roi-main"><div><strong>${esc(r.ship_name)}</strong> <span class="muted small">· ${who(r.owner_id, false)} · ${roiOf(r).tasks} tâche(s)</span></div>${roiBlock(r, { mine: r.owner_id === state.user.id })}</div>
+    </div>`).join('');
+}
 const shipImgTag = (url, name, cls = '') => url
   ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-name="${esc(name)}">`
   : `<span class="rocket">🚀</span>`;
@@ -2233,7 +2312,7 @@ function renderMyFleet() {
   box.innerHTML = mine.length ? mine.map((r) => `
     <li>
       <div class="mf-thumb">${shipImgTag(safeUrl(r.image_url), r.ship_name)}</div>
-      <div class="mf-name"><strong>${esc(r.ship_name)}</strong><small class="muted">${esc(r.maker || '')}</small></div>
+      <div class="mf-name"><strong>${esc(r.ship_name)}</strong><small class="muted">${esc(r.maker || '')}</small>${roiBlock(r, { mine: true })}</div>
       <button type="button" class="icon-btn" title="Retirer de ma flotte" data-fleet-del="${r.id}">✕</button>
     </li>`).join('') : `<li class="muted">Tu n'as encore ajouté aucun vaisseau.</li>`;
 }
@@ -2275,7 +2354,7 @@ async function addShipToFleet(s, btn) {
   let image = shipImage(s);
   if (image && !(await imageLoads(image, 4000))) image = '';
   if (!image) { const r = await lookupShip(s.name); image = safeUrl(r?.image); }
-  const { error } = await sb.from('fleet').insert({
+  const row = {
     owner_id: state.user.id,
     ship_id: s.id,
     ship_name: s.full || s.name,
@@ -2283,7 +2362,10 @@ async function addShipToFleet(s, btn) {
     image_url: image || null,
     roles: s.roles.filter((r) => r !== 'Autre'),
     scu: s.scu || 0,
-  });
+    ...(s.price ? { price: s.price } : {}),
+  };
+  let { error } = await sb.from('fleet').insert(row);
+  if (error && /price/i.test(error.message)) { delete row.price; ({ error } = await sb.from('fleet').insert(row)); }
   if (btn) { btn.disabled = false; btn.innerHTML = label; }
   if (error) return toast(/fleet|relation|schema cache/i.test(error.message) ? FLEET_DB_MSG : error.message, true);
   toast(`${s.name} ajouté à ta flotte 🚀`);
@@ -2309,6 +2391,21 @@ $('#mf-list').addEventListener('click', async (e) => {
   if (error) return toast(error.message, true);
   toast('Vaisseau retiré');
   await loadAll();
+});
+
+// prix payé d'un vaisseau (rentabilité)
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-fleet-price]');
+  if (!b) return;
+  const row = (state.fleet || []).find((r) => r.id === Number(b.dataset.fleetPrice));
+  if (!row || row.owner_id !== state.user.id) return;
+  const v = await askAmount({ title: `Prix payé pour ${row.ship_name}`, text: 'Ce que le vaisseau t\'a coûté en jeu (0 pour un vaisseau offert ou du pledge).', confirm: 'Enregistrer', allowZero: true });
+  if (v == null) return;
+  const { error } = await sb.from('fleet').update({ price: v || null }).eq('id', row.id);
+  if (error) return toast(/price/i.test(error.message) ? 'Lance le script SQL « base complète » pour suivre la rentabilité des vaisseaux.' : error.message, true);
+  row.price = v || null;
+  renderAll();
+  toast(v ? `Prix de ${row.ship_name} : ${fmt(v)} aUEC` : 'Prix retiré');
 });
 
 document.addEventListener('click', (e) => {
