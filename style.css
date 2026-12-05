@@ -423,6 +423,9 @@ input[type="time"] { color-scheme: dark; }
 .kb-amount small { color: var(--muted); font-weight: 500; }
 .kb-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .kb-tags .chip { font-size: 0.7rem; padding: 1px 6px; }
+.chip.perso { border-color: rgba(200, 160, 255, 0.4); color: #c9a6ff; background: rgba(200, 160, 255, 0.08); }
+.kb-card.personal { border-left-color: #b98cff; }
+.kb-card.personal:hover { border-left-color: #b98cff; }
 .kb-tags .chip.goal { border-color: rgba(57, 198, 255, 0.4); color: var(--accent); }
 
 /* ---------- Pied de page ---------- */

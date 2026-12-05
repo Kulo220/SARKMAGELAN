@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051845';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051845';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051845';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051848';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051848';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051848';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -299,8 +299,11 @@ function gainsForPeriod(period) {
     month: today.slice(0, 8) + '01',
     all: '0000-00-00',
   }[period];
-  return state.gains.filter((g) => g.earned_on >= start && g.earned_on <= today);
+  return groupGains().filter((g) => g.earned_on >= start && g.earned_on <= today);
 }
+
+/** Gains rapportés au groupe (hors gains personnels) */
+const groupGains = () => state.gains.filter((g) => !g.personal);
 
 const sum = (arr) => arr.reduce((s, g) => s + Number(g.amount), 0);
 
@@ -335,11 +338,13 @@ function renderSelects() {
 
   // objectifs actifs
   const goalSel = $('#gain-goal');
-  const prevGoal = goalSel.value;
+  let prevGoal = goalSel.value;
+  if (!prevGoal) { try { prevGoal = localStorage.getItem('gain-target') || 'personal'; } catch { prevGoal = 'personal'; } }
   const active = state.goals.filter((g) => !g.completed);
-  goalSel.innerHTML = `<option value="">— Cagnotte générale (aucun objectif) —</option>` +
-    active.map((g) => `<option value="${g.id}">${esc(g.title)}</option>`).join('');
-  if (active.some((g) => String(g.id) === prevGoal)) goalSel.value = prevGoal;
+  goalSel.innerHTML = `<option value="personal">👤 Gain personnel (pour moi, pas pour le groupe)</option>
+    <option value="pot">🏦 Cagnotte du groupe (aucun objectif précis)</option>` +
+    (active.length ? `<optgroup label="Contribuer à un projet">${active.map((g) => `<option value="${g.id}">🎯 ${esc(g.title)}</option>`).join('')}</optgroup>` : '');
+  goalSel.value = ['personal', 'pot'].includes(prevGoal) || active.some((g) => String(g.id) === prevGoal) ? prevGoal : 'personal';
 
   // filtre historique
   const histSel = $('#history-player');
@@ -354,7 +359,7 @@ function renderStats() {
   const ranking = totalsByPlayer(today);
   $('#stat-today').textContent = fmt(sum(today));
   $('#stat-count').textContent = today.length;
-  $('#stat-all').textContent = fmt(sum(state.gains));
+  $('#stat-all').textContent = fmt(sum(groupGains()));
   if (ranking.length) {
     $('#stat-top').textContent = '🏆 ' + pseudo(ranking[0].id);
     $('#stat-top-amount').textContent = fmt(ranking[0].total) + ' aUEC';
@@ -443,7 +448,7 @@ function renderHistory() {
       <td>${esc(pseudo(g.player_id))}</td>
       <td class="num">${fmt(g.amount)}</td>
       <td>${g.task ? `<strong>${esc(g.task)}</strong>${g.started_at ? ` <small class="muted">${hhmm(g.started_at)}–${hhmm(g.ended_at)}</small>` : ''}<br>` : ''}<small class="muted">${esc(g.activity || '')}</small></td>
-      <td>${esc(goalById(g.goal_id)?.title || '—')}</td>
+      <td>${g.personal ? '<span class="chip perso">👤 Perso</span>' : esc(goalById(g.goal_id)?.title || 'Cagnotte')}</td>
       <td class="note">${esc(g.note || '')}</td>
       <td><button class="icon-btn" title="Supprimer" data-act="del-gain" data-id="${g.id}">✕</button></td>
     </tr>`).join('') : `<tr><td colspan="7" class="empty">Aucun gain enregistré.</td></tr>`;
@@ -516,6 +521,8 @@ $('#gain-form').addEventListener('submit', async (e) => {
   const btn = e.submitter;
   btn.disabled = true;
   const goalVal = $('#gain-goal').value;
+  const personal = goalVal === 'personal';
+  try { localStorage.setItem('gain-target', ['personal', 'pot'].includes(goalVal) ? goalVal : 'pot'); } catch { /* indisponible */ }
   const row = {
     player_id: $('#gain-player').value,
     amount,
@@ -523,12 +530,17 @@ $('#gain-form').addEventListener('submit', async (e) => {
     started_at: start,
     ended_at: end,
     activity: $('#gain-activity').value,
-    goal_id: goalVal ? Number(goalVal) : null,
+    goal_id: /^\d+$/.test(goalVal) ? Number(goalVal) : null,
     earned_on: $('#gain-date').value || localDate(),
     note: $('#gain-note').value.trim() || null,
   };
+  if (personal) row.personal = true;
   let { error } = await sb.from('gains').insert(row);
   let warn = '';
+  if (error && personal && /personal/i.test(error.message)) {
+    btn.disabled = false;
+    return toast('La base doit être mise à jour pour les gains personnels (script SQL dans le chat).', true);
+  }
   if (error && /task|started_at|ended_at/i.test(error.message)) {
     // base pas encore à jour : on enregistre le gain sans le nom ni les horaires
     const { task: t, started_at, ended_at, ...old } = row;
@@ -540,7 +552,7 @@ $('#gain-form').addEventListener('submit', async (e) => {
   if (error) return toast(error.message, true);
   ['#gain-amount', '#gain-note', '#gain-task', '#gain-start', '#gain-end'].forEach((sel) => { $(sel).value = ''; });
   updateGainHint();
-  toast(`+${fmt(amount)} aUEC pour ${pseudo(row.player_id)} 💰${warn}`, !!warn);
+  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)} 💰${warn}`, !!warn);
   await loadAll();
 });
 
@@ -596,11 +608,11 @@ function renderCalendar() {
             const min = minutesBetween(hhmm(g.started_at), hhmm(g.ended_at));
             const goal = goalById(g.goal_id);
             return `
-              <article class="kb-card" draggable="true" data-gain="${g.id}" title="${esc(g.note || '')}">
+              <article class="kb-card ${g.personal ? 'personal' : ''}" draggable="true" data-gain="${g.id}" title="${esc(g.note || '')}">
                 ${g.started_at ? `<div class="kb-time">🕒 ${hhmm(g.started_at)} → ${hhmm(g.ended_at)} <span>${fmtDuration(min)}</span></div>` : ''}
                 <div class="kb-name">${esc(g.task || g.activity || 'Gain')}</div>
                 <div class="kb-amount">+${fmt(g.amount)} <small>aUEC</small>${min ? ` <span class="muted small">· ${fmt(g.amount / (min / 60))}/h</span>` : ''}</div>
-                <div class="kb-tags">${g.activity ? `<span class="chip">${esc(g.activity)}</span>` : ''}${goal ? `<span class="chip goal">🎯 ${esc(goal.title)}</span>` : ''}</div>
+                <div class="kb-tags">${g.activity ? `<span class="chip">${esc(g.activity)}</span>` : ''}${goal ? `<span class="chip goal">🎯 ${esc(goal.title)}</span>` : ''}${g.personal ? '<span class="chip perso">👤 Perso</span>' : ''}</div>
               </article>`;
           }).join('') || '<div class="kb-empty">—</div>'}
         </div>
@@ -1252,6 +1264,7 @@ function activityLine(a) {
       const by = a.by_id && a.by_id !== a.actor_id ? ` <span class="muted">(noté par ${esc(pseudo(a.by_id))})</span>` : '';
       const act = d.activity ? ` <span class="muted">· ${esc(d.activity)}</span>` : '';
       const task = d.task ? `a terminé « ${esc(d.task)} » et ` : 'a ';
+      if (d.personal) return { icon: '👤', text: `${who} ${task}gagné ${money} pour lui${act}${by}` };
       return a.title
         ? { icon: '💰', text: `${who} ${task}contribué ${money} au projet ${what}${act}${by}` }
         : { icon: '💰', text: `${who} ${task}rapporté ${money}${d.task ? '' : ' à la cagnotte'}${act}${by}` };
