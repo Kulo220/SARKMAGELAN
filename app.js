@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051936';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051936';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051936';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052106';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052106';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052106';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -32,6 +32,9 @@ function safeUrl(u) {
 }
 const nf = new Intl.NumberFormat('fr-FR');
 const fmt = (n) => nf.format(Math.round(n || 0));
+const fmtShort = (n) => (n >= 1e9 ? `${(n / 1e9).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Md`
+  : n >= 1e6 ? `${(n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M`
+  : n >= 1e3 ? `${Math.round(n / 1e3)} k` : String(Math.round(n || 0)));
 const localDate = (d = new Date()) => d.toLocaleDateString('sv-SE'); // AAAA-MM-JJ, heure locale
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return localDate(d); };
 const prettyDate = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -47,6 +50,59 @@ function parseAmount(str) {
 
 const pseudo = (id) => state.profiles.find((p) => p.id === id)?.pseudo ?? '???';
 const goalById = (id) => state.goals.find((g) => g.id === id);
+
+// ---------------------------------------------------------------- grades (spécialité + niveau)
+const SPECIALTIES = [
+  { id: 'Salvage', label: 'Salvage', icon: '♻', color: '#3ddc97' },
+  { id: 'Minage', label: 'Minage', icon: '⛏', color: '#39c6ff' },
+  { id: 'Cargo / Commerce', label: 'Cargo', icon: '📦', color: '#ffb547' },
+  { id: 'Primes', label: 'Chasse de primes', icon: '⚔', color: '#ff5d6c' },
+  { id: 'Missions', label: 'Missions', icon: '📜', color: '#b98cff' },
+  { id: 'Récupération / Loot', label: 'Récupération', icon: '🧰', color: '#c9d6e3' },
+];
+// seuils = aUEC gagnés au total dans les tâches de ce secteur
+const LEVELS = [
+  { n: 1, name: 'Recrue', min: 0 },
+  { n: 2, name: 'Apprenti', min: 1e6 },
+  { n: 3, name: 'Opérateur', min: 5e6 },
+  { n: 4, name: 'Confirmé', min: 15e6 },
+  { n: 5, name: 'Expert', min: 40e6 },
+  { n: 6, name: 'Vétéran', min: 100e6 },
+  { n: 7, name: 'Maître', min: 250e6 },
+  { n: 8, name: 'Légende', min: 500e6 },
+];
+const specById = (id) => SPECIALTIES.find((x) => x.id === id);
+
+function levelFor(amount) {
+  let i = LEVELS.length - 1;
+  while (i > 0 && amount < LEVELS[i].min) i--;
+  const cur = LEVELS[i];
+  const next = LEVELS[i + 1] || null;
+  const pct = next ? Math.min(100, ((amount - cur.min) / (next.min - cur.min)) * 100) : 100;
+  return { ...cur, next, pct, amount };
+}
+
+/** aUEC gagnés par un joueur dans un secteur (toutes ses tâches, perso comprises) */
+function earnedIn(playerId, specId) {
+  return state.gains.filter((g) => g.player_id === playerId && g.activity === specId).reduce((t, g) => t + Number(g.amount), 0);
+}
+
+/** Grade d'un joueur dans un secteur */
+function gradeOf(playerId, specId) {
+  const spec = specById(specId);
+  if (!spec) return null;
+  return { spec, ...levelFor(earnedIn(playerId, specId)) };
+}
+const mainGrade = (playerId) => gradeOf(playerId, state.profiles.find((p) => p.id === playerId)?.specialty);
+
+/** Petite pastille de grade (secteur principal) */
+function gradeBadge(playerId, big = false) {
+  const g = mainGrade(playerId);
+  if (!g) return '';
+  return `<span class="grade-badge ${big ? 'big' : ''}" style="--gc:${g.spec.color}" title="${esc(g.spec.label)} · ${g.name} (niveau ${g.n})">${g.spec.icon} ${big ? `${esc(g.spec.label)} · ${g.name}` : g.n}</span>`;
+}
+/** Pseudo + pastille de grade (HTML) */
+const who = (id, strong = true) => `<span class="who">${strong ? `<strong>${esc(pseudo(id))}</strong>` : esc(pseudo(id))}${gradeBadge(id)}</span>`;
 
 let toastTimer;
 function toast(msg, isError = false) {
@@ -126,6 +182,7 @@ function openProfile() {
   $('#mf-search').value = '';
   $('#mf-results').hidden = true;
   renderMyFleet();
+  renderSpecialtyForm();
   $('#profile-modal').hidden = false;
   document.body.classList.add('modal-open');
   setTimeout(() => $('#pf-balance').focus(), 50);
@@ -197,11 +254,16 @@ $('#profile-form').addEventListener('submit', async (e) => {
   if (pledge > balance) return toast('Tu ne peux pas donner plus que ce que tu as', true);
   const btn = e.submitter;
   btn.disabled = true;
+  const specialty = $('#pf-spec').value || null;
+  const secondary = $$('#pf-secondary input:checked').map((i) => i.value).filter((v) => v !== specialty);
   const { error } = await sb.from('profiles')
-    .update({ pseudo: name, balance, pledge, updated_at: new Date().toISOString() })
+    .update({ pseudo: name, balance, pledge, specialty, secondary, updated_at: new Date().toISOString() })
     .eq('id', state.user.id);
   btn.disabled = false;
-  if (error) return toast(/balance|pledge|updated_at/i.test(error.message) ? DB_UPDATE_MSG : error.message, true);
+  if (error) {
+    if (/specialty|secondary/i.test(error.message)) return toast('La base doit être mise à jour pour les grades (script SQL dans le chat).', true);
+    return toast(/balance|pledge|updated_at/i.test(error.message) ? DB_UPDATE_MSG : error.message, true);
+  }
   await loadAll();
   renderGroupFunds();
   toast('Profil enregistré ✔');
@@ -226,6 +288,50 @@ $('#password-form').addEventListener('submit', async (e) => {
   $('#pw-user').value = state.user?.email || '';
   toast('Mot de passe changé ✔');
 });
+
+// ---- spécialité (profil)
+function gradeRow(g, main = false) {
+  return `
+    <div class="grade-row ${main ? 'main' : ''}" style="--gc:${g.spec.color}">
+      <div class="grade-head">
+        <span><span class="grade-icon">${g.spec.icon}</span> <strong>${esc(g.spec.label)}</strong>${main ? ' <small class="muted">(principale)</small>' : ''}</span>
+        <span class="grade-level">Niv. ${g.n} · ${g.name}</span>
+      </div>
+      <div class="grade-bar"><span style="width:${g.pct}%"></span></div>
+      <div class="muted small">${fmt(g.amount)} aUEC gagnés${g.next ? ` · prochain niveau (${g.next.name}) à ${fmt(g.next.min)}` : ' · niveau maximum atteint 🏆'}</div>
+    </div>`;
+}
+
+function renderSpecialtyForm() {
+  const p = me();
+  const sel = $('#pf-spec');
+  sel.innerHTML = `<option value="">— Choisir ma spécialité —</option>` + SPECIALTIES.map((x) => `<option value="${esc(x.id)}">${x.icon} ${esc(x.label)}</option>`).join('');
+  sel.value = p.specialty || '';
+  const sec = new Set(p.secondary || []);
+  $('#pf-secondary').innerHTML = SPECIALTIES.map((x) => `
+    <label class="spec-chip" data-spec="${esc(x.id)}" ${x.id === sel.value ? 'hidden' : ''}>
+      <input type="checkbox" value="${esc(x.id)}" ${sec.has(x.id) ? 'checked' : ''}> ${x.icon} ${esc(x.label)}
+    </label>`).join('');
+  renderMyGrades();
+}
+
+function renderMyGrades() {
+  const main = $('#pf-spec').value;
+  const secs = $$('#pf-secondary input:checked').map((i) => i.value).filter((v) => v !== main);
+  const rows = [main && gradeRow(gradeOf(state.user.id, main), true), ...secs.map((sId) => gradeRow(gradeOf(state.user.id, sId)))].filter(Boolean);
+  $('#pf-grades').innerHTML = rows.length ? rows.join('') : '<p class="muted small">Choisis ta spécialité : tu commences au niveau 1 (Recrue) et tu montes en enregistrant des tâches de ce secteur.</p>';
+}
+
+$('#pf-spec').addEventListener('change', () => {
+  const main = $('#pf-spec').value;
+  $$('#pf-secondary .spec-chip').forEach((l) => {
+    const isMain = l.dataset.spec === main;
+    l.hidden = isMain;
+    if (isMain) l.querySelector('input').checked = false;
+  });
+  renderMyGrades();
+});
+$('#pf-secondary').addEventListener('change', renderMyGrades);
 
 // ---------------------------------------------------------------- données
 async function fetchAll(table, orderCol) {
@@ -308,6 +414,7 @@ function gainsForPeriod(period) {
 
 /** Gains rapportés au groupe (hors gains personnels) */
 const groupGains = () => state.gains.filter((g) => !g.personal);
+window.__who = (id) => who(id);
 
 const sum = (arr) => arr.reduce((s, g) => s + Number(g.amount), 0);
 
@@ -333,7 +440,7 @@ const lockedFor = (goal) => goal.personal && !isOwner(goal);
 
 // ---------------------------------------------------------------- rendu
 function renderAll() {
-  $('#me-btn').textContent = pseudo(state.user.id);
+  $('#me-btn').innerHTML = `${esc(pseudo(state.user.id))}${gradeBadge(state.user.id)}`;
   renderSelects();
   renderStats();
   renderLeaderboard();
@@ -344,6 +451,7 @@ function renderAll() {
   renderCalendar();
   renderDonInbox();
   renderFleet();
+  renderMembers();
   if (!$('#profile-modal').hidden) renderMyFleet();
   if (goalForm.ships && !$('#goal-ship-panel').hidden) renderCatalog();
 }
@@ -403,7 +511,7 @@ function renderLeaderboard() {
     <li class="lb-item">
       <span class="lb-rank">${i + 1}</span>
       <div>
-        <div class="lb-name"><span>${esc(pseudo(r.id))}</span><span class="lb-share">${Math.round((r.total / total) * 100)} %</span></div>
+        <div class="lb-name"><span>${who(r.id, false)}</span><span class="lb-share">${Math.round((r.total / total) * 100)} %</span></div>
         <div class="lb-bar"><span style="width:${(r.total / max) * 100}%"></span></div>
       </div>
       <span class="lb-amount">${fmt(r.total)}</span>
@@ -429,7 +537,7 @@ function goalCard(goal, { compact = false } = {}) {
       💰 Vente : ${esc(d.sell || '—')}${d.refined ? ` · ${String(d.refined).replace('.', ',')} SCU` : ''}
     </div>` : '';
   const chips = contributors.slice(0, compact ? 3 : 6)
-    .map((c) => `<span class="chip">${esc(pseudo(c.id))} · ${fmt(c.total)}</span>`).join('');
+    .map((c) => `<span class="chip">${who(c.id, false)} · ${fmt(c.total)}</span>`).join('');
   let actions = '';
   if (!compact && !goal.personal) {
     actions = `
@@ -517,7 +625,7 @@ function renderHistory() {
   $('#history-body').innerHTML = shown.length ? shown.map((g) => `
     <tr>
       <td>${prettyDate(g.earned_on)}</td>
-      <td>${esc(pseudo(g.player_id))}</td>
+      <td>${who(g.player_id, false)}</td>
       <td class="num">${fmt(g.amount)}</td>
       <td>${g.task ? `<strong>${esc(g.task)}</strong>${g.started_at ? ` <small class="muted">${hhmm(g.started_at)}–${hhmm(g.ended_at)}</small>` : ''}<br>` : ''}<small class="muted">${esc(g.activity || '')}</small></td>
       <td>${g.personal ? '<span class="chip perso">👤 Perso</span>' : esc(goalById(g.goal_id)?.title || 'Cagnotte')}</td>
@@ -536,6 +644,7 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   if (t.dataset.tab === 'mining') openMining();
   if (t.dataset.tab === 'salvage') openSalvage();
   if (t.dataset.tab === 'fleet') renderFleet();
+  if (t.dataset.tab === 'members') renderMembers();
   if (t.dataset.tab === 'goals' && state.goalKind === 'ship') initShipCatalog();
 }));
 
@@ -1503,7 +1612,7 @@ function timeAgo(iso) {
 }
 
 function activityLine(a) {
-  const who = `<strong>${esc(a.actor_id ? pseudo(a.actor_id) : 'Quelqu\'un')}</strong>`;
+  const who = a.actor_id ? window.__who(a.actor_id) : '<strong>Quelqu\'un</strong>';
   const what = a.title ? `<strong class="act-title">${esc(a.title)}</strong>` : '';
   const money = a.amount ? `<strong class="act-money">${fmt(a.amount)} aUEC</strong>` : '';
   const d = a.details || {};
@@ -1553,6 +1662,41 @@ function renderActivity() {
 $('#activity-more').addEventListener('click', () => { activityShown += 40; renderActivity(); });
 // rafraîchit les « il y a … » chaque minute
 setInterval(() => { if (state.user && !$('#tab-history').hidden) renderActivity(); }, 60000);
+
+// ---------------------------------------------------------------- membres
+function renderMembers() {
+  const box = $('#members-groups');
+  if (!box) return;
+  $('#levels-ladder').innerHTML = LEVELS.map((l) => `<li><b>${l.n}</b> ${l.name}<span>${l.min ? `dès ${fmtShort(l.min)}` : 'départ'}</span></li>`).join('');
+  const groups = [...SPECIALTIES.map((sp) => ({ sp, list: state.profiles.filter((p) => p.specialty === sp.id) })),
+    { sp: null, list: state.profiles.filter((p) => !specById(p.specialty)) }].filter((g) => g.list.length);
+  box.innerHTML = groups.map(({ sp, list }) => `
+    <section class="member-group" style="--gc:${sp ? sp.color : 'var(--muted)'}">
+      <h3>${sp ? `${sp.icon} ${esc(sp.label)}` : 'Sans spécialité'} <small class="muted">(${list.length})</small></h3>
+      <div class="member-grid">${list
+        .map((p) => ({ p, g: gradeOf(p.id, p.specialty) }))
+        .sort((a, b) => (b.g?.amount || 0) - (a.g?.amount || 0) || a.p.pseudo.localeCompare(b.p.pseudo, 'fr'))
+        .map(({ p, g }) => {
+          const secs = (p.secondary || []).filter((x) => x !== p.specialty).map((x) => gradeOf(p.id, x)).filter(Boolean);
+          const total = state.gains.filter((x) => x.player_id === p.id).reduce((t, x) => t + Number(x.amount), 0);
+          const ships = (state.fleet || []).filter((r) => r.owner_id === p.id).length;
+          return `
+          <article class="member-card ${p.id === state.user.id ? 'me' : ''}">
+            <div class="member-head">
+              <strong class="member-name">${esc(p.pseudo)}</strong>
+              ${g ? `<span class="member-level" style="--gc:${g.spec.color}">Niv. ${g.n}</span>` : ''}
+            </div>
+            ${g ? `
+              <div class="member-rank">${g.spec.icon} ${esc(g.spec.label)} · <b>${g.name}</b></div>
+              <div class="grade-bar" style="--gc:${g.spec.color}"><span style="width:${g.pct}%"></span></div>
+              <div class="muted small">${fmt(g.amount)} aUEC${g.next ? ` / ${fmtShort(g.next.min)} pour ${g.next.name}` : ' · niveau max 🏆'}</div>`
+              : `<div class="muted small">${p.id === state.user.id ? 'Choisis ta spécialité dans ton profil.' : 'Pas encore de spécialité.'}</div>`}
+            ${secs.length ? `<div class="member-secs">${secs.map((x) => `<span class="grade-badge" style="--gc:${x.spec.color}" title="${esc(x.spec.label)} · ${x.name}">${x.spec.icon} ${esc(x.spec.label)} ${x.n}</span>`).join('')}</div>` : ''}
+            <div class="member-stats"><span>💰 ${fmtShort(total)}</span><span>🚀 ${ships}</span></div>
+          </article>`;
+        }).join('')}</div>
+    </section>`).join('');
+}
 
 // ---------------------------------------------------------------- flotte
 const FLEET_DB_MSG = 'La base doit être mise à jour pour la flotte (script SQL dans le chat).';
@@ -1624,7 +1768,7 @@ function renderFleet() {
         <div class="ship-card-name">${esc(m.name)}</div>
         <div class="ship-card-roles">${m.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
         ${m.scu ? `<div class="muted small">📦 ${fmt(m.scu)} SCU</div>` : ''}
-        <div class="fleet-owners">${[...m.owners.entries()].map(([id, n]) => `<span class="owner-chip ${id === state.user.id ? 'me' : ''}">${esc(pseudo(id))}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>
+        <div class="fleet-owners">${[...m.owners.entries()].map(([id, n]) => `<span class="owner-chip ${id === state.user.id ? 'me' : ''}">${who(id, false)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>
       </div>
     </article>`).join('')
     : `<p class="empty">${all.length ? 'Aucun vaisseau ne correspond à ces filtres.' : 'La flotte est vide. Ajoute tes vaisseaux depuis ton profil (clic sur ton pseudo).'}</p>`;

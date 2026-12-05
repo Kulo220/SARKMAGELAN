@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051936">
+  <link rel="stylesheet" href="style.css?v=202612052106">
 </head>
 <body>
 
@@ -39,6 +39,7 @@
         <button class="tab" data-tab="goals">Objectifs</button>
         <button class="tab" data-tab="calendar">Calendrier</button>
         <button class="tab" data-tab="fleet">Flotte</button>
+        <button class="tab" data-tab="members">Membres</button>
         <button class="tab" data-tab="mining">Minage</button>
         <button class="tab" data-tab="salvage">Salvage</button>
         <button class="tab" data-tab="history">Historique</button>
@@ -255,6 +256,21 @@
         </div>
       </div>
 
+      <!-- ---------- MEMBRES ---------- -->
+      <div class="panel" id="tab-members" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Membres de l'organisation</h2>
+            <span class="muted small">Chacun choisit sa spécialité dans son profil ; le niveau monte avec l'argent gagné dans les tâches de ce secteur.</span>
+          </div>
+          <details class="levels">
+            <summary>Les niveaux</summary>
+            <ol id="levels-ladder" class="levels-ladder"></ol>
+          </details>
+          <div id="members-groups"></div>
+        </div>
+      </div>
+
       <!-- ---------- MINAGE ---------- -->
       <div class="panel" id="tab-mining" hidden>
         <details class="card guide" open>
@@ -386,6 +402,17 @@
         <button type="submit" class="btn btn-primary">Enregistrer</button>
       </form>
 
+      <div class="pf-spec">
+        <h3>Ma spécialité</h3>
+        <label>Spécialité principale
+          <select id="pf-spec" form="profile-form"></select>
+        </label>
+        <div class="field-label">Spécialités secondaires</div>
+        <div id="pf-secondary" class="spec-chips"></div>
+        <div id="pf-grades" class="pf-grades"></div>
+        <p class="muted small">Enregistre avec le bouton « Enregistrer » du profil, plus haut.</p>
+      </div>
+
       <div class="pf-fleet">
         <h3>Ma flotte <small class="muted" id="mf-count"></small></h3>
         <div class="mf-search-wrap">
@@ -447,6 +474,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051936"></script>
+  <script type="module" src="app.js?v=202612052106"></script>
 </body>
 </html>

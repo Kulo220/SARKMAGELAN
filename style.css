@@ -482,6 +482,45 @@ input[type="time"] { color-scheme: dark; }
 .don-who { line-height: 1.45; }
 .don-btns { display: flex; gap: 6px; }
 
+/* ---------- Grades ---------- */
+.who { display: inline-flex; align-items: center; gap: 5px; }
+.grade-badge {
+  display: inline-flex; align-items: center; gap: 3px; font-size: 0.72rem; font-weight: 700; line-height: 1;
+  padding: 2px 6px; border-radius: 9px; white-space: nowrap; color: var(--gc); border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent);
+  background: color-mix(in srgb, var(--gc) 12%, transparent);
+}
+.grade-badge.big { font-size: 0.85rem; padding: 3px 9px; }
+.me-btn .grade-badge { margin-left: 4px; }
+.pf-spec { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.spec-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.spec-chip { flex-direction: row; align-items: center; gap: 6px; margin: 0; flex: 0 0 auto; padding: 4px 10px; border: 1px solid var(--line); border-radius: 14px; text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: var(--text); cursor: pointer; }
+.spec-chip input { width: auto; accent-color: var(--accent); }
+.pf-grades { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.grade-row { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--gc); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.grade-row.main { border-color: color-mix(in srgb, var(--gc) 50%, transparent); border-left-color: var(--gc); }
+.grade-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.grade-level { font-weight: 700; color: var(--gc); }
+.grade-bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.grade-bar span { display: block; height: 100%; border-radius: 4px; background: var(--gc, var(--accent)); box-shadow: 0 0 8px color-mix(in srgb, var(--gc, var(--accent)) 60%, transparent); }
+/* page Membres */
+.levels { margin-bottom: 16px; }
+.levels summary { cursor: pointer; color: var(--accent); font-weight: 700; }
+.levels-ladder { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.levels-ladder li { display: flex; align-items: center; gap: 8px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+.levels-ladder li b { font-family: 'Orbitron', sans-serif; color: var(--accent); }
+.levels-ladder li span { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
+.member-group { margin-top: 18px; }
+.member-group h3 { color: var(--gc); font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 10px; }
+.member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.member-card { background: var(--bg-2); border: 1px solid var(--line); border-top: 3px solid var(--gc); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.member-card.me { box-shadow: 0 0 0 1px var(--accent) inset; }
+.member-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.member-name { font-size: 1.1rem; }
+.member-level { font-family: 'Orbitron', sans-serif; font-size: 0.8rem; font-weight: 700; color: #04121c; background: var(--gc); padding: 2px 8px; border-radius: 10px; }
+.member-rank b { color: var(--gc); }
+.member-secs { display: flex; flex-wrap: wrap; gap: 4px; }
+.member-stats { display: flex; gap: 14px; color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }
