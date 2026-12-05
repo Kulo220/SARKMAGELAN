@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051926">
+  <link rel="stylesheet" href="style.css?v=202612051931">
 </head>
 <body>
 
@@ -35,7 +35,7 @@
     <header class="topbar">
       <div class="brand"><span class="logo-sm">◈</span> <span class="group-name">Mon Orga</span></div>
       <nav class="tabs">
-        <button class="tab active" data-tab="today">Aujourd'hui</button>
+        <button class="tab active" data-tab="today">Aujourd'hui<span class="tab-badge" id="don-badge" hidden></span></button>
         <button class="tab" data-tab="goals">Objectifs</button>
         <button class="tab" data-tab="calendar">Calendrier</button>
         <button class="tab" data-tab="fleet">Flotte</button>
@@ -52,6 +52,7 @@
     <main>
       <!-- ---------- AUJOURD'HUI ---------- -->
       <div class="panel" id="tab-today">
+        <div class="card don-inbox" id="don-inbox" hidden></div>
         <div class="stats">
           <div class="stat"><span class="stat-label">Rapporté au groupe aujourd'hui</span><span class="stat-value" id="stat-today">0</span><span class="stat-unit">aUEC</span></div>
           <div class="stat"><span class="stat-label">Meilleur du jour</span><span class="stat-value small" id="stat-top">—</span><span class="stat-unit" id="stat-top-amount"></span></div>
@@ -434,6 +435,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051926"></script>
+  <script type="module" src="app.js?v=202612051931"></script>
 </body>
 </html>

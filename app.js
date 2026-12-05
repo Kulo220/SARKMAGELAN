@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051926';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051926';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051926';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051931';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051931';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051931';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -342,6 +342,7 @@ function renderAll() {
   renderActivity();
   renderTaskSuggestions();
   renderCalendar();
+  renderDonInbox();
   renderFleet();
   if (!$('#profile-modal').hidden) renderMyFleet();
   if (goalForm.ships && !$('#goal-ship-panel').hidden) renderCatalog();
@@ -1373,6 +1374,52 @@ $('#goal-form').addEventListener('submit', async (e) => {
   await loadAll();
 });
 
+// ---------------------------------------------------------------- dons à confirmer
+const seenDonations = new Set();
+let donInboxReady = false;
+
+/** Dons en attente sur MES objectifs perso */
+function myPendingDonations() {
+  const mine = new Set(state.goals.filter((g) => g.personal && isOwner(g)).map((g) => g.id));
+  return (state.contribs || []).filter((c) => c.status === 'pending' && mine.has(c.goal_id))
+    .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+}
+
+function renderDonInbox() {
+  const list = myPendingDonations();
+  const box = $('#don-inbox');
+  const badge = $('#don-badge');
+  badge.hidden = !list.length;
+  badge.textContent = list.length;
+  box.hidden = !list.length;
+  if (list.length) {
+    box.innerHTML = `
+      <div class="card-head"><h2>🎁 Dons à confirmer (${list.length})</h2>
+        <span class="muted small">Vérifie en jeu que tu as bien reçu l'argent avant de confirmer.</span></div>
+      <ul class="don-inbox-list">${list.map((c) => {
+        const g = goalById(c.goal_id);
+        return `
+        <li>
+          <span class="don-who"><strong>${esc(pseudo(c.from_id))}</strong> t'a envoyé <strong class="act-money">${fmt(c.amount)} aUEC</strong>
+            pour <strong class="act-title">${esc(g?.title || '?')}</strong>${c.note ? ` <span class="muted">(« ${esc(c.note)} »)</span>` : ''}
+            <br><small class="muted">${c.created_at ? timeAgo(c.created_at) : ''}</small></span>
+          <span class="don-btns">
+            <button class="btn btn-sm btn-primary" data-act="confirm-don" data-id="${c.id}">✓ Reçu</button>
+            <button class="btn btn-sm btn-ghost" data-act="reject-don" data-id="${c.id}">✕ Pas reçu</button>
+          </span>
+        </li>`;
+      }).join('')}</ul>`;
+  }
+  // notification pour les nouveaux dons (pas au premier chargement)
+  const fresh = list.filter((c) => !seenDonations.has(c.id));
+  fresh.forEach((c) => seenDonations.add(c.id));
+  if (donInboxReady && fresh.length) {
+    const c = fresh[fresh.length - 1];
+    toast(`🎁 ${pseudo(c.from_id)} t'a fait un don de ${fmt(c.amount)} aUEC : confirme-le sur l'accueil`);
+  }
+  donInboxReady = true;
+}
+
 // ---------------------------------------------------------------- fenêtre « montant »
 /** Demande un montant (aUEC) dans une petite fenêtre ; renvoie le nombre ou null */
 function askAmount({ title, text, confirm: okLabel = 'Valider', max = null }) {
@@ -1404,6 +1451,7 @@ let activityShown = 40;
 
 function timeAgo(iso) {
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
   const s = (Date.now() - d.getTime()) / 1000;
   if (s < 60) return 'à l\'instant';
   if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;

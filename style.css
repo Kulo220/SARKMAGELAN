@@ -459,6 +459,17 @@ input[type="time"] { color-scheme: dark; }
 .contrib-details li:last-child { border-bottom: none; }
 .contrib-details .num { font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Dons à confirmer (accueil) */
+.tab { position: relative; }
+.tab-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; font-size: 0.72rem; font-weight: 700; color: #fff; background: #b05cff; box-shadow: 0 0 10px rgba(176, 92, 255, 0.7); vertical-align: middle; }
+.don-inbox { border-color: rgba(185, 140, 255, 0.5); background: linear-gradient(135deg, rgba(185, 140, 255, 0.1), var(--card)); }
+.don-inbox::before { background: #b98cff; }
+.don-inbox h2 { color: #c9a6ff; }
+.don-inbox-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.don-inbox-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--line); }
+.don-who { line-height: 1.45; }
+.don-btns { display: flex; gap: 6px; }
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }
