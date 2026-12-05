@@ -695,6 +695,32 @@ code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-siz
 .tr-cost { display: none; }
 @media (max-width: 640px) { .tr-cost { display: inline; } }
 
+/* ---------- Calculateur de vente ---------- */
+.calc-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.calc-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: center; }
+.calc-direct { padding: 0 4px; }
+.calc-opts { margin-top: 14px; align-items: flex-end; }
+.calc-opts label { margin-bottom: 0; }
+.calc-out { margin-top: 14px; }
+.calc-table td { vertical-align: top; }
+.calc-table .strong { color: #fff; }
+.calc-total {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; margin: 12px 0 6px; padding: 12px 14px;
+  border-radius: 8px; background: linear-gradient(90deg, rgba(57, 198, 255, 0.08), rgba(255, 181, 71, 0.06)); border: 1px solid var(--line-strong);
+}
+.calc-lines { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+.calc-lines b { color: #fff; }
+.calc-net { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; }
+.calc-net strong { font-family: 'Orbitron', sans-serif; font-size: 1.5rem; color: var(--accent-2); }
+.calc-net small { color: var(--muted); }
+.calc-net small b { color: var(--text); }
+@media (max-width: 640px) {
+  .calc-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .calc-row select[data-f="id"] { grid-column: 1 / -1; }
+  .calc-table th:nth-child(3), .calc-table td:nth-child(3), .calc-table th:nth-child(4), .calc-table td:nth-child(4) { display: none; }
+  .calc-net { align-items: flex-start; margin-left: 0; }
+}
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }

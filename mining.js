@@ -371,6 +371,7 @@ function makeView(cfg) {
         </div>
       </div>`).join('') : `<p class="empty">${cfg.labels.none}</p>`;
     v.renderDetail();
+    v.calc?.render();
   };
 
   v.renderDetail = () => {
@@ -450,6 +451,8 @@ function makeView(cfg) {
 
   v.open = () => { if (!m.loaded) v.load(); else { v.fillSystems(); v.render(); } };
 
+  v.calc = makeCalc(cfg.prefix, v, cfg);
+  v.calc.wire();
   el('system').addEventListener('change', (e) => { v.system = e.target.value; v.render(); });
   el('search').addEventListener('input', (e) => { v.search = e.target.value.trim().toLowerCase(); v.render(); });
   el('refresh').addEventListener('click', () => v.load(true));
@@ -496,6 +499,200 @@ const views = {
     subtitle: (g) => `${g.info.icon} ${esc(g.info.how)}${g.raw.length ? ` · formes brutes : ${g.raw.map((r) => esc(r.name)).join(', ')}` : ''}`,
   }),
 };
+
+
+// --------------------------------------------------------------- calculateur de vente (fin de session)
+const hooks = { prefillTask: null };
+/** Le site principal fournit de quoi pré-remplir une tâche */
+export function setCalcHooks(h) { Object.assign(hooks, h); }
+/** "12,5" -> 12.5 · "20k" -> 20000 · "1.5M" -> 1500000 */
+const num = (v) => {
+  const t = String(v ?? '').toLowerCase().replace(/[\s  ]/g, '').replace(',', '.');
+  const mm = t.match(/^(\d+(?:\.\d+)?)(k|m|b)?$/);
+  if (!mm) return 0;
+  return parseFloat(mm[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[mm[2]] || 1);
+};
+const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString('fr-FR');
+const fmtH = (h) => (h >= 1 ? `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}` : `${Math.max(1, Math.round(h * 60))} min`);
+
+function makeCalc(kind, v, cfg) {
+  const key = `sark-calc-${kind}`;
+  const c = { rows: [], refinery: 'auto', method: 'auto', sell: 'auto', fees: '', players: 1, built: false };
+  try { Object.assign(c, JSON.parse(localStorage.getItem(key)) || {}); } catch { /* rien */ }
+  c.built = false;
+  const save = () => { try { localStorage.setItem(key, JSON.stringify({ rows: c.rows, refinery: c.refinery, method: c.method, sell: c.sell, fees: c.fees, players: c.players })); } catch { /* plein */ } };
+  const box = () => $(`#${kind}-calc`);
+  const groups = () => cfg.groups().slice().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const word = kind === 'mining' ? 'minerai' : 'ressource';
+
+  function sellsFor(g) { return sellListFor(g, v.system).filter((p) => p.form === 'Raffiné' || !g.refinable); }
+
+  /** Résultat d'une ligne : méthode, frais, lieu de vente, valeur */
+  function lineResult(r) {
+    const g = cfg.groups().find((x) => x.id === r.id);
+    const qty = num(r.qty);
+    if (!g || !qty) return null;
+    const sellOpt = c.sell === 'auto' ? null : Number(c.sell);
+    if (r.state === 'refined' || !g.refinable) {
+      const sells = sellsFor(g);
+      const sell = sellOpt ? sells.find((p) => p.t === sellOpt) : sells[0];
+      const value = sell ? qty * sell.price : 0;
+      return { g, qty, how: g.refinable ? 'Déjà raffiné' : 'Vente directe', refined: qty, cost: 0, sell, value, net: value, hours: 0, missing: !sell };
+    }
+    const plan = refiningPlan(g, qty, { system: v.system, sell: sellOpt || undefined, refinery: c.refinery === 'auto' ? undefined : c.refinery });
+    const soldHere = !sellOpt || plan.sells.some((p) => p.t === sellOpt);
+    let opt = c.method === 'auto' ? plan.best : plan.options.find((o) => o.key === `m${c.method}`) || plan.best;
+    if (!opt) return { g, qty, how: '—', refined: 0, cost: 0, sell: null, value: 0, net: 0, hours: 0, missing: true };
+    if (!soldHere && opt.key !== 'raw') return { g, qty, how: opt.name, refined: opt.refined, cost: opt.cost, sell: null, value: 0, net: -opt.cost, hours: opt.hours, missing: true, refinery: plan.refinery };
+    const sell = opt.key === 'raw' ? opt.rawAt : plan.sell;
+    return { g, qty, how: opt.name, refined: opt.refined, cost: opt.cost, sell, value: opt.value, net: opt.net, hours: opt.hours, refinery: opt.key === 'raw' ? null : plan.refinery, missing: !sell || !plan.price };
+  }
+
+  function options() {
+    const list = groups();
+    const refineries = [...new Set(m.data.yields.filter((y) => v.system === 'all' || !y.system || y.system === v.system).map((y) => y.tn))].sort();
+    // points de vente qui rachètent au moins une ressource de la liste
+    const count = new Map();
+    for (const r of c.rows) {
+      const g = cfg.groups().find((x) => x.id === r.id);
+      if (!g) continue;
+      for (const p of sellsFor(g)) { const o = count.get(p.t) || { t: p.t, name: p.name, place: [p.place, p.system].filter(Boolean).join(' · '), n: new Set() }; o.n.add(g.id); count.set(p.t, o); }
+    }
+    const sells = [...count.values()].sort((a, b) => b.n.size - a.n.size || a.name.localeCompare(b.name, 'fr'));
+    if (c.sell !== 'auto' && !count.has(Number(c.sell))) c.sell = 'auto';
+    return { list, refineries, sells };
+  }
+
+  function build() {
+    const el = box();
+    if (!el || !m.data) return;
+    if (!c.rows.length) { const first = cfg.groups().slice().sort((a, b) => bestPrice(b, v.system) - bestPrice(a, v.system))[0]; if (first) c.rows.push({ id: first.id, qty: '', state: 'raw' }); }
+    const { list, refineries, sells } = options();
+    const oreOpts = (sel) => list.map((g) => `<option value="${g.id}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
+    const anyRefinable = cfg.groups().some((g) => g.refinable);
+    el.innerHTML = `
+      <div class="card-head"><h2>🧮 Calculateur de vente</h2><span class="muted small">Ce que rapporte ta session : ${kind === 'mining' ? 'minerais' : 'ressources'}, raffinage, vente</span></div>
+      <div class="calc-rows">
+        ${c.rows.map((r, i) => {
+          const g = cfg.groups().find((x) => x.id === r.id);
+          return `<div class="calc-row" data-row="${i}">
+            <select data-f="id" aria-label="${word}">${oreOpts(r.id)}</select>
+            <input type="text" inputmode="decimal" data-f="qty" value="${esc(r.qty)}" placeholder="Quantité (SCU)" aria-label="Quantité en SCU">
+            ${g?.refinable ? `<select data-f="state" aria-label="État"><option value="raw" ${r.state !== 'refined' ? 'selected' : ''}>Brut, à raffiner</option><option value="refined" ${r.state === 'refined' ? 'selected' : ''}>Déjà raffiné</option></select>` : '<span class="calc-direct muted small">Se vend tel quel</span>'}
+            <button type="button" class="icon-btn" data-del="${i}" title="Retirer">✕</button>
+          </div>`;
+        }).join('')}
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" data-add>＋ Ajouter un${kind === 'mining' ? '' : 'e'} ${word}</button>
+      <div class="filters calc-opts">
+        ${anyRefinable ? `<label>Raffinerie
+          <select data-o="refinery"><option value="auto">La meilleure pour chaque ${word}</option>${refineries.map((x) => `<option ${x === c.refinery ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <label>Méthode de raffinage
+          <select data-o="method"><option value="auto">La plus rentable</option>${m.data.methods.map((x) => `<option value="${x.id}" ${String(x.id) === String(c.method) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+        <label>Lieu de vente
+          <select data-o="sell"><option value="auto">Le meilleur prix pour chaque ${word}</option>${sells.map((x) => `<option value="${x.t}" ${String(x.t) === String(c.sell) ? 'selected' : ''}>${esc(x.name)}${x.place ? ' · ' + esc(x.place) : ''} (${x.n.size}/${c.rows.length})</option>`).join('')}</select></label>
+        <label>Autres frais (aUEC)
+          <input type="text" inputmode="decimal" data-o="fees" value="${esc(c.fees)}" placeholder="carburant, location…"></label>
+        <label>Partager entre
+          <input type="number" min="1" max="50" data-o="players" value="${c.players}"></label>
+      </div>
+      <div class="calc-out"></div>`;
+    c.built = true;
+    renderOut();
+  }
+
+  function renderOut() {
+    const el = box()?.querySelector('.calc-out');
+    if (!el) return;
+    const res = c.rows.map(lineResult);
+    const ok = res.filter(Boolean);
+    if (!ok.length) { el.innerHTML = `<p class="empty">Indique les quantités pour voir ce que tu vas gagner.</p>`; return; }
+    const value = ok.reduce((t, r) => t + r.value, 0);
+    const cost = ok.reduce((t, r) => t + r.cost, 0);
+    const fees = num(c.fees);
+    const net = value - cost - fees;
+    const players = Math.max(1, Math.min(50, parseInt(c.players, 10) || 1));
+    const hours = Math.max(0, ...ok.map((r) => r.hours));
+    el.innerHTML = `
+      <div class="table-wrap"><table class="table compact calc-table">
+        <thead><tr><th>${kind === 'mining' ? 'Minerai' : 'Ressource'}</th><th class="num">Quantité</th><th>Traitement</th><th class="num">Après raffinage</th><th class="num">Frais</th><th>Vendu à</th><th class="num">Valeur</th></tr></thead>
+        <tbody>${ok.map((r) => `<tr>
+          <td><strong>${esc(r.g.name)}</strong></td>
+          <td class="num">${fmt1(r.qty)} SCU</td>
+          <td>${esc(r.how)}${r.refinery ? `<br><small class="muted">${esc(r.refinery.tn)}${r.refinery.value ? ` (${r.refinery.value > 0 ? '+' : ''}${r.refinery.value} %)` : ''}${r.hours ? ` · ${fmtH(r.hours)}` : ''}</small>` : ''}</td>
+          <td class="num">${fmt1(r.refined)} SCU</td>
+          <td class="num">${r.cost ? '−' + fmt(r.cost) : '—'}</td>
+          <td>${r.sell ? `${esc(r.sell.name)} <span class="muted">${fmt(r.sell.price)}/SCU</span>${r.sell.place ? `<br><small class="muted">${esc([r.sell.place, r.sell.system].filter(Boolean).join(' · '))}</small>` : ''}` : '<span class="bad-text">Pas racheté ici</span>'}</td>
+          <td class="num strong">${fmt(r.value)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <div class="calc-total">
+        <div class="calc-lines">
+          <span>Valeur de vente <b>${fmt(value)}</b></span>
+          ${cost ? `<span>Frais de raffinage <b class="bad-text">−${fmt(cost)}</b></span>` : ''}
+          ${fees ? `<span>Autres frais <b class="bad-text">−${fmt(fees)}</b></span>` : ''}
+          ${hours ? `<span>Raffinage le plus long <b>${fmtH(hours)}</b></span>` : ''}
+        </div>
+        <div class="calc-net">
+          <small>Bénéfice net</small><strong>${fmt(net)} aUEC</strong>
+          ${players > 1 ? `<small>soit <b>${fmt(net / players)}</b> par joueur (${players})</small>` : ''}
+        </div>
+        ${hooks.prefillTask && net > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-note>📝 Noter comme tâche</button>` : ''}
+      </div>
+      ${ok.some((r) => r.missing) ? '<p class="muted small">Certaines ressources ne sont pas rachetées au lieu choisi : choisis « le meilleur prix » ou un autre terminal.</p>' : ''}
+      <p class="muted small">Prix et rendements UEX Corp (envoyés par les joueurs) : une estimation, les prix réels varient un peu.</p>`;
+    c.last = { ok, net, players };
+  }
+
+  function onEvent(e) {
+    const t = e.target;
+    // les champs texte sont déjà pris en compte à la frappe : on ignore leur « change » (sinon le bouton cliqué serait redessiné)
+    if (e.type === 'change' && t.tagName === 'INPUT') return;
+    const rowEl = t.closest('[data-row]');
+    if (rowEl && t.dataset.f) {
+      const r = c.rows[Number(rowEl.dataset.row)];
+      r[t.dataset.f] = t.dataset.f === 'id' ? Number(t.value) : t.value;
+      save();
+      if (t.dataset.f === 'id' || (e.type === 'change' && t.dataset.f === 'state')) build(); else renderOut();
+      return;
+    }
+    if (t.dataset.o) {
+      c[t.dataset.o] = t.value;
+      save();
+      renderOut();
+    }
+  }
+
+  return {
+    render() { if (!m.data) return; build(); },
+    wire() {
+      const el = box();
+      if (!el) return;
+      el.addEventListener('input', onEvent);
+      el.addEventListener('change', onEvent);
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-add]')) {
+          const used = new Set(c.rows.map((r) => r.id));
+          const next = cfg.groups().slice().sort((a, b) => bestPrice(b, v.system) - bestPrice(a, v.system)).find((g) => !used.has(g.id)) || cfg.groups()[0];
+          c.rows.push({ id: next.id, qty: '', state: 'raw' });
+          save(); build();
+          el.querySelector('.calc-row:last-child input')?.focus();
+        }
+        const d = e.target.closest('[data-del]');
+        if (d) { c.rows.splice(Number(d.dataset.del), 1); save(); build(); }
+        if (e.target.closest('[data-note]') && c.last && hooks.prefillTask) {
+          const { ok, net, players } = c.last;
+          const names = ok.map((r) => `${r.g.name} ${fmt1(r.qty)}`).join(', ');
+          hooks.prefillTask({
+            task: `Vente ${kind === 'mining' ? 'minage' : 'salvage'} : ${ok.map((r) => r.g.name).join(', ')}`.slice(0, 80),
+            activity: kind === 'mining' ? 'Minage' : 'Salvage',
+            amount: Math.round(net / players),
+            note: `${names} SCU${players > 1 ? ` · part de 1/${players} sur ${fmt(net)} aUEC` : ''}`.slice(0, 300),
+          });
+        }
+      });
+    },
+  };
+}
 
 // --------------------------------------------------------------- init
 export const openMining = () => views.mining.open();
