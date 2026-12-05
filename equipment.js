@@ -5,7 +5,7 @@
 
 const WIKI = 'https://api.star-citizen.wiki/api';
 const UEX = 'https://api.uexcorp.uk/2.0';
-const FILTERS_KEY = 'sc-items-filters-v1';
+const FILTERS_KEY = 'sc-items-filters-v2';
 const PAGE_SIZE = 48;
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -23,16 +23,17 @@ function safeUrl(u) {
 
 // Grandes catégories (regroupent les « types » du wiki)
 const GROUPS = [
-  { id: 'fps', label: 'Armes', icon: '🔫', test: (v) => /^WeaponPersonal$/i.test(v) },
-  { id: 'attach', label: 'Accessoires d\'armes', icon: '🔭', test: (v) => /^WeaponAttachment/i.test(v) },
-  { id: 'armor', label: 'Armures', icon: '🛡', test: (v) => /^Char_Armor_|^Armor$/i.test(v) },
-  { id: 'clothing', label: 'Vêtements', icon: '👕', test: (v) => /^Char_Clothing_/i.test(v) },
-  { id: 'shipw', label: 'Armes de vaisseau', icon: '💥', test: (v) => /^(WeaponGun|WeaponDefensive|Missile|MissileLauncher|Torpedo|Bomb|BombLauncher|Turret|TurretBase|MannedTurret)$/i.test(v) },
-  { id: 'comp', label: 'Composants de vaisseau', icon: '⚙', test: (v) => /^(Shield|PowerPlant|Cooler|QuantumDrive|JumpDrive|Radar|LifeSupport|LifeSupportGenerator|FuelTank|QuantumFuelTank|FuelIntake|EMP|QuantumInterdictionGenerator|SelfDestruct|FlightController|Scanner|Transponder|Ping|Armor|CoolerController|PowerPlantController|ShieldController|Battery|ExternalFuelTank)$/i.test(v) },
-  { id: 'industry', label: 'Minage & salvage', icon: '⛏', test: (v) => /^(WeaponMining|MiningModifier|Mining|SalvageHead|SalvageModifier|SalvageFieldEmitter|TractorBeam|ToolArm|UtilityTurret)/i.test(v) },
-  { id: 'tools', label: 'Outils & gadgets', icon: '🧰', test: (v) => /^(Gadget|WeaponMultitool|Multitool|Tool|Grenade|Throwable|Flare)/i.test(v) },
-  { id: 'consumable', label: 'Consommables', icon: '💊', test: (v) => /^(Food|Drink|FPS_Consumable|Consumable|Medical|Medpen|Bottle)/i.test(v) },
-  { id: 'paint', label: 'Peintures', icon: '🎨', test: (v) => /^Paints?$/i.test(v) },
+  { id: 'fps', label: 'Armes', icon: '🔫', test: (v) => /^WeaponPersonal$/.test(v) },
+  { id: 'attach', label: 'Accessoires d\'armes', icon: '🔭', test: (v) => /^WeaponAttachment$/.test(v) },
+  { id: 'armor', label: 'Armures', icon: '🛡', test: (v) => /^Char_Armor_|^Suit$/.test(v) },
+  { id: 'clothing', label: 'Vêtements', icon: '👕', test: (v) => /^Char_Clothing_|^Char_Accessory_|^Char_Head_/.test(v) },
+  { id: 'shipw', label: 'Armes de vaisseau', icon: '💥', test: (v) => /^(WeaponGun|WeaponDefensive|Missile|MissileLauncher|Bomb|BombLauncher|Turret|TurretBase|SpaceMine|GroundVehicleMissileLauncher|WeaponMount)$/.test(v) },
+  { id: 'comp', label: 'Composants de vaisseau', icon: '⚙', test: (v) => /^(Shield|PowerPlant|Cooler|QuantumDrive|JumpDrive|Radar|LifeSupportGenerator|FuelTank|QuantumFuelTank|FuelIntake|ExternalFuelTank|EMP|QuantumInterdictionGenerator|SelfDestruct|FlightController|Armor|Battery|ManneuverThruster|MainThruster)$/.test(v) },
+  { id: 'industry', label: 'Minage & salvage', icon: '⛏', test: (v) => /^(WeaponMining|MiningModifier|Module|SalvageHead|SalvageModifier|SalvageFillerStation|TractorBeam|TowingBeam|ToolArm|UtilityTurret)$/.test(v) },
+  { id: 'tools', label: 'Outils & gadgets', icon: '🧰', test: (v) => /^(Gadget|Grenade|MobiGlas|RemovableChip|InventoryContainer)$/.test(v) },
+  { id: 'consumable', label: 'Consommables', icon: '💊', test: (v) => /^(Food|Drink|FPS_Consumable|Bottle)$/.test(v) },
+  { id: 'paint', label: 'Peintures', icon: '🎨', test: (v) => /^Paints$/.test(v) },
+  { id: 'flair', label: 'Décorations', icon: '🖼', test: (v) => /^Flair_/.test(v) },
 ];
 const OTHER = { id: 'other', label: 'Autres', icon: '📦' };
 const groupOf = (type) => GROUPS.find((g) => g.test(type)) || OTHER;
@@ -60,10 +61,12 @@ async function getJson(url) {
 async function loadFilters() {
   try {
     const c = JSON.parse(localStorage.getItem(FILTERS_KEY));
-    if (c && Date.now() - c.at < 24 * 3600 * 1000) return c.f;
+    if (c && Date.now() - c.at < 24 * 3600 * 1000 && Array.isArray(c.f?.type)) return c.f;
   } catch { /* indisponible */ }
   const raw = await getJson(`${WIKI}/items/filters`);
-  const f = raw.data || raw;
+  // le wiki renvoie { filters: { type: [...], size: [...], ... } }
+  const f = raw.filters || raw.data?.filters || raw.data || raw;
+  if (!Array.isArray(f?.type)) throw new Error('format des filtres inattendu');
   try { localStorage.setItem(FILTERS_KEY, JSON.stringify({ at: Date.now(), f })); } catch { /* plein */ }
   return f;
 }
