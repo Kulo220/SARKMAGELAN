@@ -1,8 +1,13 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052144';
-import { openEquipment } from './equipment.js?v=202612052144';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052144';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052144';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052236';
+import * as adminMod from './admin.js?v=202612052236';
+import * as sessionsMod from './sessions.js?v=202612052236';
+import * as statsMod from './stats.js?v=202612052236';
+import * as tradeMod from './trade.js?v=202612052236';
+import * as logsyncMod from './logsync.js?v=202612052236';
+import { openEquipment } from './equipment.js?v=202612052236';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052236';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052236';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -128,6 +133,10 @@ async function enter(user) {
   resetEndTime();
   try {
     await loadAll();
+    let last = 'today';
+    try { last = localStorage.getItem('last-tab') || 'today'; } catch { /* indisponible */ }
+    if (last === 'admin' && !isOfficer()) last = 'today';
+    showTab(last);
   } catch (e) {
     console.error(e);
     toast('Erreur de chargement : ' + e.message, true);
@@ -172,6 +181,9 @@ $('#logout-btn').addEventListener('click', () => sb.auth.signOut());
 
 // ---------------------------------------------------------------- profil
 const me = () => state.profiles.find((p) => p.id === state.user?.id) || {};
+const isOfficer = () => ['officer', 'admin'].includes(me().role);
+const isAdmin = () => me().role === 'admin';
+const ROLE_LABEL = { admin: '👑 Admin', officer: '⭐ Officier', member: 'Membre' };
 const DB_UPDATE_MSG = 'La base doit être mise à jour pour le profil (script SQL dans le chat).';
 
 function openProfile() {
@@ -354,7 +366,9 @@ async function fetchAll(table, orderCol) {
 }
 
 async function loadAll() {
-  const [profiles, goals, gains, fleet, activity, contribs] = await Promise.all([
+  const opt = (table, order, flag) => fetchAll(table, order).then((r) => { state[flag] = false; return r; })
+    .catch(() => { state[flag] = true; return []; });
+  const [profiles, goals, gains, fleet, activity, contribs, events, rsvps, seasons] = await Promise.all([
     fetchAll('profiles', 'pseudo'),
     fetchAll('goals', 'created_at'),
     fetchAll('gains', 'earned_on'),
@@ -369,6 +383,9 @@ async function loadAll() {
     })(),
     fetchAll('goal_contributions', 'created_at').then((r) => { state.contribsMissing = false; return r; })
       .catch(() => { state.contribsMissing = true; return []; }),
+    opt('events', 'starts_at', 'eventsMissing'),
+    opt('event_rsvps', 'updated_at', 'rsvpsMissing'),
+    opt('seasons', 'started_at', 'seasonsMissing'),
   ]);
   state.profiles = profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   state.goals = goals;
@@ -376,27 +393,64 @@ async function loadAll() {
   state.fleet = fleet;
   state.contribs = contribs;
   state.activity = activity.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  state.events = events;
+  state.rsvps = rsvps;
+  state.seasons = seasons;
+  lastFullLoad = Date.now();
   renderAll();
   fixMissingImages();
 }
 
-let reloadTimer;
-function scheduleReload() {
-  clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => loadAll().catch(console.error), 300);
+// ---------------------------------------------------------------- temps réel : on applique les changements reçus
+let lastFullLoad = 0;
+const TABLE_KEY = {
+  gains: 'gains', goals: 'goals', profiles: 'profiles', fleet: 'fleet', goal_contributions: 'contribs',
+  events: 'events', event_rsvps: 'rsvps', seasons: 'seasons', activity: 'activity',
+};
+const rowKey = (table, r) => (table === 'event_rsvps' ? `${r.event_id}:${r.player_id}` : r.id);
+function resortState(key) {
+  if (key === 'profiles') state.profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
+  if (key === 'gains') state.gains.sort((a, b) => (b.earned_on + b.created_at).localeCompare(a.earned_on + a.created_at));
+  if (key === 'activity') { state.activity.sort((a, b) => b.created_at.localeCompare(a.created_at)); state.activity.length = Math.min(state.activity.length, 300); }
+  if (key === 'events') state.events.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 }
+function applyRealtime(table, payload) {
+  const key = TABLE_KEY[table];
+  if (!key || !state.user) return;
+  const list = state[key] || (state[key] = []);
+  const { eventType, new: nw, old } = payload;
+  if (eventType === 'INSERT' && nw) {
+    if (!list.some((r) => rowKey(table, r) === rowKey(table, nw))) list.push(nw);
+  } else if (eventType === 'UPDATE' && nw) {
+    const i = list.findIndex((r) => rowKey(table, r) === rowKey(table, nw));
+    if (i >= 0) list[i] = { ...list[i], ...nw }; else list.push(nw);
+  } else if (eventType === 'DELETE' && old) {
+    const k = rowKey(table, old);
+    state[key] = list.filter((r) => rowKey(table, r) !== k);
+  }
+  resortState(key);
+  renderSoon();
+}
+let renderTimer;
+function renderSoon() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => { try { renderAll(); } catch (e) { console.error(e); } }, 150);
+}
+// filet de sécurité : rechargement complet si l'onglet revient après une absence, et toutes les 5 min
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.user && Date.now() - lastFullLoad > 2 * 60000) loadAll().catch(console.error);
+});
+setInterval(() => {
+  if (state.user && document.visibilityState === 'visible' && Date.now() - lastFullLoad > 5 * 60000) loadAll().catch(console.error);
+}, 60000);
 
 function subscribe() {
   if (state.channel) return;
-  state.channel = sb
-    .channel('tracker')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'gains' }, scheduleReload)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'goals' }, scheduleReload)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, scheduleReload)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'fleet' }, scheduleReload)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity' }, scheduleReload)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'goal_contributions' }, scheduleReload)
-    .subscribe();
+  let ch = sb.channel('tracker');
+  for (const table of Object.keys(TABLE_KEY)) {
+    ch = ch.on('postgres_changes', { event: table === 'activity' ? 'INSERT' : '*', schema: 'public', table }, (p) => applyRealtime(table, p));
+  }
+  state.channel = ch.subscribe();
 }
 
 // ---------------------------------------------------------------- calculs
@@ -412,10 +466,14 @@ function gainsForPeriod(period) {
     today,
     week: daysAgo(6),
     month: today.slice(0, 8) + '01',
-    all: '0000-00-00',
+    all: currentSeasonStart(),
   }[period];
   return groupGains().filter((g) => g.earned_on >= start && g.earned_on <= today);
 }
+
+/** Saison en cours (wipe) : date de début AAAA-MM-JJ */
+const currentSeason = () => (state.seasons || []).filter((x) => !x.ended_at).sort((a, b) => b.started_at.localeCompare(a.started_at))[0] || null;
+const currentSeasonStart = () => (currentSeason() ? localDate(new Date(currentSeason().started_at)) : '0000-00-00');
 
 /** Gains rapportés au groupe (hors gains personnels) */
 const groupGains = () => state.gains.filter((g) => !g.personal);
@@ -471,6 +529,12 @@ function renderAll() {
   renderCalendar();
   renderDonInbox();
   if (chat.loaded) renderChat();
+  $('#admin-tab').hidden = !isOfficer();
+  sessionsMod.renderBadges();
+  if (!$('#tab-sessions').hidden) sessionsMod.render();
+  if (!$('#tab-stats').hidden) statsMod.render();
+  if (!$('#tab-admin').hidden) adminMod.render();
+  if (!$('#tab-calendar').hidden) logsyncMod.render();
   renderFleet();
   renderMembers();
   if (!$('#profile-modal').hidden) renderMyFleet();
@@ -665,16 +729,44 @@ function renderHistory() {
 }
 
 // ---------------------------------------------------------------- navigation
-$$('.tab').forEach((t) => t.addEventListener('click', () => {
-  $$('.tab').forEach((x) => x.classList.toggle('active', x === t));
-  $$('.panel').forEach((p) => (p.hidden = p.id !== 'tab-' + t.dataset.tab));
-  if (t.dataset.tab === 'mining') openMining();
-  if (t.dataset.tab === 'salvage') openSalvage();
-  if (t.dataset.tab === 'fleet') renderFleet();
-  if (t.dataset.tab === 'members') renderMembers();
-  if (t.dataset.tab === 'equipment') openEquipment();
-  if (t.dataset.tab === 'goals' && state.goalKind === 'ship') initShipCatalog();
+function closeMenus() { $$('.tab-menu').forEach((m) => { m.hidden = true; }); $$('.tab-group-btn').forEach((b) => b.setAttribute('aria-expanded', 'false')); }
+function showTab(name) {
+  if (!$('#tab-' + name)) name = 'today';
+  $$('.tab').forEach((x) => x.classList.toggle('active', x.dataset.tab === name));
+  $$('.tab-group').forEach((g) => g.classList.toggle('active', !!g.querySelector(`.tab[data-tab="${name}"]`)));
+  $$('.panel').forEach((p) => (p.hidden = p.id !== 'tab-' + name));
+  closeMenus();
+  try { localStorage.setItem('last-tab', name); } catch { /* indisponible */ }
+  if (name === 'mining') openMining();
+  if (name === 'salvage') openSalvage();
+  if (name === 'fleet') renderFleet();
+  if (name === 'members') renderMembers();
+  if (name === 'equipment') openEquipment();
+  if (name === 'goals' && state.goalKind === 'ship') initShipCatalog();
+  if (name === 'sessions') sessionsMod.render();
+  if (name === 'stats') statsMod.render();
+  if (name === 'trade') tradeMod.open();
+  if (name === 'admin') adminMod.open();
+  if (name === 'calendar') { renderCalendar(); logsyncMod.render(); }
+  window.scrollTo({ top: 0 });
+}
+$$('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
+$$('.tab-group-btn').forEach((b) => b.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = $('#menu-' + b.dataset.menu);
+  const open = menu.hidden;
+  closeMenus();
+  if (!open) return;
+  const r = b.getBoundingClientRect();
+  menu.hidden = false;
+  menu.style.top = `${r.bottom + 6}px`;
+  menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+  b.setAttribute('aria-expanded', 'true');
 }));
+document.addEventListener('click', (e) => { if (!e.target.closest('.tab-menu')) closeMenus(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+window.addEventListener('resize', closeMenus);
+window.addEventListener('scroll', closeMenus, { passive: true });
 
 $$('#period-seg button').forEach((b) => b.addEventListener('click', () => {
   state.period = b.dataset.period;
@@ -859,6 +951,14 @@ function renderCalendar() {
           ${dayTotal ? `<span class="kb-total">${fmt(dayTotal)}</span>` : ''}
         </header>
         <div class="kb-list">
+          ${sessionsMod.eventsOn(iso[i]).map((ev) => {
+            const going = ev.rsvps.find((r) => r.player_id === cal.player)?.status;
+            return `<div class="kb-event ${going === 'yes' ? 'going' : ''}" title="Session${ev.location ? ' · ' + esc(ev.location) : ''}">
+              <div class="kb-time">📅 ${new Date(ev.starts_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · session</div>
+              <div class="kb-name">${esc(ev.title)}</div>
+              <div class="muted small">${going === 'yes' ? '✅ présent' : going === 'maybe' ? '🤔 peut-être' : going === 'no' ? '❌ absent' : `${ev.rsvps.filter((r) => r.status === 'yes').length} présent(s)`}</div>
+            </div>`;
+          }).join('')}
           ${list.map((g) => {
             const min = minutesBetween(hhmm(g.started_at), hhmm(g.ended_at));
             const goal = goalById(g.goal_id);
@@ -1708,9 +1808,49 @@ $('#chat-form').addEventListener('submit', async (e) => {
   renderChat(true);
 });
 
+// ---------------------------------------------------------------- fenêtre « texte »
+/** Demande un texte (ou mot de passe) ; renvoie la valeur ou null */
+function askText({ title, text = '', value = '', placeholder = '', confirm: okLabel = 'Valider', type = 'text', min = 1 }) {
+  return new Promise((resolve) => {
+    const m = $('#prompt-modal');
+    $('#pm-title').textContent = title;
+    $('#pm-text').textContent = text;
+    $('#pm-ok').textContent = okLabel;
+    const input = $('#pm-input');
+    input.type = type;
+    input.value = value;
+    input.placeholder = placeholder;
+    $('#pm-error').textContent = '';
+    m.hidden = false;
+    setTimeout(() => { input.focus(); input.select(); }, 50);
+    const done = (v) => { m.hidden = true; $('#pm-form').onsubmit = null; $('#pm-cancel').onclick = null; m.onclick = null; resolve(v); };
+    $('#pm-form').onsubmit = (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (v.length < min) { $('#pm-error').textContent = min > 1 ? `${min} caractères minimum.` : 'Champ vide.'; return; }
+      done(v);
+    };
+    $('#pm-cancel').onclick = () => done(null);
+    m.onclick = (e) => { if (e.target === m) done(null); };
+  });
+}
+
+/** Pré-remplit « Tâche effectuée » et affiche l'accueil */
+function prefillTask({ task = '', activity = '', amount = 0, note = '', missions = null } = {}) {
+  showTab('today');
+  if (task) $('#gain-task').value = task;
+  if (activity && [...$('#gain-activity').options].some((o) => o.value === activity)) $('#gain-activity').value = activity;
+  if (amount) $('#gain-amount').value = fmt(amount);
+  if (note) $('#gain-note').value = note;
+  if (missions) $('#gain-missions').value = String(missions);
+  updateGainHint();
+  $('#gain-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => $(amount ? '#gain-start' : '#gain-amount').focus(), 300);
+}
+
 // ---------------------------------------------------------------- fenêtre « montant »
 /** Demande un montant (aUEC) dans une petite fenêtre ; renvoie le nombre ou null */
-function askAmount({ title, text, confirm: okLabel = 'Valider', max = null, slider = null }) {
+function askAmount({ title, text, confirm: okLabel = 'Valider', max = null, slider = null, allowZero = false }) {
   return new Promise((resolve) => {
     const m = $('#amount-modal');
     $('#am-title').textContent = title;
@@ -1737,6 +1877,8 @@ function askAmount({ title, text, confirm: okLabel = 'Valider', max = null, slid
     $('#am-form').onsubmit = (e) => {
       e.preventDefault();
       const v = parseAmount($('#am-input').value);
+      const raw = $('#am-input').value.trim();
+      if (allowZero && (raw === '0' || raw === '')) { done(0); return; }
       if (!v || v <= 0) { $('#am-error').textContent = 'Montant invalide (ex : 250k, 1.5M)'; return; }
       if (max && v > max) { $('#am-error').textContent = `C'est plus que ton argent déclaré (${fmt(max)} aUEC).`; return; }
       done(v);
@@ -2054,6 +2196,15 @@ $('#mf-list').addEventListener('click', async (e) => {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.mf-search-wrap')) $('#mf-results').hidden = true;
 });
+
+// ---------------------------------------------------------------- modules (admin, sessions, stats, commerce, synchro)
+const ctx = {
+  sb, state, $, $$, esc, fmt, fmtShort, toast, pseudo, who, gradeBadge, specById, SPECIALTIES, LEVELS, levelFor,
+  loadAll, parseAmount, localDate, me, isOfficer, isAdmin, ROLE_LABEL, timeAgo, prettyDate, toEmail, askText, askAmount,
+  showTab, groupGains, sum, minutesBetween, hhmm, fmtDuration, prefillTask, currentSeason, safeUrl, LOGIN_DOMAIN,
+  fetchAll, renderAll,
+};
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;

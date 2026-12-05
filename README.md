@@ -1,13 +1,19 @@
 # SARK MAGELAN — Tracker
 
-Site privé du groupe SARK MAGELAN (Star Citizen) :
+Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres (connexion par pseudo et mot de passe, inscriptions fermées).
 
-- **Aujourd'hui** : ajout des gains en aUEC, total du jour, classement (jour / 7 jours / mois / total)
-- **Objectifs** : vaisseaux à acheter (image et prix en jeu récupérés automatiquement) ou montant libre, avec barre de progression et contributeurs
-- **Minage** : tier list des minerais selon le meilleur prix de vente, où vendre et où raffiner (bonus de rendement)
-- **Historique** : tous les gains, filtrables par joueur
+## Fonctionnalités
 
-Accès réservé aux membres (connexion par email et mot de passe, inscriptions fermées).
+- **Accueil** : tâches effectuées (gains en aUEC, pour le groupe ou perso), classement jour / 7 jours / mois / saison, prochaine session, dons à confirmer
+- **Objectifs** : vaisseau (achat ou location, image et prix en jeu), montant, minage (plan de raffinage), missions, salvage ; objectifs perso avec dons validés par leur créateur
+- **Sessions** : sorties planifiées, réponses présent / peut-être / absent, places limitées, rappel 15 min avant
+- **Calendrier** : semaine en kanban (tâches et sessions) et **synchronisation avec le jeu** (lecture du `Game.log` : achats et ventes → solde et gains, missions terminées → à noter en un clic)
+- **Stats** : gains par semaine, rendement aUEC/heure par activité, par joueur, heures de jeu, jours actifs, archives des saisons
+- **Orga** : membres et grades (spécialité + niveau), flotte commune, historique
+- **Outils** : minage, salvage, routes commerciales (meilleurs trajets selon la soute et le capital), équipement
+- **Admin** (officiers et admins) : comptes (création, mot de passe, blocage, rôle, solde), sauvegardes JSON / SQL, clôture de saison au wipe
+- **Chat** de l'orga avec les grades, vidé automatiquement après 7 jours
+- **Temps réel** : les changements des autres membres s'affichent sans recharger la page
 
 ## Structure
 
@@ -15,20 +21,28 @@ Accès réservé aux membres (connexion par email et mot de passe, inscriptions 
 |---|---|
 | `index.html` | Page unique du site |
 | `style.css` | Thème |
-| `app.js` | Connexion, gains, objectifs, historique |
-| `mining.js` | Onglet Minage (données UEX Corp) |
-| `config.js` | URL et clé publique (anon) Supabase, nom du groupe |
+| `app.js` | Connexion, état, temps réel, navigation, accueil, objectifs, calendrier, profil, flotte, chat |
+| `admin.js` | Page Admin : comptes, sauvegardes, saisons |
+| `sessions.js` | Sessions planifiées et rappels |
+| `stats.js` | Page Stats (graphiques SVG) et saisons passées |
+| `trade.js` | Routes commerciales (prix UEX Corp) |
+| `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave) |
+| `mining.js` | Minage et salvage (données UEX Corp) |
+| `ships.js` | Catalogue des vaisseaux (UEX Corp) |
+| `equipment.js` | Équipement (api.star-citizen.wiki) |
+| `config.js` | URL et clé publique Supabase, nom du groupe, domaine des identifiants |
 
 Site 100 % statique, hébergé sur GitHub Pages (branche `main`, dossier racine). Aucune compilation.
 
-## Configuration
+## Base de données
 
-Renseigner `SUPABASE_URL` et `SUPABASE_ANON_KEY` dans `config.js`.
-La clé **anon** est publique par conception ; ne jamais mettre la clé `service_role` dans ce dépôt.
+Supabase (Auth + Postgres + Realtime). Le script SQL « base complète » (tables, sécurité RLS, fonctions, temps réel) est conservé hors du dépôt ; il se relance sans risque dans le SQL Editor.
+La clé publique (publishable / anon) est faite pour être dans le site ; ne jamais mettre la clé `service_role` ou secrète dans ce dépôt.
 
 ## Crédits
 
-- Données vaisseaux : [api.star-citizen.wiki](https://api.star-citizen.wiki)
-- Prix et minage : [UEX Corp](https://uexcorp.space)
+- Données vaisseaux et équipement : [api.star-citizen.wiki](https://api.star-citizen.wiki)
+- Prix, minage et commerce : [UEX Corp](https://uexcorp.space)
+- Formats du `Game.log` repérés grâce aux outils libres de la communauté (licence MIT)
 
 Site de fans non officiel, non affilié à Cloud Imperium Games. Star Citizen® est une marque de Cloud Imperium Rights LLC.

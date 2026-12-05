@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052144">
+  <link rel="stylesheet" href="style.css?v=202612052236">
 </head>
 <body>
 
@@ -36,20 +36,34 @@
   <section id="app-view" hidden>
     <header class="topbar">
       <div class="brand"><img class="logo-sm-img" src="logo.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
-      <nav class="tabs">
-        <button class="tab active" data-tab="today">Aujourd'hui<span class="tab-badge" id="don-badge" hidden></span></button>
+      <nav class="tabs" id="main-nav">
+        <button class="tab active" data-tab="today">Accueil<span class="tab-badge" id="don-badge" hidden></span></button>
         <button class="tab" data-tab="goals">Objectifs</button>
+        <button class="tab" data-tab="sessions">Sessions<span class="tab-badge info" id="session-badge" hidden></span></button>
         <button class="tab" data-tab="calendar">Calendrier</button>
-        <button class="tab" data-tab="fleet">Flotte</button>
-        <button class="tab" data-tab="members">Membres</button>
-        <button class="tab" data-tab="equipment">Équipement</button>
-        <button class="tab" data-tab="mining">Minage</button>
-        <button class="tab" data-tab="salvage">Salvage</button>
-        <button class="tab" data-tab="history">Historique</button>
+        <button class="tab" data-tab="stats">Stats</button>
+        <div class="tab-group">
+          <button type="button" class="tab-group-btn" data-menu="orga" aria-expanded="false">Orga ▾</button>
+          <div class="tab-menu" id="menu-orga" hidden>
+            <button class="tab" data-tab="members">👥 Membres</button>
+            <button class="tab" data-tab="fleet">🚀 Flotte</button>
+            <button class="tab" data-tab="history">📜 Historique</button>
+          </div>
+        </div>
+        <div class="tab-group">
+          <button type="button" class="tab-group-btn" data-menu="tools" aria-expanded="false">Outils ▾</button>
+          <div class="tab-menu" id="menu-tools" hidden>
+            <button class="tab" data-tab="mining">⛏ Minage</button>
+            <button class="tab" data-tab="salvage">♻ Salvage</button>
+            <button class="tab" data-tab="trade">📦 Commerce</button>
+            <button class="tab" data-tab="equipment">🛡 Équipement</button>
+          </div>
+        </div>
+        <button class="tab" data-tab="admin" id="admin-tab" hidden>⚙ Admin</button>
       </nav>
       <div class="user">
         <button id="me-btn" class="link me-btn" title="Mon profil"></button>
-        <button id="logout-btn" class="btn btn-ghost btn-sm">Déconnexion</button>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" title="Déconnexion"><span class="lo-icon" aria-hidden="true">⏻</span><span class="lo-text">Déconnexion</span></button>
       </div>
     </header>
 
@@ -57,6 +71,7 @@
       <!-- ---------- AUJOURD'HUI ---------- -->
       <div class="panel" id="tab-today">
         <div class="card don-inbox" id="don-inbox" hidden></div>
+        <div class="card next-session" id="next-session" hidden></div>
         <div class="stats">
           <div class="stat"><span class="stat-label">Rapporté au groupe aujourd'hui</span><span class="stat-value" id="stat-today">0</span><span class="stat-unit">aUEC</span></div>
           <div class="stat"><span class="stat-label">Meilleur du jour</span><span class="stat-value small" id="stat-top">—</span><span class="stat-unit" id="stat-top-amount"></span></div>
@@ -124,7 +139,7 @@
                 <button data-period="today" class="active">Jour</button>
                 <button data-period="week">7 jours</button>
                 <button data-period="month">Mois</button>
-                <button data-period="all">Total</button>
+                <button data-period="all" title="Depuis le début de la saison (dernier wipe)">Saison</button>
               </div>
             </div>
             <ol id="leaderboard" class="leaderboard"></ol>
@@ -255,6 +270,7 @@
 
       <!-- ---------- CALENDRIER ---------- -->
       <div class="panel" id="tab-calendar" hidden>
+        <div class="card logsync" id="logsync-card"></div>
         <div class="card">
           <div class="card-head">
             <h2>Calendrier des tâches</h2>
@@ -333,6 +349,188 @@
           <p id="eq-count" class="muted small"></p>
           <div id="eq-grid" class="eq-grid"></div>
           <div class="center"><button type="button" id="eq-more" class="btn btn-ghost btn-sm" hidden>Afficher plus</button></div>
+        </div>
+      </div>
+
+      <!-- ---------- SESSIONS ---------- -->
+      <div class="panel" id="tab-sessions" hidden>
+        <div class="grid-2 sessions-top">
+          <form id="ev-form" class="card">
+            <h2>Proposer une session</h2>
+            <label>Titre
+              <input type="text" id="ev-title" maxlength="80" placeholder="ex : Run salvage au cimetière de Yela" required>
+            </label>
+            <div class="row">
+              <label>Activité
+                <select id="ev-activity"></select>
+              </label>
+              <label>Places max (optionnel)
+                <input type="number" id="ev-max" min="1" max="100" placeholder="illimité">
+              </label>
+            </div>
+            <div class="row">
+              <label>Date
+                <input type="date" id="ev-date" required>
+              </label>
+              <label>Heure
+                <input type="time" id="ev-time" value="21:00" required>
+              </label>
+              <label>Durée
+                <select id="ev-duration">
+                  <option value="60">1 h</option><option value="120" selected>2 h</option><option value="180">3 h</option>
+                  <option value="240">4 h</option><option value="360">6 h</option>
+                </select>
+              </label>
+            </div>
+            <label>Point de rendez-vous (optionnel)
+              <input type="text" id="ev-location" maxlength="80" placeholder="ex : Port Tressler, hangar 04">
+            </label>
+            <label>Détails (optionnel)
+              <textarea id="ev-desc" rows="2" maxlength="500" placeholder="Matériel à prendre, vaisseaux prévus…"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Proposer la session</button>
+          </form>
+          <div class="card">
+            <div class="card-head">
+              <h2>Rappels</h2>
+            </div>
+            <p class="muted small">Le site t'envoie une notification 15 minutes avant les sessions où tu as répondu « Présent » (tant qu'il est ouvert dans un onglet).</p>
+            <button type="button" id="ev-notify" class="btn">🔔 Activer les rappels</button>
+            <p id="ev-notify-state" class="muted small"></p>
+          </div>
+        </div>
+        <h2 class="section-title">À venir</h2>
+        <div id="ev-upcoming" class="ev-list"></div>
+        <details class="ev-past-wrap">
+          <summary>Sessions passées</summary>
+          <div id="ev-past" class="ev-list"></div>
+        </details>
+      </div>
+
+      <!-- ---------- STATISTIQUES ---------- -->
+      <div class="panel" id="tab-stats" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Statistiques</h2>
+            <div class="mining-tools">
+              <select id="st-period">
+                <option value="season">Saison en cours</option>
+                <option value="30">30 derniers jours</option>
+                <option value="90">90 derniers jours</option>
+                <option value="all">Depuis le début</option>
+              </select>
+              <select id="st-player"><option value="all">Tout le groupe</option></select>
+              <label class="check"><input type="checkbox" id="st-personal" checked> Gains perso inclus</label>
+            </div>
+          </div>
+          <div class="stats" id="st-kpis"></div>
+          <div class="grid-2">
+            <div class="chart-card"><h3>Gains par semaine</h3><div id="st-weekly" class="chart"></div></div>
+            <div class="chart-card"><h3>Rendement par activité <small class="muted">(aUEC / heure)</small></h3><div id="st-rate" class="chart"></div></div>
+            <div class="chart-card"><h3>Gains par activité</h3><div id="st-activity" class="chart"></div></div>
+            <div class="chart-card"><h3>Gains par joueur</h3><div id="st-players" class="chart"></div></div>
+            <div class="chart-card"><h3>Heures de jeu notées par semaine</h3><div id="st-hours" class="chart"></div></div>
+            <div class="chart-card"><h3>Jours les plus actifs</h3><div id="st-days" class="chart"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Saisons passées (wipes)</h2>
+          <div id="st-seasons"></div>
+        </div>
+      </div>
+
+      <!-- ---------- COMMERCE ---------- -->
+      <div class="panel" id="tab-trade" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Routes commerciales</h2>
+            <span class="muted small">Meilleurs trajets achat → revente selon ta soute et ton capital. Prix UEX Corp (envoyés par les joueurs).</span>
+          </div>
+          <div class="filters trade-filters">
+            <label>Soute (SCU)
+              <input type="number" id="tr-scu" min="1" max="100000" value="46">
+            </label>
+            <label>Vaisseau de ma flotte
+              <select id="tr-ship"><option value="">— choisir —</option></select>
+            </label>
+            <label>Capital (aUEC)
+              <input type="text" id="tr-capital" inputmode="decimal" placeholder="ex : 500k">
+            </label>
+            <label>Système
+              <select id="tr-system"><option value="all">Tous</option></select>
+            </label>
+            <label>Départ
+              <select id="tr-origin"><option value="">N'importe où</option></select>
+            </label>
+            <label class="check"><input type="checkbox" id="tr-same"> Même système uniquement</label>
+            <label class="check"><input type="checkbox" id="tr-illegal"> Inclure l'illégal</label>
+          </div>
+          <p class="muted small trade-status"><span id="tr-status"></span> <button type="button" id="tr-refresh" class="link small" title="Recharger les prix UEX">↻ Actualiser les prix</button></p>
+          <div class="table-wrap"><table class="table compact trade-table">
+            <thead><tr><th>#</th><th>Marchandise</th><th>Acheter à</th><th>Revendre à</th><th class="num">Marge/SCU</th><th class="num">Quantité</th><th class="num">Mise</th><th class="num">Bénéfice</th><th></th></tr></thead>
+            <tbody id="tr-body"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ---------- ADMIN ---------- -->
+      <div class="panel" id="tab-admin" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Membres et comptes</h2>
+            <span class="muted small" id="adm-me"></span>
+          </div>
+          <div class="table-wrap"><table class="table compact adm-table">
+            <thead><tr><th>Membre</th><th>Rôle</th><th>Identifiant</th><th>Statut</th><th>Dernière connexion</th><th class="num">Solde</th><th>Actions</th></tr></thead>
+            <tbody id="adm-body"></tbody>
+          </table></div>
+          <p id="adm-note" class="muted small"></p>
+        </div>
+        <div class="grid-2">
+          <form id="adm-create" class="card">
+            <h2>Créer un compte</h2>
+            <div class="row">
+              <label>Pseudo
+                <input type="text" id="adm-pseudo" maxlength="32" placeholder="ex : Kilmid" required>
+              </label>
+              <label>Mot de passe
+                <input type="text" id="adm-pass" minlength="6" placeholder="6 caractères minimum" required>
+              </label>
+            </div>
+            <div class="am-actions">
+              <button type="button" id="adm-gen" class="btn btn-ghost btn-sm">🎲 Générer</button>
+              <button type="submit" class="btn btn-primary">Créer le compte</button>
+            </div>
+            <p id="adm-created" class="pf-summary"></p>
+          </form>
+          <div class="card">
+            <h2>Sauvegardes</h2>
+            <p id="adm-backup-state" class="muted small"></p>
+            <div class="am-actions left">
+              <button type="button" id="adm-export-json" class="btn">⬇ Données (JSON)</button>
+              <button type="button" id="adm-export-sql" class="btn">⬇ Restauration (SQL)</button>
+            </div>
+            <p class="muted small">Le fichier SQL permet de tout remettre en cas de problème : colle-le dans le SQL Editor de Supabase. Il ne remplace pas les données déjà présentes, il rajoute ce qui manque.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Saison et wipe</h2>
+            <span class="muted small" id="adm-season"></span>
+          </div>
+          <p class="muted small">Quand le jeu remet les aUEC à zéro, clôture la saison : soldes, classements et objectifs sont archivés (visibles dans Stats), puis une nouvelle saison commence. Les grades, la flotte et l'historique sont conservés.</p>
+          <form id="adm-wipe" class="row wipe-row">
+            <label>Nom de la nouvelle saison
+              <input type="text" id="adm-wipe-name" maxlength="40" placeholder="ex : Saison 4.4">
+            </label>
+            <label class="check"><input type="checkbox" id="adm-wipe-reset" checked> Remettre les soldes à 0</label>
+            <label class="check"><input type="checkbox" id="adm-wipe-goals"> Terminer les objectifs en cours</label>
+            <button type="submit" class="btn btn-danger">Clôturer la saison…</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Journal d'administration</h2>
+          <ul id="adm-log" class="activity-feed"></ul>
         </div>
       </div>
 
@@ -518,6 +716,19 @@
     </div>
   </div>
 
+  <div id="prompt-modal" class="modal" hidden>
+    <form class="modal-card small" id="pm-form">
+      <h2 id="pm-title"></h2>
+      <p id="pm-text" class="muted"></p>
+      <input type="text" id="pm-input" autocomplete="off">
+      <p id="pm-error" class="error"></p>
+      <div class="am-actions">
+        <button type="button" class="btn btn-ghost" id="pm-cancel">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="pm-ok">Valider</button>
+      </div>
+    </form>
+  </div>
+
   <div id="amount-modal" class="modal" hidden>
     <form class="modal-card small" id="am-form">
       <h2 id="am-title"></h2>
@@ -561,6 +772,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052144"></script>
+  <script type="module" src="app.js?v=202612052236"></script>
 </body>
 </html>
