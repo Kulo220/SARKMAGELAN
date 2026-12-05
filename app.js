@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051900';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051900';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051900';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051910';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051910';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051910';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -454,7 +454,7 @@ function goalCard(goal, { compact = false } = {}) {
     </div>`;
   }
   return `
-    <article class="goal ${goal.completed ? 'complete' : ''} ${reached ? 'reached' : ''} ${goal.personal ? 'personal' : ''}">
+    <article class="goal ${goal.completed ? 'complete' : ''} ${reached ? 'reached' : ''} ${goal.personal ? 'personal' : ''}" data-goal="${goal.id}">
       ${img}
       <div class="goal-body">
         <div class="goal-title">${esc(goal.title)}</div>
@@ -463,9 +463,36 @@ function goalCard(goal, { compact = false } = {}) {
         <div class="goal-nums"><span><strong>${fmt(collected)}</strong> / ${fmt(goal.target)} aUEC</span><span class="goal-pct">${Math.floor(pct)} %</span></div>
         <div class="goal-remaining">${reached ? '🎉 Objectif atteint !' : `Reste ${fmt(remaining)} aUEC`}${pendingTotal ? ` <span class="muted">· ${fmt(pendingTotal)} en attente</span>` : ''}</div>
         ${chips ? `<div class="goal-contrib">${chips}</div>` : ''}
+        ${compact ? '' : contribList(goal)}
         ${actions}
       </div>
     </article>`;
+}
+
+/** Liste dépliable de toutes les contributions d'un objectif (supprimables par tous) */
+function contribList(goal) {
+  const items = [
+    ...state.gains.filter((g) => g.goal_id === goal.id).map((g) => ({
+      type: 'gain', id: g.id, who: g.player_id, amount: g.amount, date: g.earned_on,
+      label: g.task || g.activity || 'Tâche',
+    })),
+    ...(state.contribs || []).filter((c) => c.goal_id === goal.id && c.status !== 'rejected').map((c) => ({
+      type: 'contrib', id: c.id, who: c.from_id, amount: c.amount, date: (c.created_at || '').slice(0, 10),
+      label: c.kind === 'own' ? 'Argent perso' : c.status === 'pending' ? 'Don (en attente)' : 'Don reçu',
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  if (!items.length) return '';
+  return `
+    <details class="contrib-details">
+      <summary>Contributions (${items.length})</summary>
+      <ul>${items.map((it) => `
+        <li>
+          <span class="muted small">${/^\d{4}-\d{2}-\d{2}$/.test(it.date) ? prettyDate(it.date) : ''}</span>
+          <span><strong>${esc(pseudo(it.who))}</strong> · ${esc(it.label)}</span>
+          <span class="num">${fmt(it.amount)}</span>
+          <button type="button" class="icon-btn" title="Supprimer cette contribution" data-act="del-contrib" data-type="${it.type}" data-id="${it.id}">✕</button>
+        </li>`).join('')}</ul>
+    </details>`;
 }
 
 function renderGoals() {
@@ -473,8 +500,10 @@ function renderGoals() {
   const done = state.goals.filter((g) => g.completed);
   const emptyActive = `<p class="empty">Aucun objectif en cours. Crée-en un dans l'onglet Objectifs.</p>`;
   $('#goals-mini').innerHTML = active.length ? active.map((g) => goalCard(g, { compact: true })).join('') : emptyActive;
+  const open = new Set($$('#tab-goals .contrib-details[open]').map((d) => d.closest('.goal')?.dataset.goal));
   $('#goals-active').innerHTML = active.length ? active.map((g) => goalCard(g)).join('') : `<p class="empty">Aucun objectif en cours.</p>`;
   $('#goals-done').innerHTML = done.length ? done.map((g) => goalCard(g)).join('') : `<p class="empty">Rien pour l'instant.</p>`;
+  $$('#tab-goals .goal').forEach((el) => { if (open.has(el.dataset.goal)) el.querySelector('.contrib-details')?.setAttribute('open', ''); });
 }
 
 const HISTORY_LIMIT = 300;
@@ -711,8 +740,9 @@ document.addEventListener('click', async (e) => {
   if (act === 'del-gain') {
     const g = state.gains.find((x) => x.id === id);
     if (!confirm(`Supprimer le gain de ${fmt(g?.amount)} aUEC (${pseudo(g?.player_id)}) ?`)) return;
-    const { error } = await sb.from('gains').delete().eq('id', id);
+    const { data, error } = await sb.from('gains').delete().eq('id', id).select('id');
     if (error) return toast(error.message, true);
+    if (Array.isArray(data) && !data.length) return toast('Suppression refusée par la base : lance le script SQL « suppression des contributions » (dans le chat).', true);
     toast('Gain supprimé');
   }
 
@@ -747,6 +777,18 @@ document.addEventListener('click', async (e) => {
     const { error } = await sb.from('goal_contributions').update({ status: act === 'confirm-don' ? 'confirmed' : 'rejected' }).eq('id', id);
     if (error) return toast(error.message, true);
     toast(act === 'confirm-don' ? 'Don confirmé, merci ! 🎉' : 'Don refusé');
+  }
+
+  if (act === 'del-contrib') {
+    const isGain = btn.dataset.type === 'gain';
+    const row = isGain ? state.gains.find((x) => x.id === id) : state.contribs.find((x) => x.id === id);
+    if (!row) return;
+    const who = pseudo(isGain ? row.player_id : row.from_id);
+    if (!confirm(`Supprimer la contribution de ${fmt(row.amount)} aUEC de ${who} ?${isGain ? '\nLa tâche sera aussi retirée de son calendrier et de son solde.' : ''}`)) return;
+    const { data, error } = await sb.from(isGain ? 'gains' : 'goal_contributions').delete().eq('id', id).select('id');
+    if (error) return toast(error.message, true);
+    if (Array.isArray(data) && !data.length) return toast('Suppression refusée par la base : lance le script SQL « suppression des contributions » (dans le chat).', true);
+    toast('Contribution supprimée');
   }
 
   if (act === 'cancel-don') {
@@ -1380,6 +1422,8 @@ function activityLine(a) {
         : { icon: '💰', text: `${who} ${task}rapporté ${money}${d.task ? '' : ' à la cagnotte'}${act}${by}` };
     }
     case 'fleet_added': return { icon: '🚀', text: `${who} a ajouté ${what} à sa flotte` };
+    case 'gain_deleted': return { icon: '🗑', text: `${who} a supprimé la contribution de ${money} de <strong>${esc(pseudo(a.by_id))}</strong>${a.title ? ` (${what})` : ''}` };
+    case 'contribution_deleted': return { icon: '🗑', text: `${who} a supprimé ${d.kind === 'own' ? 'l\'argent perso' : 'le don'} de ${money} de <strong>${esc(pseudo(a.by_id))}</strong> pour ${what}` };
     case 'own_contribution': return { icon: '💰', text: `${who} a mis ${money} de côté pour son objectif perso ${what}` };
     case 'donation_sent': return { icon: '🎁', text: `${who} a fait un don de ${money} à ${esc(pseudo(a.by_id))} pour ${what} <span class="muted">(en attente)</span>` };
     case 'donation_confirmed': return { icon: '🤝', text: `${who} a bien reçu le don de ${money} de <strong>${esc(pseudo(a.by_id))}</strong> pour ${what}` };
