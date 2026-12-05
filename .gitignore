@@ -1,0 +1,20 @@
+# Fichiers système
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+
+# Secrets (ne jamais les mettre sur GitHub)
+.env
+.env.*
+
+# Supabase CLI (si utilisé un jour)
+supabase/.branches/
+supabase/.temp/
+
+# Node (si des outils sont ajoutés plus tard)
+node_modules/

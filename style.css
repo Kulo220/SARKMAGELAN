@@ -1,0 +1,280 @@
+:root {
+  --bg: #070b12;
+  --bg-2: #0d1420;
+  --card: rgba(16, 26, 41, 0.82);
+  --line: rgba(110, 200, 255, 0.14);
+  --line-strong: rgba(110, 200, 255, 0.35);
+  --text: #dbe7f3;
+  --muted: #7d91a8;
+  --accent: #39c6ff;
+  --accent-2: #ffb547;
+  --ok: #3ddc97;
+  --danger: #ff5d6c;
+  --radius: 10px;
+  font-family: 'Rajdhani', system-ui, sans-serif;
+  font-size: 17px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(57, 198, 255, 0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(255, 181, 71, 0.06), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+[hidden] { display: none !important; }
+
+h1, h2, .brand, .stat-value { font-family: 'Orbitron', sans-serif; letter-spacing: 0.04em; }
+h1 { margin: 0.2em 0; font-size: 1.6rem; }
+h2 { font-size: 0.95rem; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+.error { color: var(--danger); margin: 8px 0 0; }
+
+/* ---------- Formulaires ---------- */
+label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; flex: 1; }
+input, select {
+  font: inherit; font-size: 1rem; text-transform: none; letter-spacing: normal;
+  color: var(--text); background: var(--bg-2); border: 1px solid var(--line);
+  border-radius: 7px; padding: 9px 11px; outline: none; width: 100%;
+}
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(57, 198, 255, 0.15); }
+input[type="date"] { color-scheme: dark; }
+.row { display: flex; gap: 12px; }
+
+.btn {
+  font: inherit; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  border: 1px solid var(--line-strong); background: transparent; color: var(--text);
+  border-radius: 7px; padding: 10px 16px; cursor: pointer; transition: 0.15s;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-primary { background: linear-gradient(135deg, #1aa6e0, #39c6ff); color: #04121c; border: none; }
+.btn-primary:hover { filter: brightness(1.1); color: #04121c; }
+.btn-ghost { border-color: var(--line); }
+.btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+.btn:disabled { opacity: 0.5; cursor: wait; }
+.link { background: none; border: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.link:hover { color: var(--accent); }
+.icon-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 4px 6px; border-radius: 5px; }
+.icon-btn:hover { color: var(--danger); background: rgba(255, 93, 108, 0.1); }
+
+/* ---------- Connexion ---------- */
+.login-view { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.login-card {
+  width: 100%; max-width: 360px; padding: 32px 28px; text-align: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(8px);
+}
+.login-card label { text-align: left; }
+.login-card .btn { width: 100%; margin-top: 6px; }
+.logo { font-size: 2.6rem; color: var(--accent); text-shadow: 0 0 24px rgba(57, 198, 255, 0.6); }
+
+/* ---------- Barre du haut ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 24px; background: rgba(7, 11, 18, 0.85); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-size: 1rem; white-space: nowrap; }
+.logo-sm { color: var(--accent); }
+.tabs { display: flex; gap: 4px; }
+.tab { font: inherit; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; background: none; border: none; color: var(--muted); padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); background: rgba(57, 198, 255, 0.1); }
+.user { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+
+main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+/* ---------- Cartes ---------- */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 20px; margin-bottom: 20px; position: relative;
+}
+.card::before { content: ''; position: absolute; top: -1px; left: 16px; width: 40px; height: 2px; background: var(--accent); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.card-head h2 { margin: 0; }
+.card-head select { width: auto; min-width: 160px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-2 > .card { margin-bottom: 20px; }
+.section-title { margin: 28px 0 14px; }
+
+/* ---------- Statistiques ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; }
+.stat-label { color: var(--muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.stat-value { font-size: 1.6rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-value.small { font-size: 1.2rem; padding: 4px 0; }
+.stat-unit { color: var(--accent); font-weight: 600; font-size: 0.85rem; }
+.stat:first-child .stat-value { color: var(--accent); text-shadow: 0 0 18px rgba(57, 198, 255, 0.35); }
+
+/* ---------- Boutons segmentés ---------- */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 0.85rem; font-weight: 700; background: none; border: none; color: var(--muted); padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.active { background: rgba(57, 198, 255, 0.14); color: var(--accent); }
+
+/* ---------- Classement ---------- */
+.leaderboard { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lb-item { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; }
+.lb-rank { font-family: 'Orbitron', sans-serif; font-weight: 700; color: var(--muted); text-align: center; }
+.lb-item:nth-child(1) .lb-rank { color: #ffd34d; }
+.lb-item:nth-child(2) .lb-rank { color: #c9d6e3; }
+.lb-item:nth-child(3) .lb-rank { color: #e0975a; }
+.lb-name { font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; gap: 8px; }
+.lb-share { color: var(--muted); font-weight: 500; font-size: 0.85rem; }
+.lb-bar { height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden; }
+.lb-bar span { display: block; height: 100%; background: linear-gradient(90deg, #1a8fd0, var(--accent)); border-radius: 3px; }
+.lb-item:nth-child(1) .lb-bar span { background: linear-gradient(90deg, #d79a1e, #ffd34d); }
+.lb-amount { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; min-width: 90px; }
+.empty { color: var(--muted); text-align: center; padding: 20px 0; font-style: italic; }
+
+/* ---------- Objectifs ---------- */
+.goals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.goal {
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius);
+  overflow: hidden; display: flex; flex-direction: column; transition: 0.2s;
+}
+.goal:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.goal-img { aspect-ratio: 16 / 9; background: #0a1220 center / cover no-repeat; position: relative; }
+.goal-img::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 70%, var(--bg-2)); }
+.goal-img.money { display: grid; place-items: center; background: radial-gradient(circle at 50% 60%, rgba(255, 181, 71, 0.18), transparent 70%), #0a1220; }
+.goal-img.money .sym { font-family: 'Orbitron', sans-serif; font-size: 2.4rem; color: var(--accent-2); z-index: 1; text-shadow: 0 0 20px rgba(255, 181, 71, 0.5); }
+.goal-badge { position: absolute; top: 10px; left: 10px; z-index: 1; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 4px; background: rgba(7, 11, 18, 0.75); color: var(--accent); border: 1px solid var(--line-strong); }
+.goal-body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.goal-title { font-weight: 700; font-size: 1.15rem; }
+.goal-progress { height: 10px; background: rgba(255, 255, 255, 0.06); border-radius: 5px; overflow: hidden; }
+.goal-progress span { display: block; height: 100%; background: linear-gradient(90deg, #1a8fd0, var(--accent)); box-shadow: 0 0 12px rgba(57, 198, 255, 0.6); border-radius: 5px; transition: width 0.6s ease; }
+.goal.complete .goal-progress span, .goal.reached .goal-progress span { background: linear-gradient(90deg, #1fae74, var(--ok)); box-shadow: 0 0 12px rgba(61, 220, 151, 0.6); }
+.goal-nums { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 0.95rem; }
+.goal-nums strong { color: #fff; }
+.goal-pct { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.goals-grid .empty { grid-column: 1 / -1; }
+.goal.reached .goal-pct, .goal.complete .goal-pct { color: var(--ok); }
+.goal-remaining { color: var(--muted); font-size: 0.9rem; }
+.goal-contrib { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 0.8rem; padding: 2px 8px; border-radius: 10px; background: rgba(57, 198, 255, 0.08); border: 1px solid var(--line); }
+.goal-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+.goal-actions .btn { flex: 1; }
+.goal.complete { opacity: 0.75; }
+
+/* Formulaire objectif */
+#ship-search-wrap { position: relative; }
+.ship-results {
+  position: absolute; top: calc(100% - 8px); left: 0; right: 0; z-index: 5;
+  background: var(--bg-2); border: 1px solid var(--line-strong); border-radius: 8px;
+  max-height: 340px; overflow-y: auto; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+.ship-result { display: flex; align-items: center; gap: 12px; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.ship-result:last-child { border-bottom: none; }
+.ship-result:hover { background: rgba(57, 198, 255, 0.08); }
+.ship-result img, .ship-result .noimg { width: 80px; height: 45px; object-fit: cover; border-radius: 4px; background: #0a1220; flex-shrink: 0; }
+.ship-result .meta { display: flex; flex-direction: column; }
+.ship-result .meta small { color: var(--muted); }
+.ship-result .price { margin-left: auto; font-weight: 700; color: var(--accent-2); white-space: nowrap; }
+.ship-results .msg { padding: 12px; color: var(--muted); }
+.goal-form-body { display: flex; gap: 20px; align-items: flex-start; }
+.goal-fields { flex: 1; }
+.goal-preview img { width: 260px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+/* ---------- Tableau ---------- */
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.table th { text-align: left; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 8px 10px; border-bottom: 1px solid var(--line-strong); }
+.table td { padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.table tr:hover td { background: rgba(57, 198, 255, 0.04); }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.table td.note { color: var(--muted); max-width: 260px; }
+
+/* ---------- Minage ---------- */
+.small { font-size: 0.85rem; }
+.table td.small { white-space: nowrap; }
+.right { text-align: right; margin: 10px 0 0; }
+.mining-tools { display: flex; gap: 8px; align-items: center; }
+.mining-tools input { width: 200px; }
+.mining-tools select { width: auto; }
+.mining-legend { margin: -6px 0 14px; }
+.tierlist { display: flex; flex-direction: column; gap: 8px; }
+.tier-row { display: flex; gap: 10px; align-items: stretch; }
+.tier-label {
+  flex: 0 0 64px; display: grid; place-items: center; border-radius: 8px;
+  font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 1.7rem; color: #0a0f18;
+  background: var(--tc); box-shadow: 0 0 18px color-mix(in srgb, var(--tc) 35%, transparent);
+}
+.tier-ores { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--line); border-radius: 8px; min-height: 74px; }
+.ore {
+  font: inherit; color: var(--text); text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 1px; min-width: 150px; padding: 8px 12px;
+  background: var(--bg-2); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 7px; transition: 0.15s;
+}
+.ore:hover { border-color: var(--tc); transform: translateY(-1px); }
+.ore.active { background: color-mix(in srgb, var(--tc) 14%, var(--bg-2)); border-color: var(--tc); }
+.ore-name { font-weight: 700; font-size: 1.02rem; }
+.ore-price { font-variant-numeric: tabular-nums; font-weight: 600; color: #fff; }
+.ore-price small { color: var(--muted); font-weight: 500; font-size: 0.75rem; }
+.ore-tags { font-size: 0.8rem; min-height: 1em; }
+.ore-tags i { font-style: normal; margin-right: 4px; }
+.detail-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+.detail-title { font-size: 1.3rem; color: #fff; margin: 0 0 4px; text-transform: none; }
+.detail-best { display: flex; flex-direction: column; align-items: flex-end; }
+.detail-best strong { font-family: 'Orbitron', sans-serif; font-size: 1.6rem; color: var(--accent-2); }
+.detail-best small { color: var(--muted); }
+.detail-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 24px; }
+#mining-detail h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin: 0 0 8px; }
+#mining-detail h3 small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+#mining-detail h3:not(:first-child) { margin-top: 20px; }
+.table.compact td { padding: 7px 8px; vertical-align: top; }
+.table td.rank { color: var(--muted); font-family: 'Orbitron', sans-serif; font-size: 0.8rem; }
+.table tr:first-child td.rank { color: #ffd34d; }
+.form-tag { font-size: 0.75rem; padding: 2px 7px; border-radius: 4px; background: rgba(57, 198, 255, 0.1); border: 1px solid var(--line); white-space: nowrap; }
+.good { color: var(--ok); }
+.yield { font-weight: 700; padding: 2px 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.05); }
+.yield.pos { color: var(--ok); background: rgba(61, 220, 151, 0.1); }
+.yield.neg { color: var(--danger); background: rgba(255, 93, 108, 0.1); }
+
+/* ---------- Pied de page ---------- */
+.credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
+.credits a { color: var(--muted); }
+.credits a:hover { color: var(--accent); }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 50;
+  background: var(--bg-2); border: 1px solid var(--accent); color: var(--text);
+  padding: 10px 18px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font-weight: 600;
+}
+.toast.err { border-color: var(--danger); }
+
+/* ---------- Mobile ---------- */
+@media (max-width: 900px) {
+  .detail-grid { grid-template-columns: 1fr; }
+  .mining-tools { width: 100%; }
+  .mining-tools input { flex: 1; width: auto; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .grid-2 { grid-template-columns: 1fr; gap: 0; }
+  .goal-form-body { flex-direction: column; }
+  .goal-preview img { width: 100%; }
+}
+@media (max-width: 640px) {
+  :root { font-size: 16px; }
+  main { padding: 14px; }
+  .topbar { flex-wrap: wrap; padding: 10px 14px; }
+  .tabs { order: 3; width: 100%; justify-content: space-between; }
+  .tab { flex: 1; padding: 8px 4px; font-size: 0.85rem; }
+  .row { flex-direction: column; gap: 0; }
+  .stat-value { font-size: 1.25rem; }
+  .tier-label { flex-basis: 40px; font-size: 1.2rem; }
+  .tier-ores { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+  .ore { min-width: 0; padding: 7px 9px; }
+  .ore-price small { display: block; }
+  #mining-detail .table th:nth-child(3), #mining-detail .table td:nth-child(3),
+  #mining-detail .table th:nth-child(5), #mining-detail .table td:nth-child(5) { display: none; }
+  #mining-detail .detail-grid > div:last-child .table td:nth-child(3),
+  #mining-detail .detail-grid > div:last-child .table th:nth-child(3) { display: table-cell; }
+  .detail-head { flex-direction: column; align-items: flex-start; }
+  .detail-best { align-items: flex-start; }
+}

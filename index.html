@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===================== CONNEXION ===================== -->
+  <section id="login-view" class="login-view" hidden>
+    <form id="login-form" class="login-card">
+      <div class="logo">◈</div>
+      <h1 class="group-name">Mon Orga</h1>
+      <p class="muted">Accès réservé aux membres</p>
+      <label>Email
+        <input type="email" id="login-email" autocomplete="username" required>
+      </label>
+      <label>Mot de passe
+        <input type="password" id="login-password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="btn btn-primary" id="login-btn">Se connecter</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </section>
+
+  <!-- ===================== APPLICATION ===================== -->
+  <section id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo-sm">◈</span> <span class="group-name">Mon Orga</span></div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="today">Aujourd'hui</button>
+        <button class="tab" data-tab="goals">Objectifs</button>
+        <button class="tab" data-tab="mining">Minage</button>
+        <button class="tab" data-tab="history">Historique</button>
+      </nav>
+      <div class="user">
+        <button id="me-btn" class="link" title="Changer mon pseudo"></button>
+        <button id="logout-btn" class="btn btn-ghost btn-sm">Déconnexion</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ---------- AUJOURD'HUI ---------- -->
+      <div class="panel" id="tab-today">
+        <div class="stats">
+          <div class="stat"><span class="stat-label">Gagné aujourd'hui</span><span class="stat-value" id="stat-today">0</span><span class="stat-unit">aUEC</span></div>
+          <div class="stat"><span class="stat-label">Meilleur du jour</span><span class="stat-value small" id="stat-top">—</span><span class="stat-unit" id="stat-top-amount"></span></div>
+          <div class="stat"><span class="stat-label">Gains notés aujourd'hui</span><span class="stat-value" id="stat-count">0</span></div>
+          <div class="stat"><span class="stat-label">Total depuis le début</span><span class="stat-value" id="stat-all">0</span><span class="stat-unit">aUEC</span></div>
+        </div>
+
+        <div class="grid-2">
+          <form id="gain-form" class="card">
+            <h2>Ajouter un gain</h2>
+            <div class="row">
+              <label>Joueur
+                <select id="gain-player" required></select>
+              </label>
+              <label>Montant (aUEC)
+                <input type="text" id="gain-amount" placeholder="ex : 250000, 250k, 1.5M" inputmode="decimal" required>
+              </label>
+            </div>
+            <div class="row">
+              <label>Activité
+                <select id="gain-activity">
+                  <option>Minage</option>
+                  <option>Salvage</option>
+                  <option>Cargo / Commerce</option>
+                  <option>Primes</option>
+                  <option>Missions</option>
+                  <option>Récupération / Loot</option>
+                  <option>Autre</option>
+                </select>
+              </label>
+              <label>Date
+                <input type="date" id="gain-date" required>
+              </label>
+            </div>
+            <label>Pour l'objectif
+              <select id="gain-goal"></select>
+            </label>
+            <label>Note (optionnel)
+              <input type="text" id="gain-note" maxlength="140" placeholder="ex : run Quantanium sur Aberdeen">
+            </label>
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+          </form>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Classement</h2>
+              <div class="seg" id="period-seg">
+                <button data-period="today" class="active">Jour</button>
+                <button data-period="week">7 jours</button>
+                <button data-period="month">Mois</button>
+                <button data-period="all">Total</button>
+              </div>
+            </div>
+            <ol id="leaderboard" class="leaderboard"></ol>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Objectifs en cours</h2>
+          <div id="goals-mini" class="goals-grid"></div>
+        </div>
+      </div>
+
+      <!-- ---------- OBJECTIFS ---------- -->
+      <div class="panel" id="tab-goals" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Nouvel objectif</h2>
+            <div class="seg" id="goal-kind-seg">
+              <button type="button" data-kind="ship" class="active">Vaisseau</button>
+              <button type="button" data-kind="money">Montant libre</button>
+            </div>
+          </div>
+          <form id="goal-form">
+            <div id="ship-search-wrap">
+              <label>Chercher un vaisseau
+                <input type="text" id="ship-search" placeholder="ex : Carrack, Prospector, C2…" autocomplete="off">
+              </label>
+              <div id="ship-results" class="ship-results" hidden></div>
+            </div>
+            <div class="goal-form-body">
+              <div id="goal-preview" class="goal-preview" hidden><img alt=""></div>
+              <div class="goal-fields">
+                <label>Titre
+                  <input type="text" id="goal-title" required maxlength="80" placeholder="ex : Anvil Carrack">
+                </label>
+                <label>Montant à atteindre (aUEC)
+                  <input type="text" id="goal-target" required placeholder="ex : 34M" inputmode="decimal">
+                </label>
+                <label>Image (optionnel)
+                  <input type="url" id="goal-image" placeholder="Remplie automatiquement pour un vaisseau, ou colle un lien d'image">
+                </label>
+                <button type="submit" class="btn btn-primary">Créer l'objectif</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <h2 class="section-title">En cours</h2>
+        <div id="goals-active" class="goals-grid"></div>
+        <h2 class="section-title">Atteints</h2>
+        <div id="goals-done" class="goals-grid"></div>
+      </div>
+
+      <!-- ---------- MINAGE ---------- -->
+      <div class="panel" id="tab-mining" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Tier list des minerais</h2>
+            <div class="mining-tools">
+              <input type="search" id="mining-search" placeholder="Chercher un minerai…">
+              <select id="mining-system"><option value="all">Tous les systèmes</option></select>
+              <button id="mining-refresh" class="btn btn-sm btn-ghost" title="Recharger les prix">↻</button>
+            </div>
+          </div>
+          <p class="muted small mining-legend">Classement selon le meilleur prix de vente par SCU · ⚗ se raffine · 💎 se vend tel quel · ⚠ illégal par endroits · ⚡ instable en quantum</p>
+          <div id="mining-root" class="tierlist"></div>
+          <p id="mining-updated" class="muted small right"></p>
+        </div>
+        <div class="card" id="mining-detail"></div>
+      </div>
+
+      <!-- ---------- HISTORIQUE ---------- -->
+      <div class="panel" id="tab-history" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Historique des gains</h2>
+            <select id="history-player"></select>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Date</th><th>Joueur</th><th class="num">Montant</th><th>Activité</th><th>Objectif</th><th>Note</th><th></th></tr></thead>
+              <tbody id="history-body"></tbody>
+            </table>
+          </div>
+          <p id="history-more" class="muted center" hidden></p>
+        </div>
+      </div>
+    </main>
+    <footer class="credits">
+      Site de fans non officiel, non affilié à Cloud Imperium Games ·
+      Vaisseaux : <a href="https://api.star-citizen.wiki" target="_blank" rel="noopener">api.star-citizen.wiki</a> ·
+      Prix et minage : <a href="https://uexcorp.space" target="_blank" rel="noopener">UEX Corp</a>
+    </footer>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
