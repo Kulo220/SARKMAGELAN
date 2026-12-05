@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js';
 import { openMining } from './mining.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -83,6 +83,12 @@ function leave() {
   showLogin();
 }
 
+/** "Nova" -> "nova@sark.local" ; un email complet est gardé tel quel */
+function toEmail(id) {
+  const v = id.trim().toLowerCase();
+  return v.includes('@') ? v : `${v}@${LOGIN_DOMAIN || 'sark.local'}`;
+}
+
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('#login-btn');
@@ -90,12 +96,12 @@ $('#login-form').addEventListener('submit', async (e) => {
   btn.disabled = true;
   err.hidden = true;
   const { error } = await sb.auth.signInWithPassword({
-    email: $('#login-email').value.trim(),
+    email: toEmail($('#login-email').value),
     password: $('#login-password').value,
   });
   btn.disabled = false;
   if (error) {
-    err.textContent = error.message.includes('Invalid login') ? 'Email ou mot de passe incorrect.' : error.message;
+    err.textContent = error.message.includes('Invalid login') ? 'Pseudo ou mot de passe incorrect.' : error.message;
     err.hidden = false;
   }
 });
