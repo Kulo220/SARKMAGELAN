@@ -139,6 +139,10 @@ export function filterShips(ships, f) {
     if (f.available && !pr(s)) return false;
     if (f.min && (!pr(s) || pr(s) < f.min)) return false;
     if (f.max && (!pr(s) || pr(s) > f.max)) return false;
+    if (f.scu && f.scu !== '0') {
+      const [lo, hi] = String(f.scu).split('-').map(Number);
+      if (s.scu < lo || (hi && s.scu > hi)) return false;
+    }
     return true;
   });
   const byPrice = (dir) => (a, b) => {
@@ -149,7 +153,8 @@ export function filterShips(ships, f) {
   };
   if (f.sort === 'price-asc') out = out.sort(byPrice(1));
   else if (f.sort === 'price-desc') out = out.sort(byPrice(-1));
-  else if (f.sort === 'scu-desc') out = out.sort((a, b) => b.scu - a.scu);
+  else if (f.sort === 'scu-desc') out = out.sort((a, b) => b.scu - a.scu || a.full.localeCompare(b.full, 'fr'));
+  else if (f.sort === 'scu-asc') out = out.sort((a, b) => (a.scu || Infinity) - (b.scu || Infinity) || a.full.localeCompare(b.full, 'fr'));
   else out = out.sort((a, b) => a.full.localeCompare(b.full, 'fr'));
   return out;
 }

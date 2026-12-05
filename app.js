@@ -1,13 +1,13 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052244';
-import * as adminMod from './admin.js?v=202612052244';
-import * as sessionsMod from './sessions.js?v=202612052244';
-import * as statsMod from './stats.js?v=202612052244';
-import * as tradeMod from './trade.js?v=202612052244';
-import * as logsyncMod from './logsync.js?v=202612052244';
-import { openEquipment } from './equipment.js?v=202612052244';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052244';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052244';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052301';
+import * as adminMod from './admin.js?v=202612052301';
+import * as sessionsMod from './sessions.js?v=202612052301';
+import * as statsMod from './stats.js?v=202612052301';
+import * as tradeMod from './trade.js?v=202612052301';
+import * as logsyncMod from './logsync.js?v=202612052301';
+import { openEquipment } from './equipment.js?v=202612052301';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052301';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052301';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -1373,6 +1373,7 @@ function catalogFilters() {
     max: parseAmount($('#sf-max').value) || 0,
     available: $('#sf-buyable').checked,
     sort: $('#sf-sort').value,
+    scu: $('#sf-scu').value,
     mode: state.shipMode,
   };
 }
@@ -1399,6 +1400,7 @@ function renderCatalog() {
           <div class="ship-card-maker">${esc(s.maker)}</div>
           <div class="ship-card-name">${esc(s.name)}</div>
           <div class="ship-card-roles">${s.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
+          <div class="ship-card-scu">📦 ${s.scu ? `${fmt(s.scu)} SCU` : 'pas de soute'}</div>
           <div class="ship-card-price">${price ? `${fmt(price)} <small>aUEC${rent ? ' / jour' : ''}</small>` : `<small>${rent ? 'Pas en location en jeu' : 'Pas en vente en jeu'}</small>`}</div>
           ${where ? `<div class="ship-card-where">${esc(where)}${shops > 1 ? ` · +${shops - 1} autre${shops > 2 ? 's' : ''}` : ''}</div>` : ''}
         </div>
@@ -1476,7 +1478,7 @@ let catalogTimer;
   clearTimeout(catalogTimer);
   catalogTimer = setTimeout(() => { goalForm.shown = 48; renderCatalog(); }, 200);
 }));
-['sf-maker', 'sf-role', 'sf-sort', 'sf-buyable'].forEach((id) => $('#' + id).addEventListener('change', () => { goalForm.shown = 48; renderCatalog(); }));
+['sf-maker', 'sf-role', 'sf-sort', 'sf-scu', 'sf-buyable'].forEach((id) => $('#' + id).addEventListener('change', () => { goalForm.shown = 48; renderCatalog(); }));
 $('#sf-more').addEventListener('click', () => { goalForm.shown += 48; renderCatalog(); });
 
 $('#ship-catalog').addEventListener('keydown', (e) => {

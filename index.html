@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052244">
+  <link rel="stylesheet" href="style.css?v=202612052301">
 </head>
 <body>
 
@@ -185,7 +185,16 @@
                 <option value="price-asc">Prix croissant</option>
                 <option value="price-desc">Prix décroissant</option>
                 <option value="name">Nom (A → Z)</option>
-                <option value="scu-desc">Cargo (SCU) décroissant</option>
+                <option value="scu-desc">Cargo : le plus grand d'abord</option>
+                <option value="scu-asc">Cargo : le plus petit d'abord</option>
+              </select>
+              <select id="sf-scu" title="Taille du cargo">
+                <option value="0">Cargo : toutes tailles</option>
+                <option value="1">Avec soute (1 SCU et +)</option>
+                <option value="1-31">Petit (1 à 31 SCU)</option>
+                <option value="32-99">Moyen (32 à 99 SCU)</option>
+                <option value="100-399">Grand (100 à 399 SCU)</option>
+                <option value="400">Très grand (400 SCU et +)</option>
               </select>
               <label class="check"><input type="checkbox" id="sf-buyable" checked> <span id="sf-buyable-label">Achetable en jeu</span></label>
             </div>
@@ -772,6 +781,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052244"></script>
+  <script type="module" src="app.js?v=202612052301"></script>
 </body>
 </html>
