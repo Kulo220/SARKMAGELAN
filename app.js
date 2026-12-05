@@ -1,14 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052316';
-import * as adminMod from './admin.js?v=202612052316';
-import * as sessionsMod from './sessions.js?v=202612052316';
-import * as statsMod from './stats.js?v=202612052316';
-import * as tradeMod from './trade.js?v=202612052316';
-import * as payoutMod from './payout.js?v=202612052316';
-import * as logsyncMod from './logsync.js?v=202612052316';
-import { openEquipment } from './equipment.js?v=202612052316';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052316';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052316';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052334';
+import * as adminMod from './admin.js?v=202612052334';
+import * as sessionsMod from './sessions.js?v=202612052334';
+import * as statsMod from './stats.js?v=202612052334';
+import * as tradeMod from './trade.js?v=202612052334';
+import * as payoutMod from './payout.js?v=202612052334';
+import * as logsyncMod from './logsync.js?v=202612052334';
+import { openEquipment } from './equipment.js?v=202612052334';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052334';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052334';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -619,6 +619,10 @@ function goalCard(goal, { compact = false } = {}) {
   const img = imgUrl
     ? `<div class="goal-img"><img src="${esc(imgUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-goal-img="${goal.id}"><span class="goal-badge">${k.label}</span></div>`
     : `<div class="goal-img money ${goal.kind === 'mining' ? 'mining' : ''}"><span class="sym">${k.sym}</span><span class="goal-badge">${k.label}</span></div>`;
+  const canStar = !goal.completed && !lockedFor(goal);
+  const star = goal.completed ? '' : canStar
+    ? `<button type="button" class="goal-star ${goal.priority ? 'on' : ''}" data-act="priority" data-id="${goal.id}" title="${goal.priority ? 'Retirer des prioritaires' : 'Marquer comme prioritaire'}" aria-pressed="${!!goal.priority}">${goal.priority ? '⭐' : '☆'}</button>`
+    : (goal.priority ? '<span class="goal-star on" title="Prioritaire">⭐</span>' : '');
   const ownerBadge = goal.personal ? `<div class="goal-owner">👤 Objectif perso de <strong>${esc(pseudo(goal.created_by))}</strong>${isOwner(goal) ? ' (toi)' : ''}</div>` : '';
   const myPending = pending.filter((c) => c.from_id === state.user?.id);
   const sd = goal.kind === 'ship' && goal.details;
@@ -659,8 +663,8 @@ function goalCard(goal, { compact = false } = {}) {
     </div>`;
   }
   return `
-    <article class="goal ${goal.completed ? 'complete' : ''} ${reached ? 'reached' : ''} ${goal.personal ? 'personal' : ''}" data-goal="${goal.id}">
-      ${img}
+    <article class="goal ${goal.completed ? 'complete' : ''} ${reached ? 'reached' : ''} ${goal.personal ? 'personal' : ''} ${goal.priority && !goal.completed ? 'priority' : ''}" data-goal="${goal.id}">
+      <div class="goal-media">${img}${star}${goal.priority && !goal.completed ? '<span class="goal-prio-tag">Prioritaire</span>' : ''}</div>
       <div class="goal-body">
         <div class="goal-title">${esc(goal.title)}</div>
         ${ownerBadge}${detail}${shipDetail}${extra}
@@ -700,13 +704,47 @@ function contribList(goal) {
     </details>`;
 }
 
+/** Tri et filtres des objectifs en cours ; les prioritaires toujours en tête */
+const goalUI = { type: 'all', sort: 'recent', owner: 'all' };
+try { Object.assign(goalUI, JSON.parse(localStorage.getItem('goal-ui')) || {}); } catch { /* rien */ }
+function sortGoals(list, { filter = true } = {}) {
+  let out = list;
+  if (filter) {
+    if (goalUI.type !== 'all') out = out.filter((g) => g.kind === goalUI.type);
+    if (goalUI.owner === 'group') out = out.filter((g) => !g.personal);
+    if (goalUI.owner === 'personal') out = out.filter((g) => g.personal);
+    if (goalUI.owner === 'mine') out = out.filter((g) => g.personal && isOwner(g));
+  }
+  const prog = (g) => goalProgress(g);
+  const by = {
+    recent: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
+    old: (a, b) => String(a.created_at).localeCompare(String(b.created_at)),
+    pct: (a, b) => prog(b).pct - prog(a).pct,
+    left: (a, b) => Math.max(0, a.target - prog(a).collected) - Math.max(0, b.target - prog(b).collected),
+    big: (a, b) => b.target - a.target,
+    name: (a, b) => a.title.localeCompare(b.title, 'fr'),
+  }[goalUI.sort] || (() => 0);
+  return out.slice().sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || by(a, b));
+}
+function renderGoalTools(active) {
+  const counts = active.reduce((m, g) => ({ ...m, [g.kind]: (m[g.kind] || 0) + 1 }), {});
+  const types = [['all', 'Tous', active.length], ...Object.entries(KIND).filter(([k]) => counts[k]).map(([k, v]) => [k, `${v.sym} ${v.label}`, counts[k]])];
+  if (goalUI.type !== 'all' && !counts[goalUI.type]) goalUI.type = 'all';
+  $('#goal-type-filter').innerHTML = types.map(([k, label, n]) => `<button type="button" data-gtype="${k}" class="${goalUI.type === k ? 'active' : ''}">${label} <small>${n}</small></button>`).join('');
+  $('#goal-sort').value = goalUI.sort;
+  $('#goal-owner').value = goalUI.owner;
+}
+
 function renderGoals() {
-  const active = state.goals.filter((g) => !g.completed);
+  const active = sortGoals(state.goals.filter((g) => !g.completed), { filter: false });
   const done = state.goals.filter((g) => g.completed);
   const emptyActive = `<p class="empty">Aucun objectif en cours. Crée-en un dans l'onglet Objectifs.</p>`;
   $('#goals-mini').innerHTML = active.length ? active.map((g) => goalCard(g, { compact: true })).join('') : emptyActive;
   const open = new Set($$('#tab-goals .contrib-details[open]').map((d) => d.closest('.goal')?.dataset.goal));
-  $('#goals-active').innerHTML = active.length ? active.map((g) => goalCard(g)).join('') : `<p class="empty">Aucun objectif en cours.</p>`;
+  renderGoalTools(active);
+  const shown = sortGoals(active);
+  $('#goals-active').innerHTML = shown.length ? shown.map((g) => goalCard(g)).join('')
+    : `<p class="empty">${active.length ? 'Aucun objectif ne correspond à ce tri.' : 'Aucun objectif en cours.'}</p>`;
   $('#goals-done').innerHTML = done.length ? done.map((g) => goalCard(g)).join('') : `<p class="empty">Rien pour l'instant.</p>`;
   $$('#tab-goals .goal').forEach((el) => { if (open.has(el.dataset.goal)) el.querySelector('.contrib-details')?.setAttribute('open', ''); });
 }
@@ -776,6 +814,19 @@ $$('#period-seg button').forEach((b) => b.addEventListener('click', () => {
   state.period = b.dataset.period;
   $$('#period-seg button').forEach((x) => x.classList.toggle('active', x === b));
   renderLeaderboard();
+}));
+
+$('#goal-type-filter').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-gtype]');
+  if (!b) return;
+  goalUI.type = b.dataset.gtype;
+  try { localStorage.setItem('goal-ui', JSON.stringify(goalUI)); } catch { /* indisponible */ }
+  renderGoals();
+});
+['goal-sort', 'goal-owner'].forEach((id) => $('#' + id).addEventListener('change', (e) => {
+  goalUI[id === 'goal-sort' ? 'sort' : 'owner'] = e.target.value;
+  try { localStorage.setItem('goal-ui', JSON.stringify(goalUI)); } catch { /* indisponible */ }
+  renderGoals();
 }));
 
 $('#history-player').addEventListener('change', () => { renderHistory(); renderActivity(); });
@@ -1052,6 +1103,16 @@ document.addEventListener('click', async (e) => {
     toast('Gain supprimé');
   }
 
+  if (act === 'priority') {
+    const g = goalById(id);
+    if (!g || lockedFor(g)) return toast('Seul le joueur qui a créé cet objectif perso peut le rendre prioritaire', true);
+    const { error } = await sb.from('goals').update({ priority: !g.priority }).eq('id', id);
+    if (error) return toast(/priority/i.test(error.message) ? 'Lance le script SQL « base complète » pour activer les objectifs prioritaires.' : error.message, true);
+    g.priority = !g.priority;
+    renderGoals();
+    toast(g.priority ? `⭐ « ${g.title} » est prioritaire` : `« ${g.title} » n'est plus prioritaire`);
+    return;
+  }
   if ((act === 'del-goal' || act === 'toggle') && lockedFor(goalById(id) || {})) {
     return toast('Seul le joueur qui a créé cet objectif perso peut le valider ou le supprimer', true);
   }
@@ -1967,6 +2028,7 @@ function activityLine(a) {
       return { icon: '🎯', text: `${who} a ajouté ${what} comme nouveau projet${k ? ` <span class="muted">(${k}${a.amount && d.goal_kind !== 'missions' ? ` · objectif ${fmt(a.amount)} aUEC` : ''})</span>` : ''}` };
     }
     case 'goal_completed': return { icon: '🎉', text: `Le projet ${what} est atteint ! <span class="muted">(validé par ${who})</span>` };
+    case 'goal_priority': return { icon: '⭐', text: `${who} a mis le projet ${what} en prioritaire` };
     case 'goal_reopened': return { icon: '↩', text: `${who} a réactivé le projet ${what}` };
     case 'goal_deleted': return { icon: '🗑', text: `${who} a supprimé le projet ${what}` };
     case 'gain': {

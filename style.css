@@ -746,6 +746,25 @@ code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-siz
   .po-transfers { margin-left: 0; }
 }
 
+/* ---------- Objectifs : tri et prioritaires ---------- */
+.goals-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 28px 0 6px; }
+.goals-toolbar .section-title { margin: 0 6px 0 0; }
+.goals-toolbar .mining-tools { margin-left: auto; }
+.goal-types { flex-wrap: wrap; }
+.goal-types small { color: var(--muted); font-weight: 600; margin-left: 2px; }
+.goals-hint { margin: 0 0 12px; }
+.goal-media { position: relative; }
+.goal-star {
+  position: absolute; top: 8px; right: 8px; z-index: 2; width: 34px; height: 34px; display: grid; place-items: center;
+  font-size: 1.15rem; line-height: 1; color: #ffd34d; background: rgba(7, 11, 18, 0.78); border: 1px solid var(--line-strong); border-radius: 50%; cursor: pointer;
+}
+button.goal-star:hover { border-color: #ffd34d; transform: scale(1.08); }
+.goal-star.on { border-color: rgba(255, 211, 77, 0.7); box-shadow: 0 0 12px rgba(255, 211, 77, 0.45); }
+span.goal-star { cursor: default; }
+.goal-prio-tag { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 4px; color: #1a1300; background: #ffd34d; }
+.goal.priority { border-color: rgba(255, 211, 77, 0.6); box-shadow: 0 0 0 1px rgba(255, 211, 77, 0.25), 0 0 18px rgba(255, 211, 77, 0.12); }
+@media (max-width: 640px) { .goals-toolbar .mining-tools { margin-left: 0; width: 100%; } .goals-toolbar select { flex: 1 1 140px; } }
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }

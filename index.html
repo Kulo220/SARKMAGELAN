@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052316">
+  <link rel="stylesheet" href="style.css?v=202612052334">
 </head>
 <body>
 
@@ -272,7 +272,27 @@
           </form>
         </div>
 
-        <h2 class="section-title">En cours</h2>
+        <div class="goals-toolbar">
+          <h2 class="section-title">En cours</h2>
+          <div class="seg goal-types" id="goal-type-filter"></div>
+          <div class="mining-tools">
+            <select id="goal-sort" aria-label="Trier les objectifs">
+              <option value="recent">Plus récents</option>
+              <option value="old">Plus anciens</option>
+              <option value="pct">Les plus avancés</option>
+              <option value="left">Reste à trouver (le moins)</option>
+              <option value="big">Montant le plus élevé</option>
+              <option value="name">Nom (A → Z)</option>
+            </select>
+            <select id="goal-owner" aria-label="Groupe ou perso">
+              <option value="all">Groupe et perso</option>
+              <option value="group">Groupe seulement</option>
+              <option value="personal">Perso seulement</option>
+              <option value="mine">Mes objectifs perso</option>
+            </select>
+          </div>
+        </div>
+        <p class="muted small goals-hint">⭐ sur un objectif = prioritaire : il passe en tête de liste, ici et sur l'accueil.</p>
         <div id="goals-active" class="goals-grid"></div>
         <h2 class="section-title">Atteints</h2>
         <div id="goals-done" class="goals-grid"></div>
@@ -808,6 +828,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052316"></script>
+  <script type="module" src="app.js?v=202612052334"></script>
 </body>
 </html>
