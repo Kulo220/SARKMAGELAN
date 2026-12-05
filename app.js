@@ -1,13 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052309';
-import * as adminMod from './admin.js?v=202612052309';
-import * as sessionsMod from './sessions.js?v=202612052309';
-import * as statsMod from './stats.js?v=202612052309';
-import * as tradeMod from './trade.js?v=202612052309';
-import * as logsyncMod from './logsync.js?v=202612052309';
-import { openEquipment } from './equipment.js?v=202612052309';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052309';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052309';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052316';
+import * as adminMod from './admin.js?v=202612052316';
+import * as sessionsMod from './sessions.js?v=202612052316';
+import * as statsMod from './stats.js?v=202612052316';
+import * as tradeMod from './trade.js?v=202612052316';
+import * as payoutMod from './payout.js?v=202612052316';
+import * as logsyncMod from './logsync.js?v=202612052316';
+import { openEquipment } from './equipment.js?v=202612052316';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052316';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052316';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -748,6 +749,7 @@ function showTab(name) {
   if (name === 'sessions') sessionsMod.render();
   if (name === 'stats') statsMod.render();
   if (name === 'trade') tradeMod.open();
+  if (name === 'payout') payoutMod.render();
   if (name === 'admin') adminMod.open();
   if (name === 'calendar') { renderCalendar(); logsyncMod.render(); }
   window.scrollTo({ top: 0 });
@@ -2227,7 +2229,7 @@ const ctx = {
   fetchAll, renderAll,
 };
 setCalcHooks({ prefillTask });
-[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;

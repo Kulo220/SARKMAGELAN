@@ -721,6 +721,31 @@ code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-siz
   .calc-net { align-items: flex-start; margin-left: 0; }
 }
 
+/* ---------- Paye ---------- */
+.po-people { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.po-person { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.po-who { display: flex; gap: 8px; align-items: center; }
+.po-who select { flex: 1 1 200px; max-width: 260px; }
+.po-who input { flex: 1 1 200px; max-width: 260px; }
+.po-who .icon-btn { margin-left: auto; }
+.po-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.po-fields label { margin-bottom: 0; }
+.po-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.po-roles .spec-chip:has(input:checked) { border-color: var(--accent); background: rgba(57, 198, 255, 0.1); }
+.po-weights { margin: 14px 0 0; }
+.po-weight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; }
+.po-weight-grid label { margin-bottom: 0; }
+.po-table .strong { color: var(--accent-2); font-size: 1.05rem; }
+.po-transfers { display: flex; flex-direction: column; gap: 3px; margin-left: auto; }
+.po-transfers small { color: var(--muted); }
+.po-amount { color: var(--accent-2); }
+.po-link { color: var(--accent); padding: 0; }
+@media (max-width: 640px) {
+  .po-fields { grid-template-columns: 1fr; }
+  .po-table th:nth-child(2), .po-table td:nth-child(2), .po-table th:nth-child(4), .po-table td:nth-child(4) { display: none; }
+  .po-transfers { margin-left: 0; }
+}
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }

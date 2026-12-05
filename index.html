@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052309">
+  <link rel="stylesheet" href="style.css?v=202612052316">
 </head>
 <body>
 
@@ -56,6 +56,7 @@
             <button class="tab" data-tab="mining">⛏ Minage</button>
             <button class="tab" data-tab="salvage">♻ Salvage</button>
             <button class="tab" data-tab="trade">📦 Commerce</button>
+            <button class="tab" data-tab="payout">💰 Paye</button>
             <button class="tab" data-tab="equipment">🛡 Équipement</button>
           </div>
         </div>
@@ -482,6 +483,30 @@
         </div>
       </div>
 
+      <!-- ---------- PAYE ---------- -->
+      <div class="panel" id="tab-payout" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>💰 Calculateur de paye</h2>
+            <button type="button" class="btn btn-sm btn-ghost" data-reset>Nouvelle session</button>
+          </div>
+          <p class="muted small">Chacun récupère d'abord l'argent qu'il a avancé (raffinage, carburant, location…), puis le bénéfice est partagé selon le temps passé et le rôle de chacun.</p>
+          <div id="po-setup"></div>
+          <h3 class="ls-title">Participants</h3>
+          <div id="po-people" class="po-people"></div>
+          <button type="button" class="btn btn-sm btn-ghost" data-add>＋ Ajouter un participant</button>
+          <details class="levels po-weights" id="po-weights-wrap">
+            <summary>Poids des rôles</summary>
+            <p class="muted small">Un joueur qui cumule plusieurs rôles additionne leurs poids. Par défaut, récolter vaut 1 et vendre 0,5 : à temps égal, celui qui vend touche deux fois moins que celui qui mine.</p>
+            <div id="po-weights" class="po-weight-grid"></div>
+          </details>
+        </div>
+        <div class="card">
+          <h2>Répartition</h2>
+          <div id="po-result"></div>
+        </div>
+      </div>
+
       <!-- ---------- ADMIN ---------- -->
       <div class="panel" id="tab-admin" hidden>
         <div class="card">
@@ -783,6 +808,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052309"></script>
+  <script type="module" src="app.js?v=202612052316"></script>
 </body>
 </html>

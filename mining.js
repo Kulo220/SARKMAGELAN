@@ -641,6 +641,7 @@ function makeCalc(kind, v, cfg) {
       ${ok.some((r) => r.missing) ? '<p class="muted small">Certaines ressources ne sont pas rachetées au lieu choisi : choisis « le meilleur prix » ou un autre terminal.</p>' : ''}
       <p class="muted small">Prix et rendements UEX Corp (envoyés par les joueurs) : une estimation, les prix réels varient un peu.</p>`;
     c.last = { ok, net, players };
+    try { localStorage.setItem(`sark-calc-last-${kind}`, JSON.stringify({ at: Date.now(), value: Math.round(value), cost: Math.round(cost), fees: Math.round(fees), items: ok.map((r) => `${r.g.name} ${fmt1(r.qty)} SCU`).join(', ') })); } catch { /* plein */ }
   }
 
   function onEvent(e) {

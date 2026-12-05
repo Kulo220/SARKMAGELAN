@@ -10,7 +10,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 - **Calendrier** : semaine en kanban (tâches et sessions) et **synchronisation avec le jeu** (lecture du `Game.log` : achats et ventes → solde et gains, missions terminées → à noter en un clic)
 - **Stats** : gains par semaine, rendement aUEC/heure par activité, par joueur, heures de jeu, jours actifs, archives des saisons
 - **Orga** : membres et grades (spécialité + niveau), flotte commune, historique
-- **Outils** : minage, salvage, routes commerciales (meilleurs trajets selon la soute et le capital), équipement
+- **Outils** : minage et salvage (avec calculateur de vente), routes commerciales, calculateur de paye, équipement
 - **Admin** (officiers et admins) : comptes (création, mot de passe, blocage, rôle, solde), sauvegardes JSON / SQL, clôture de saison au wipe
 - **Chat** de l'orga avec les grades, vidé automatiquement après 7 jours
 - **Temps réel** : les changements des autres membres s'affichent sans recharger la page
@@ -26,6 +26,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | `sessions.js` | Sessions planifiées et rappels |
 | `stats.js` | Page Stats (graphiques SVG) et saisons passées |
 | `trade.js` | Routes commerciales (prix UEX Corp) |
+| `payout.js` | Calculateur de paye d'une session |
 | `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave) |
 | `mining.js` | Minage et salvage (données UEX Corp) |
 | `ships.js` | Catalogue des vaisseaux (UEX Corp) |
