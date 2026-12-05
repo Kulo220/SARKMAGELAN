@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051839';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051839';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051839';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051845';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051845';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051845';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -319,6 +319,8 @@ function renderAll() {
   renderGoals();
   renderHistory();
   renderActivity();
+  renderTaskSuggestions();
+  renderCalendar();
   renderFleet();
   if (!$('#profile-modal').hidden) renderMyFleet();
   if (goalForm.ships && !$('#goal-ship-panel').hidden) renderCatalog();
@@ -440,7 +442,7 @@ function renderHistory() {
       <td>${prettyDate(g.earned_on)}</td>
       <td>${esc(pseudo(g.player_id))}</td>
       <td class="num">${fmt(g.amount)}</td>
-      <td>${esc(g.activity || '')}</td>
+      <td>${g.task ? `<strong>${esc(g.task)}</strong>${g.started_at ? ` <small class="muted">${hhmm(g.started_at)}–${hhmm(g.ended_at)}</small>` : ''}<br>` : ''}<small class="muted">${esc(g.activity || '')}</small></td>
       <td>${esc(goalById(g.goal_id)?.title || '—')}</td>
       <td class="note">${esc(g.note || '')}</td>
       <td><button class="icon-btn" title="Supprimer" data-act="del-gain" data-id="${g.id}">✕</button></td>
@@ -469,26 +471,179 @@ $$('#period-seg button').forEach((b) => b.addEventListener('click', () => {
 $('#history-player').addEventListener('change', () => { renderHistory(); renderActivity(); });
 
 // ---------------------------------------------------------------- ajout d'un gain
+/** Durée en minutes entre deux heures "HH:MM" (passe minuit si besoin) */
+function minutesBetween(start, end) {
+  if (!start || !end) return null;
+  const [h1, m1] = start.split(':').map(Number);
+  const [h2, m2] = end.split(':').map(Number);
+  let d = (h2 * 60 + m2) - (h1 * 60 + m1);
+  if (d <= 0) d += 24 * 60;
+  return d;
+}
+const fmtDuration = (min) => {
+  if (min == null) return '';
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`;
+};
+const hhmm = (t) => (t ? String(t).slice(0, 5) : '');
+
+function updateGainHint() {
+  const min = minutesBetween($('#gain-start').value, $('#gain-end').value);
+  const amount = parseAmount($('#gain-amount').value);
+  const parts = [];
+  if (min != null) parts.push(`Durée : ${fmtDuration(min)}`);
+  if (min && amount > 0) parts.push(`${fmt(amount / (min / 60))} aUEC/h`);
+  $('#gain-hint').textContent = parts.join(' · ');
+}
+['#gain-start', '#gain-end', '#gain-amount'].forEach((sel) => $(sel).addEventListener('input', updateGainHint));
+
+const DEFAULT_TASKS = ['Run de minage', 'Salvage d\'épave', 'Livraison cargo', 'Contrat de prime', 'Mission de transport', 'Récupération de loot'];
+function renderTaskSuggestions() {
+  const names = [...new Set(state.gains.map((g) => g.task).filter(Boolean))].slice(0, 40);
+  $('#task-suggestions').innerHTML = [...new Set([...names, ...DEFAULT_TASKS])].map((n) => `<option value="${esc(n)}">`).join('');
+}
+
 $('#gain-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const amount = parseAmount($('#gain-amount').value);
   if (!amount || amount <= 0) return toast('Montant invalide (ex : 250000, 250k, 1.5M)', true);
+  const task = $('#gain-task').value.trim();
+  if (!task) return toast('Donne un nom à la tâche', true);
+  const start = $('#gain-start').value || null;
+  const end = $('#gain-end').value || null;
+  if ((start && !end) || (!start && end)) return toast('Indique l\'heure de début et l\'heure de fin (ou aucune des deux)', true);
   const btn = e.submitter;
   btn.disabled = true;
   const goalVal = $('#gain-goal').value;
-  const { error } = await sb.from('gains').insert({
+  const row = {
     player_id: $('#gain-player').value,
     amount,
+    task,
+    started_at: start,
+    ended_at: end,
     activity: $('#gain-activity').value,
     goal_id: goalVal ? Number(goalVal) : null,
     earned_on: $('#gain-date').value || localDate(),
     note: $('#gain-note').value.trim() || null,
-  });
+  };
+  let { error } = await sb.from('gains').insert(row);
+  let warn = '';
+  if (error && /task|started_at|ended_at/i.test(error.message)) {
+    // base pas encore à jour : on enregistre le gain sans le nom ni les horaires
+    const { task: t, started_at, ended_at, ...old } = row;
+    old.note = [t, row.note].filter(Boolean).join(' — ');
+    ({ error } = await sb.from('gains').insert(old));
+    warn = ' (horaires non enregistrés : base à mettre à jour)';
+  }
   btn.disabled = false;
   if (error) return toast(error.message, true);
-  $('#gain-amount').value = '';
-  $('#gain-note').value = '';
-  toast(`+${fmt(amount)} aUEC pour ${pseudo($('#gain-player').value)} 💰`);
+  ['#gain-amount', '#gain-note', '#gain-task', '#gain-start', '#gain-end'].forEach((sel) => { $(sel).value = ''; });
+  updateGainHint();
+  toast(`+${fmt(amount)} aUEC pour ${pseudo(row.player_id)} 💰${warn}`, !!warn);
+  await loadAll();
+});
+
+// ---------------------------------------------------------------- calendrier (kanban par semaine)
+const DAY_NAMES = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const cal = { player: null, weekStart: null };
+
+function mondayOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = (x.getDay() + 6) % 7; // lundi = 0
+  x.setDate(x.getDate() - day);
+  return x;
+}
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+function renderCalendar() {
+  if (!$('#cal-board')) return;
+  if (!cal.weekStart) cal.weekStart = mondayOf(new Date());
+  // joueurs
+  const sel = $('#cal-player');
+  if (!cal.player || !state.profiles.some((p) => p.id === cal.player)) cal.player = state.user.id;
+  sel.innerHTML = state.profiles.map((p) => `<option value="${p.id}">${esc(p.pseudo)}</option>`).join('');
+  sel.value = cal.player;
+
+  const days = [...Array(7)].map((_, i) => addDays(cal.weekStart, i));
+  const iso = days.map((d) => localDate(d));
+  const today = localDate();
+  const rows = state.gains.filter((g) => g.player_id === cal.player && g.earned_on >= iso[0] && g.earned_on <= iso[6]);
+  const total = sum(rows);
+  const timed = rows.filter((g) => g.started_at && g.ended_at);
+  const minutes = timed.reduce((t, g) => t + (minutesBetween(hhmm(g.started_at), hhmm(g.ended_at)) || 0), 0);
+  const timedTotal = sum(timed);
+  const end = days[6];
+  $('#cal-week').textContent = `Semaine du ${days[0].toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} au ${end.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  $('#cal-stats').innerHTML = `
+    <div class="stat"><span class="stat-label">Gagné cette semaine</span><span class="stat-value">${fmt(total)}</span><span class="stat-unit">aUEC</span></div>
+    <div class="stat"><span class="stat-label">Tâches</span><span class="stat-value">${rows.length}</span></div>
+    <div class="stat"><span class="stat-label">Temps de jeu noté</span><span class="stat-value small">${minutes ? fmtDuration(minutes) : '—'}</span></div>
+    <div class="stat"><span class="stat-label">Rendement</span><span class="stat-value small">${minutes ? fmt(timedTotal / (minutes / 60)) : '—'}</span><span class="stat-unit">${minutes ? 'aUEC / heure' : ''}</span></div>`;
+
+  $('#cal-board').innerHTML = days.map((d, i) => {
+    const list = rows.filter((g) => g.earned_on === iso[i])
+      .sort((a, b) => (hhmm(a.started_at) || '99').localeCompare(hhmm(b.started_at) || '99') || a.created_at.localeCompare(b.created_at));
+    const dayTotal = sum(list);
+    return `
+      <section class="kb-col ${iso[i] === today ? 'today' : ''}" data-day="${iso[i]}">
+        <header class="kb-head">
+          <div><strong>${DAY_NAMES[i]}</strong> <span>${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span></div>
+          ${dayTotal ? `<span class="kb-total">${fmt(dayTotal)}</span>` : ''}
+        </header>
+        <div class="kb-list">
+          ${list.map((g) => {
+            const min = minutesBetween(hhmm(g.started_at), hhmm(g.ended_at));
+            const goal = goalById(g.goal_id);
+            return `
+              <article class="kb-card" draggable="true" data-gain="${g.id}" title="${esc(g.note || '')}">
+                ${g.started_at ? `<div class="kb-time">🕒 ${hhmm(g.started_at)} → ${hhmm(g.ended_at)} <span>${fmtDuration(min)}</span></div>` : ''}
+                <div class="kb-name">${esc(g.task || g.activity || 'Gain')}</div>
+                <div class="kb-amount">+${fmt(g.amount)} <small>aUEC</small>${min ? ` <span class="muted small">· ${fmt(g.amount / (min / 60))}/h</span>` : ''}</div>
+                <div class="kb-tags">${g.activity ? `<span class="chip">${esc(g.activity)}</span>` : ''}${goal ? `<span class="chip goal">🎯 ${esc(goal.title)}</span>` : ''}</div>
+              </article>`;
+          }).join('') || '<div class="kb-empty">—</div>'}
+        </div>
+      </section>`;
+  }).join('');
+}
+
+$('#cal-player').addEventListener('change', (e) => { cal.player = e.target.value; renderCalendar(); });
+$$('.cal-nav button').forEach((b) => b.addEventListener('click', () => {
+  const n = Number(b.dataset.cal);
+  cal.weekStart = n === 0 ? mondayOf(new Date()) : addDays(cal.weekStart || mondayOf(new Date()), 7 * n);
+  renderCalendar();
+}));
+
+// glisser-déposer : changer le jour d'une tâche
+let dragGain = null;
+$('#cal-board').addEventListener('dragstart', (e) => {
+  const card = e.target.closest('[data-gain]');
+  if (!card) return;
+  dragGain = Number(card.dataset.gain);
+  card.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(dragGain));
+});
+$('#cal-board').addEventListener('dragend', (e) => { e.target.closest('[data-gain]')?.classList.remove('dragging'); $$('.kb-col.over').forEach((c) => c.classList.remove('over')); });
+$('#cal-board').addEventListener('dragover', (e) => {
+  const col = e.target.closest('[data-day]');
+  if (!col || dragGain == null) return;
+  e.preventDefault();
+  $$('.kb-col.over').forEach((c) => c !== col && c.classList.remove('over'));
+  col.classList.add('over');
+});
+$('#cal-board').addEventListener('drop', async (e) => {
+  const col = e.target.closest('[data-day]');
+  if (!col || dragGain == null) return;
+  e.preventDefault();
+  col.classList.remove('over');
+  const g = state.gains.find((x) => x.id === dragGain);
+  dragGain = null;
+  if (!g || g.earned_on === col.dataset.day) return;
+  const { error } = await sb.from('gains').update({ earned_on: col.dataset.day }).eq('id', g.id);
+  if (error) return toast(error.message, true);
+  toast(`Tâche déplacée au ${new Date(col.dataset.day + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`);
   await loadAll();
 });
 
@@ -1096,9 +1251,10 @@ function activityLine(a) {
     case 'gain': {
       const by = a.by_id && a.by_id !== a.actor_id ? ` <span class="muted">(noté par ${esc(pseudo(a.by_id))})</span>` : '';
       const act = d.activity ? ` <span class="muted">· ${esc(d.activity)}</span>` : '';
+      const task = d.task ? `a terminé « ${esc(d.task)} » et ` : 'a ';
       return a.title
-        ? { icon: '💰', text: `${who} a contribué ${money} au projet ${what}${act}${by}` }
-        : { icon: '💰', text: `${who} a rapporté ${money} à la cagnotte${act}${by}` };
+        ? { icon: '💰', text: `${who} ${task}contribué ${money} au projet ${what}${act}${by}` }
+        : { icon: '💰', text: `${who} ${task}rapporté ${money}${d.task ? '' : ' à la cagnotte'}${act}${by}` };
     }
     case 'fleet_added': return { icon: '🚀', text: `${who} a ajouté ${what} à sa flotte` };
     case 'fleet_removed': return { icon: '🛠', text: `${who} a retiré ${what} de sa flotte` };

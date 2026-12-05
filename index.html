@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051839">
+  <link rel="stylesheet" href="style.css?v=202612051845">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
       <nav class="tabs">
         <button class="tab active" data-tab="today">Aujourd'hui</button>
         <button class="tab" data-tab="goals">Objectifs</button>
+        <button class="tab" data-tab="calendar">Calendrier</button>
         <button class="tab" data-tab="fleet">Flotte</button>
         <button class="tab" data-tab="mining">Minage</button>
         <button class="tab" data-tab="salvage">Salvage</button>
@@ -60,16 +61,31 @@
 
         <div class="grid-2">
           <form id="gain-form" class="card">
-            <h2>Ajouter un gain</h2>
+            <h2>Tâche effectuée</h2>
             <div class="row">
               <label>Joueur
                 <select id="gain-player" required></select>
               </label>
-              <label>Montant (aUEC)
-                <input type="text" id="gain-amount" placeholder="ex : 250000, 250k, 1.5M" inputmode="decimal" required>
+              <label>Nom de la tâche
+                <input type="text" id="gain-task" list="task-suggestions" maxlength="80" placeholder="ex : Run Quantainium Aberdeen" required>
+                <datalist id="task-suggestions"></datalist>
               </label>
             </div>
             <div class="row">
+              <label>Date
+                <input type="date" id="gain-date" required>
+              </label>
+              <label>Début
+                <input type="time" id="gain-start">
+              </label>
+              <label>Fin
+                <input type="time" id="gain-end">
+              </label>
+            </div>
+            <div class="row">
+              <label>Argent empoché (aUEC)
+                <input type="text" id="gain-amount" placeholder="ex : 250000, 250k, 1.5M" inputmode="decimal" required>
+              </label>
               <label>Activité
                 <select id="gain-activity">
                   <option>Minage</option>
@@ -81,17 +97,15 @@
                   <option>Autre</option>
                 </select>
               </label>
-              <label>Date
-                <input type="date" id="gain-date" required>
-              </label>
             </div>
+            <p id="gain-hint" class="muted small gain-hint"></p>
             <label>Pour l'objectif
               <select id="gain-goal"></select>
             </label>
             <label>Note (optionnel)
-              <input type="text" id="gain-note" maxlength="140" placeholder="ex : run Quantanium sur Aberdeen">
+              <input type="text" id="gain-note" maxlength="140" placeholder="ex : 2 rochers à 40 % de Quantainium">
             </label>
-            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <button type="submit" class="btn btn-primary">Enregistrer la tâche</button>
           </form>
 
           <div class="card">
@@ -193,6 +207,27 @@
         <div id="goals-active" class="goals-grid"></div>
         <h2 class="section-title">Atteints</h2>
         <div id="goals-done" class="goals-grid"></div>
+      </div>
+
+      <!-- ---------- CALENDRIER ---------- -->
+      <div class="panel" id="tab-calendar" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Calendrier des tâches</h2>
+            <div class="cal-tools">
+              <select id="cal-player"></select>
+              <div class="seg cal-nav">
+                <button type="button" data-cal="-1" title="Semaine précédente">‹</button>
+                <button type="button" data-cal="0">Cette semaine</button>
+                <button type="button" data-cal="1" title="Semaine suivante">›</button>
+              </div>
+            </div>
+          </div>
+          <p id="cal-week" class="cal-week"></p>
+          <div class="stats cal-stats" id="cal-stats"></div>
+          <div id="cal-board" class="kanban"></div>
+          <p class="muted small">Astuce : glisse une tâche vers un autre jour pour changer sa date.</p>
+        </div>
       </div>
 
       <!-- ---------- FLOTTE ---------- -->
@@ -303,7 +338,7 @@
           </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Date</th><th>Joueur</th><th class="num">Montant</th><th>Activité</th><th>Objectif</th><th>Note</th><th></th></tr></thead>
+              <thead><tr><th>Date</th><th>Joueur</th><th class="num">Montant</th><th>Tâche</th><th>Objectif</th><th>Note</th><th></th></tr></thead>
               <tbody id="history-body"></tbody>
             </table>
           </div>
@@ -382,6 +417,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051839"></script>
+  <script type="module" src="app.js?v=202612051845"></script>
 </body>
 </html>

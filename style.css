@@ -392,6 +392,39 @@ body.modal-open { overflow: hidden; }
 .act time { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
 @media (max-width: 640px) { .act { grid-template-columns: 30px 1fr; } .act time { grid-column: 2; } }
 
+/* ---------- Tâche effectuée ---------- */
+.gain-hint { min-height: 1.2em; margin: -6px 0 10px; color: var(--accent); }
+input[type="time"] { color-scheme: dark; }
+
+/* ---------- Calendrier kanban ---------- */
+.cal-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cal-tools select { width: auto; min-width: 160px; }
+.cal-nav button { font-size: 0.95rem; padding: 7px 12px; }
+.cal-week { margin: -4px 0 14px; color: var(--muted); font-weight: 600; text-transform: capitalize; }
+.cal-stats { margin-bottom: 16px; }
+.kanban { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+.kb-col { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 240px; transition: 0.15s; }
+.kb-col.today { border-color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+.kb-col.over { background: rgba(57, 198, 255, 0.08); border-style: dashed; border-color: var(--accent); }
+.kb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.kb-head strong { font-family: 'Orbitron', sans-serif; font-size: 0.85rem; letter-spacing: 0.05em; }
+.kb-head span { color: var(--muted); font-size: 0.85rem; }
+.kb-col.today .kb-head strong { color: var(--accent); }
+.kb-total { color: var(--accent-2) !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kb-list { display: flex; flex-direction: column; gap: 8px; padding: 8px; flex: 1; }
+.kb-empty { color: var(--muted); text-align: center; padding: 14px 0; opacity: 0.5; }
+.kb-card { background: var(--bg-2); border: 1px solid var(--line); border-left: 3px solid var(--accent-2); border-radius: 8px; padding: 8px 9px; cursor: grab; display: flex; flex-direction: column; gap: 3px; }
+.kb-card:hover { border-color: var(--line-strong); border-left-color: var(--accent-2); }
+.kb-card.dragging { opacity: 0.4; }
+.kb-time { font-size: 0.78rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.kb-time span { color: var(--muted); }
+.kb-name { font-weight: 700; line-height: 1.2; }
+.kb-amount { font-weight: 700; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.kb-amount small { color: var(--muted); font-weight: 500; }
+.kb-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.kb-tags .chip { font-size: 0.7rem; padding: 1px 6px; }
+.kb-tags .chip.goal { border-color: rgba(57, 198, 255, 0.4); color: var(--accent); }
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }
