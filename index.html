@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051832">
+  <link rel="stylesheet" href="style.css?v=202612051839">
 </head>
 <body>
 
@@ -291,6 +291,13 @@
       <div class="panel" id="tab-history" hidden>
         <div class="card">
           <div class="card-head">
+            <h2>Activité du groupe</h2>
+          </div>
+          <ul id="activity-feed" class="activity-feed"></ul>
+          <div class="center"><button type="button" id="activity-more" class="btn btn-ghost btn-sm" hidden>Afficher plus</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
             <h2>Historique des gains</h2>
             <select id="history-player"></select>
           </div>
@@ -375,6 +382,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051832"></script>
+  <script type="module" src="app.js?v=202612051839"></script>
 </body>
 </html>

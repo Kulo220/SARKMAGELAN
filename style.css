@@ -379,6 +379,19 @@ body.modal-open { overflow: hidden; }
 .mf-list li { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); }
 .mf-list li.muted { background: none; border: none; padding: 4px 0; }
 
+/* ---------- Fil d'activité ---------- */
+.activity-feed { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; max-height: 520px; overflow-y: auto; }
+.act { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+.act:last-child { border-bottom: none; }
+.act-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: rgba(57, 198, 255, 0.08); border: 1px solid var(--line); font-size: 0.95rem; }
+.act-goal_completed .act-icon { background: rgba(61, 220, 151, 0.12); border-color: rgba(61, 220, 151, 0.4); }
+.act-gain .act-icon { background: rgba(255, 181, 71, 0.1); border-color: rgba(255, 181, 71, 0.35); }
+.act-text { line-height: 1.4; }
+.act-title { color: var(--accent); }
+.act-money { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.act time { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+@media (max-width: 640px) { .act { grid-template-columns: 30px 1fr; } .act time { grid-column: 2; } }
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }

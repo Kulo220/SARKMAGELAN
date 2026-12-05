@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051832';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051832';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051832';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051839';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051839';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051839';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -243,17 +243,25 @@ async function fetchAll(table, orderCol) {
 }
 
 async function loadAll() {
-  const [profiles, goals, gains, fleet] = await Promise.all([
+  const [profiles, goals, gains, fleet, activity] = await Promise.all([
     fetchAll('profiles', 'pseudo'),
     fetchAll('goals', 'created_at'),
     fetchAll('gains', 'earned_on'),
     fetchAll('fleet', 'created_at').then((r) => { state.fleetMissing = false; return r; })
       .catch(() => { state.fleetMissing = true; return []; }),
+    (async () => {
+      try {
+        const { data, error } = await sb.from('activity').select('*').order('created_at', { ascending: false }).limit(300);
+        state.activityMissing = !!error;
+        return data || [];
+      } catch { state.activityMissing = true; return []; }
+    })(),
   ]);
   state.profiles = profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   state.goals = goals;
   state.gains = gains.sort((a, b) => (b.earned_on + b.created_at).localeCompare(a.earned_on + a.created_at));
   state.fleet = fleet;
+  state.activity = activity.sort((a, b) => b.created_at.localeCompare(a.created_at));
   renderAll();
   fixMissingImages();
 }
@@ -272,6 +280,7 @@ function subscribe() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'goals' }, scheduleReload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, scheduleReload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'fleet' }, scheduleReload)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity' }, scheduleReload)
     .subscribe();
 }
 
@@ -309,6 +318,7 @@ function renderAll() {
   renderLeaderboard();
   renderGoals();
   renderHistory();
+  renderActivity();
   renderFleet();
   if (!$('#profile-modal').hidden) renderMyFleet();
   if (goalForm.ships && !$('#goal-ship-panel').hidden) renderCatalog();
@@ -456,7 +466,7 @@ $$('#period-seg button').forEach((b) => b.addEventListener('click', () => {
   renderLeaderboard();
 }));
 
-$('#history-player').addEventListener('change', renderHistory);
+$('#history-player').addEventListener('change', () => { renderHistory(); renderActivity(); });
 
 // ---------------------------------------------------------------- ajout d'un gain
 $('#gain-form').addEventListener('submit', async (e) => {
@@ -1054,6 +1064,64 @@ $('#goal-form').addEventListener('submit', async (e) => {
   toast('Objectif créé 🎯');
   await loadAll();
 });
+
+// ---------------------------------------------------------------- fil d'activité
+const ACTIVITY_DB_MSG = 'La base doit être mise à jour pour le fil d\'activité (script SQL dans le chat).';
+let activityShown = 40;
+
+function timeAgo(iso) {
+  const d = new Date(iso);
+  const s = (Date.now() - d.getTime()) / 1000;
+  if (s < 60) return 'à l\'instant';
+  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
+  const hm = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (s < 172800) return `hier à ${hm}`;
+  return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${hm}`;
+}
+
+function activityLine(a) {
+  const who = `<strong>${esc(a.actor_id ? pseudo(a.actor_id) : 'Quelqu\'un')}</strong>`;
+  const what = a.title ? `<strong class="act-title">${esc(a.title)}</strong>` : '';
+  const money = a.amount ? `<strong class="act-money">${fmt(a.amount)} aUEC</strong>` : '';
+  const d = a.details || {};
+  switch (a.kind) {
+    case 'goal_created': {
+      const k = { ship: 'vaisseau', mining: 'minage', money: 'montant libre' }[d.goal_kind];
+      return { icon: '🎯', text: `${who} a ajouté ${what} comme nouveau projet${k ? ` <span class="muted">(${k}${a.amount ? ` · objectif ${fmt(a.amount)} aUEC` : ''})</span>` : ''}` };
+    }
+    case 'goal_completed': return { icon: '🎉', text: `Le projet ${what} est atteint ! <span class="muted">(validé par ${who})</span>` };
+    case 'goal_reopened': return { icon: '↩', text: `${who} a réactivé le projet ${what}` };
+    case 'goal_deleted': return { icon: '🗑', text: `${who} a supprimé le projet ${what}` };
+    case 'gain': {
+      const by = a.by_id && a.by_id !== a.actor_id ? ` <span class="muted">(noté par ${esc(pseudo(a.by_id))})</span>` : '';
+      const act = d.activity ? ` <span class="muted">· ${esc(d.activity)}</span>` : '';
+      return a.title
+        ? { icon: '💰', text: `${who} a contribué ${money} au projet ${what}${act}${by}` }
+        : { icon: '💰', text: `${who} a rapporté ${money} à la cagnotte${act}${by}` };
+    }
+    case 'fleet_added': return { icon: '🚀', text: `${who} a ajouté ${what} à sa flotte` };
+    case 'fleet_removed': return { icon: '🛠', text: `${who} a retiré ${what} de sa flotte` };
+    default: return { icon: '•', text: `${who} : ${esc(a.kind)} ${what}` };
+  }
+}
+
+function renderActivity() {
+  const box = $('#activity-feed');
+  if (!box) return;
+  if (state.activityMissing) { box.innerHTML = `<li class="empty">${ACTIVITY_DB_MSG}</li>`; $('#activity-more').hidden = true; return; }
+  const filter = $('#history-player').value;
+  const rows = (state.activity || []).filter((a) => filter === 'all' || a.actor_id === filter || a.by_id === filter);
+  box.innerHTML = rows.length ? rows.slice(0, activityShown).map((a) => {
+    const l = activityLine(a);
+    return `<li class="act act-${esc(a.kind)}"><span class="act-icon">${l.icon}</span><span class="act-text">${l.text}</span><time title="${esc(new Date(a.created_at).toLocaleString('fr-FR'))}">${timeAgo(a.created_at)}</time></li>`;
+  }).join('') : `<li class="empty">Rien pour l'instant : les ajouts de projets, contributions et vaisseaux apparaîtront ici.</li>`;
+  $('#activity-more').hidden = rows.length <= activityShown;
+}
+
+$('#activity-more').addEventListener('click', () => { activityShown += 40; renderActivity(); });
+// rafraîchit les « il y a … » chaque minute
+setInterval(() => { if (state.user && !$('#tab-history').hidden) renderActivity(); }, 60000);
 
 // ---------------------------------------------------------------- flotte
 const FLEET_DB_MSG = 'La base doit être mise à jour pour la flotte (script SQL dans le chat).';
