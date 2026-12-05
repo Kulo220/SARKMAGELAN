@@ -789,6 +789,34 @@ span.goal-star { cursor: default; }
 .roi-main { flex: 1; min-width: 0; }
 .mf-list li { align-items: flex-start; }
 
+/* ---------- Locations ---------- */
+.rental { margin-top: 4px; font-size: 0.85rem; color: var(--accent-2); display: flex; flex-direction: column; gap: 3px; }
+.rental b { color: #fff; }
+.rental.over { color: var(--muted); }
+.rental-bar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.rental-bar span { display: block; height: 100%; background: var(--accent-2); }
+.rental-chip { font-size: 0.82rem; color: var(--accent-2); }
+.rental-chip b { color: #fff; }
+
+/* ---------- Cagnotte ---------- */
+.treasury { border-color: rgba(255, 181, 71, 0.35); }
+.treasury::before { background: var(--accent-2); }
+.treasury h2 { color: var(--accent-2); }
+.treasury-top { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; margin-bottom: 12px; }
+.treasury-total { display: flex; flex-direction: column; }
+.treasury-total small { color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.78rem; }
+.treasury-total strong { font-family: 'Orbitron', sans-serif; font-size: 1.8rem; color: var(--accent-2); text-shadow: 0 0 18px rgba(255, 181, 71, 0.35); }
+.treasury-split { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; flex: 1; min-width: 240px; }
+.treasury-split b { color: #fff; }
+.alloc { background: var(--bg-2); border: 1px solid rgba(255, 181, 71, 0.35); border-radius: 9px; padding: 10px 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 5px; }
+.alloc-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.alloc-votes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.9rem; }
+.alloc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.alloc-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 10px; align-items: end; margin-top: 6px; }
+.alloc-form label { margin-bottom: 0; }
+.alloc-form .btn { margin-bottom: 2px; }
+@media (max-width: 760px) { .alloc-form { grid-template-columns: 1fr; } }
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }

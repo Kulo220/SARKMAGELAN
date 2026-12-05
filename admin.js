@@ -195,8 +195,9 @@ async function onRoleChange(e) {
 const BACKUP_TABLES = [
   ['profiles', 'pseudo'], ['goals', 'id'], ['gains', 'id'], ['goal_contributions', 'id'], ['fleet', 'id'],
   ['events', 'id'], ['event_rsvps', 'updated_at'], ['seasons', 'id'], ['activity', 'id'],
+  ['treasury', 'id'], ['allocations', 'id'], ['allocation_votes', 'created_at'],
 ];
-const IDENTITY = new Set(['goals', 'gains', 'goal_contributions', 'fleet', 'events', 'seasons', 'activity']);
+const IDENTITY = new Set(['goals', 'gains', 'goal_contributions', 'fleet', 'events', 'seasons', 'activity', 'treasury', 'allocations']);
 
 async function exportData(format) {
   const { toast } = c;
@@ -256,7 +257,7 @@ function toSql(tables) {
       const ins = `insert into public.${t} (${cols.join(', ')})${IDENTITY.has(t) ? ' overriding system value' : ''} values (${cols.map((k) => sqlValue(r[k])).join(', ')})`;
       const conflict = t === 'profiles'
         ? ` on conflict (id) do update set pseudo = excluded.pseudo, balance = excluded.balance, pledge = excluded.pledge${cols.includes('specialty') ? ', specialty = excluded.specialty, secondary = excluded.secondary' : ''}`
-        : t === 'event_rsvps' ? ' on conflict (event_id, player_id) do nothing' : ' on conflict do nothing';
+        : t === 'event_rsvps' ? ' on conflict (event_id, player_id) do nothing' : t === 'allocation_votes' ? ' on conflict (allocation_id, player_id) do nothing' : ' on conflict do nothing';
       out.push(`  begin ${ins}${conflict}; exception when others then raise notice 'ligne ignorée (${t}) : %', sqlerrm; end;`);
     }
   }

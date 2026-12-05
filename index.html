@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612060028">
+  <link rel="stylesheet" href="style.css?v=202612060046">
 </head>
 <body>
 
@@ -37,7 +37,7 @@
     <header class="topbar">
       <div class="brand"><img class="logo-sm-img" src="logo.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
       <nav class="tabs" id="main-nav">
-        <button class="tab active" data-tab="today">Accueil<span class="tab-badge" id="don-badge" hidden></span></button>
+        <button class="tab active" data-tab="today">Accueil<span class="tab-badge" id="don-badge" hidden></span><span class="tab-badge info" id="vote-badge" hidden title="Votes de la cagnotte en attente"></span></button>
         <button class="tab" data-tab="goals">Objectifs</button>
         <button class="tab" data-tab="sessions">Sessions<span class="tab-badge info" id="session-badge" hidden></span></button>
         <button class="tab" data-tab="calendar">Calendrier</button>
@@ -150,6 +150,7 @@
           </div>
         </div>
 
+        <div class="card treasury" id="treasury-card"></div>
         <div class="card">
           <div class="goals-toolbar home">
             <h2>Objectifs en cours</h2>
@@ -854,6 +855,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612060028"></script>
+  <script type="module" src="app.js?v=202612060046"></script>
 </body>
 </html>

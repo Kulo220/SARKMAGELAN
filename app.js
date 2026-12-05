@@ -1,14 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612060028';
-import * as adminMod from './admin.js?v=202612060028';
-import * as sessionsMod from './sessions.js?v=202612060028';
-import * as statsMod from './stats.js?v=202612060028';
-import * as tradeMod from './trade.js?v=202612060028';
-import * as payoutMod from './payout.js?v=202612060028';
-import * as logsyncMod from './logsync.js?v=202612060028';
-import { openEquipment } from './equipment.js?v=202612060028';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612060028';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612060028';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612060046';
+import * as adminMod from './admin.js?v=202612060046';
+import * as sessionsMod from './sessions.js?v=202612060046';
+import * as statsMod from './stats.js?v=202612060046';
+import * as tradeMod from './trade.js?v=202612060046';
+import * as treasuryMod from './treasury.js?v=202612060046';
+import * as payoutMod from './payout.js?v=202612060046';
+import * as logsyncMod from './logsync.js?v=202612060046';
+import { openEquipment } from './equipment.js?v=202612060046';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612060046';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612060046';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -371,7 +372,7 @@ async function fetchAll(table, orderCol) {
 async function loadAll() {
   const opt = (table, order, flag) => fetchAll(table, order).then((r) => { state[flag] = false; return r; })
     .catch(() => { state[flag] = true; return []; });
-  const [profiles, goals, gains, fleet, activity, contribs, events, rsvps, seasons] = await Promise.all([
+  const [profiles, goals, gains, fleet, activity, contribs, events, rsvps, seasons, treasury, allocations, allocVotes] = await Promise.all([
     fetchAll('profiles', 'pseudo'),
     fetchAll('goals', 'created_at'),
     fetchAll('gains', 'earned_on'),
@@ -389,6 +390,9 @@ async function loadAll() {
     opt('events', 'starts_at', 'eventsMissing'),
     opt('event_rsvps', 'updated_at', 'rsvpsMissing'),
     opt('seasons', 'started_at', 'seasonsMissing'),
+    opt('treasury', 'created_at', 'treasuryMissing'),
+    opt('allocations', 'created_at', 'allocationsMissing'),
+    opt('allocation_votes', 'created_at', 'votesMissing'),
   ]);
   state.profiles = profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   state.goals = goals;
@@ -399,6 +403,9 @@ async function loadAll() {
   state.events = events;
   state.rsvps = rsvps;
   state.seasons = seasons;
+  state.treasury = treasury;
+  state.allocations = allocations;
+  state.allocVotes = allocVotes;
   lastFullLoad = Date.now();
   renderAll();
   fixMissingImages();
@@ -409,8 +416,9 @@ let lastFullLoad = 0;
 const TABLE_KEY = {
   gains: 'gains', goals: 'goals', profiles: 'profiles', fleet: 'fleet', goal_contributions: 'contribs',
   events: 'events', event_rsvps: 'rsvps', seasons: 'seasons', activity: 'activity',
+  treasury: 'treasury', allocations: 'allocations', allocation_votes: 'allocVotes',
 };
-const rowKey = (table, r) => (table === 'event_rsvps' ? `${r.event_id}:${r.player_id}` : r.id);
+const rowKey = (table, r) => (table === 'event_rsvps' ? `${r.event_id}:${r.player_id}` : table === 'allocation_votes' ? `${r.allocation_id}:${r.player_id}` : r.id);
 function resortState(key) {
   if (key === 'profiles') state.profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   if (key === 'gains') state.gains.sort((a, b) => (b.earned_on + b.created_at).localeCompare(a.earned_on + a.created_at));
@@ -504,8 +512,15 @@ function goalProgress(goal) {
   const contribs = (state.contribs || []).filter((c) => c.goal_id === goal.id);
   const confirmed = contribs.filter((c) => c.status === 'confirmed');
   const pending = contribs.filter((c) => c.status === 'pending');
+  // cagnotte de l'orga affectée par vote : part du compte de l'orga + part de chaque joueur
+  const allocParts = goal.personal ? [] : (state.allocations || []).filter((a) => a.goal_id === goal.id && a.status === 'approved').flatMap((a) => {
+    const d = a.details || {};
+    const list = (d.from_pledges || []).map((x) => ({ player_id: x.player, amount: Number(x.amount) }));
+    const org = d.from_cash != null ? Number(d.from_cash) : Number(a.amount) - list.reduce((t, x) => t + x.amount, 0);
+    return org > 0 ? [{ player_id: '__org', amount: org }, ...list] : list;
+  });
   // contributions confirmées (argent du propriétaire, dons reçus) comptées comme des gains
-  const parts = [...gains, ...confirmed.map((c) => ({ player_id: c.from_id, amount: c.amount }))];
+  const parts = [...gains, ...confirmed.map((c) => ({ player_id: c.from_id, amount: c.amount })), ...allocParts];
   const collected = sum(parts);
   return {
     collected,
@@ -531,6 +546,7 @@ function renderAll() {
   renderTaskSuggestions();
   renderCalendar();
   renderDonInbox();
+  treasuryMod.render();
   if (chat.loaded) renderChat();
   $('#admin-tab').hidden = !isOfficer();
   sessionsMod.renderBadges();
@@ -636,7 +652,7 @@ function goalCard(goal, { compact = false } = {}) {
       💰 Vente : ${esc(d.sell || '—')}${d.refined ? ` · ${String(d.refined).replace('.', ',')} SCU` : ''}
     </div>` : '';
   const chips = contributors.slice(0, compact ? 3 : 6)
-    .map((c) => `<span class="chip">${who(c.id, false)} · ${fmt(c.total)}${isCount(goal) ? '' : ''}</span>`).join('');
+    .map((c) => `<span class="chip">${c.id === '__org' ? '🏦 Cagnotte' : who(c.id, false)} · ${fmt(c.total)}</span>`).join('');
   let actions = '';
   if (!compact && !goal.personal) {
     actions = `
@@ -1193,6 +1209,25 @@ document.addEventListener('click', async (e) => {
     toast(g.completed ? 'Objectif réactivé' : 'Bravo, objectif terminé ! 🚀');
     // vaisseau acheté : on propose de l'ajouter à la flotte avec son prix (pour la rentabilité)
     const sd = g.details || {};
+    if (!g.completed && g.kind === 'ship' && sd.mode === 'rent' && !state.fleetMissing) {
+      const qty = Math.max(1, Number(sd.qty) || 1);
+      const name = g.title.replace(/^Location\s+/i, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^\d+\s*×\s*/, '');
+      const days = Number(sd.days) || 1;
+      const start = new Date();
+      const end = new Date(start.getTime() + days * 86400000);
+      if (confirm(`Afficher ${qty > 1 ? `${qty} × ` : ''}${name} dans ta flotte comme loué pour ${days} jour${days > 1 ? 's' : ''} (jusqu'au ${dt(end.toISOString())}) ?`)) {
+        const known = goalForm.ships?.find((x) => x.id === sd.ship_id);
+        const unit = Number(sd.unit_price) || Math.round(g.target / qty);
+        const rows = Array.from({ length: qty }, () => ({
+          owner_id: state.user.id, ship_id: sd.ship_id || null, ship_name: name, maker: known?.maker || null,
+          image_url: g.image_url || null, roles: (known?.roles || []).filter((r) => r !== 'Autre'), scu: known?.scu || 0,
+          price: unit, rental_start: start.toISOString(), rental_end: end.toISOString(),
+        }));
+        const { error: fErr } = await sb.from('fleet').insert(rows);
+        if (fErr) toast(/rental/i.test(fErr.message) ? 'Lance le script SQL « base complète » pour afficher les locations dans la flotte.' : fErr.message, true);
+        else toast(`${name} loué jusqu'au ${dt(end.toISOString())} 🔑`);
+      }
+    }
     if (!g.completed && g.kind === 'ship' && sd.mode !== 'rent' && !state.fleetMissing) {
       const qty = Math.max(1, Number(sd.qty) || 1);
       const name = g.title.replace(/^\d+\s*×\s*/, '');
@@ -2089,6 +2124,10 @@ function activityLine(a) {
       return { icon: '🎯', text: `${who} a ajouté ${what} comme nouveau projet${k ? ` <span class="muted">(${k}${a.amount && d.goal_kind !== 'missions' ? ` · objectif ${fmt(a.amount)} aUEC` : ''})</span>` : ''}` };
     }
     case 'goal_completed': return { icon: '🎉', text: `Le projet ${what} est atteint ! <span class="muted">(validé par ${who})</span>` };
+    case 'treasury_deposit': return { icon: '🏦', text: `${who} a déposé <strong class="act-money">${fmt(a.amount)} aUEC</strong> dans la cagnotte de l'orga` };
+    case 'allocation_proposed': return { icon: '🗳', text: `${who} propose d'affecter <strong class="act-money">${fmt(a.amount)} aUEC</strong> de la cagnotte au projet ${what} : à vous de voter sur l'accueil` };
+    case 'allocation_approved': return { icon: '🏦', text: `Vote unanime : <strong class="act-money">${fmt(a.amount)} aUEC</strong> de la cagnotte vont au projet ${what}` };
+    case 'allocation_rejected': return { icon: '❌', text: `L'affectation de ${fmt(a.amount)} aUEC au projet ${what} a été refusée` };
     case 'goal_priority': return { icon: '⭐', text: `${who} a mis le projet ${what} en prioritaire` };
     case 'goal_reopened': return { icon: '↩', text: `${who} a réactivé le projet ${what}` };
     case 'goal_deleted': return { icon: '🗑', text: `${who} a supprimé le projet ${what}` };
@@ -2169,6 +2208,27 @@ function renderMembers() {
 const FLEET_DB_MSG = 'La base doit être mise à jour pour la flotte (script SQL dans le chat).';
 const fleetUI = { q: '', owner: '', role: '', sort: 'count' };
 
+// ---- locations : début, fin, temps restant
+const rentalOver = (r) => !!r.rental_end && new Date(r.rental_end) <= new Date();
+const activeFleet = () => (state.fleet || []).filter((r) => !rentalOver(r));
+function timeLeft(iso) {
+  const ms = new Date(iso) - new Date();
+  if (ms <= 0) return 'terminée';
+  const m = Math.floor(ms / 60000);
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  return d ? `${d} j ${h} h` : h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m % 60} min`;
+}
+const dt = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function rentalLine(r) {
+  if (!r.rental_end) return '';
+  if (rentalOver(r)) return `<div class="rental over">🔑 Location terminée le ${dt(r.rental_end)}</div>`;
+  const total = new Date(r.rental_end) - new Date(r.rental_start || r.created_at);
+  const done = Math.min(100, Math.max(0, ((new Date() - new Date(r.rental_start || r.created_at)) / total) * 100));
+  return `<div class="rental">🔑 Loué du ${dt(r.rental_start || r.created_at)} au ${dt(r.rental_end)} · <b>reste ${timeLeft(r.rental_end)}</b>
+    <div class="rental-bar"><span style="width:${done}%"></span></div></div>`;
+}
+
 // ---- rentabilité : gains des tâches faites avec le vaisseau ÷ prix payé
 const fleetEarned = (id) => state.gains.filter((g) => g.fleet_id === id).reduce((t, g) => t + Number(g.amount), 0);
 function roiOf(r) {
@@ -2193,7 +2253,7 @@ function roiBlock(r, { mine = false } = {}) {
 }
 function renderGainShips() {
   const sel = $('#gain-ship');
-  const mine = (state.fleet || []).filter((r) => r.owner_id === state.user?.id).sort((a, b) => a.ship_name.localeCompare(b.ship_name, 'fr') || a.id - b.id);
+  const mine = activeFleet().filter((r) => r.owner_id === state.user?.id).sort((a, b) => a.ship_name.localeCompare(b.ship_name, 'fr') || a.id - b.id);
   $('#gain-ship-wrap').hidden = !mine.length;
   if (!mine.length) { sel.innerHTML = ''; return; }
   const cur = sel.value || (() => { try { return localStorage.getItem('gain-ship') || ''; } catch { return ''; } })();
@@ -2203,7 +2263,7 @@ function renderGainShips() {
     const x = roiOf(r);
     seen[r.ship_name] = (seen[r.ship_name] || 0) + 1;
     const nb = total[r.ship_name] > 1 ? ` n°${seen[r.ship_name]}` : '';
-    return `<option value="${r.id}">${esc(r.ship_name)}${nb}${x.pct != null ? ` · ${fmtPct(x.pct)} rentabilisé` : ''}</option>`;
+    return `<option value="${r.id}">${esc(r.ship_name)}${nb}${r.rental_end ? ' (loué)' : ''}${x.pct != null ? ` · ${fmtPct(x.pct)} rentabilisé` : ''}</option>`;
   }).join('');
   sel.value = mine.some((r) => String(r.id) === cur) ? cur : '';
 }
@@ -2230,9 +2290,10 @@ function fleetModels(rows) {
   const map = new Map();
   for (const r of rows) {
     const key = r.ship_id ? `id:${r.ship_id}` : `n:${r.ship_name.toLowerCase()}`;
-    if (!map.has(key)) map.set(key, { key, name: r.ship_name, maker: r.maker || '', image: r.image_url, roles: r.roles || [], scu: Number(r.scu) || 0, owners: new Map(), count: 0 });
+    if (!map.has(key)) map.set(key, { key, name: r.ship_name, maker: r.maker || '', image: r.image_url, roles: r.roles || [], scu: Number(r.scu) || 0, owners: new Map(), count: 0, rentals: [] });
     const m = map.get(key);
     m.count++;
+    if (r.rental_end) m.rentals.push(r);
     if (!m.image && r.image_url) m.image = r.image_url;
     m.owners.set(r.owner_id, (m.owners.get(r.owner_id) || 0) + 1);
   }
@@ -2240,7 +2301,7 @@ function fleetModels(rows) {
 }
 
 function renderFleet() {
-  const all = state.fleet || [];
+  const all = activeFleet();
   const grid = $('#fleet-grid');
   if (!grid) return;
   if (state.fleetMissing) {
@@ -2290,6 +2351,7 @@ function renderFleet() {
         <div class="ship-card-name">${esc(m.name)}</div>
         <div class="ship-card-roles">${m.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
         ${m.scu ? `<div class="muted small">📦 ${fmt(m.scu)} SCU</div>` : ''}
+        ${m.rentals.map((r) => `<div class="rental-chip">🔑 ${m.rentals.length < m.count || m.count > 1 ? `${esc(pseudo(r.owner_id))} : ` : ''}loué, reste <b>${timeLeft(r.rental_end)}</b> <span class="muted">(jusqu'au ${dt(r.rental_end)})</span></div>`).join('')}
         <div class="fleet-owners">${[...m.owners.entries()].map(([id, n]) => `<span class="owner-chip ${id === state.user.id ? 'me' : ''}">${who(id, false)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>
       </div>
     </article>`).join('')
@@ -2317,7 +2379,7 @@ function renderMyFleet() {
   box.innerHTML = mine.length ? mine.map((r) => `
     <li>
       <div class="mf-thumb">${shipImgTag(safeUrl(r.image_url), r.ship_name)}</div>
-      <div class="mf-name"><strong>${esc(r.ship_name)}</strong><small class="muted">${esc(r.maker || '')}</small>${roiBlock(r, { mine: true })}</div>
+      <div class="mf-name"><strong>${esc(r.ship_name)}</strong><small class="muted">${esc(r.maker || '')}</small>${rentalLine(r)}${rentalOver(r) ? '' : roiBlock(r, { mine: true })}</div>
       <button type="button" class="icon-btn" title="Retirer de ma flotte" data-fleet-del="${r.id}">✕</button>
     </li>`).join('') : `<li class="muted">Tu n'as encore ajouté aucun vaisseau.</li>`;
 }
@@ -2422,10 +2484,10 @@ const ctx = {
   sb, state, $, $$, esc, fmt, fmtShort, toast, pseudo, who, gradeBadge, specById, SPECIALTIES, LEVELS, levelFor,
   loadAll, parseAmount, localDate, me, isOfficer, isAdmin, ROLE_LABEL, timeAgo, prettyDate, toEmail, askText, askAmount,
   showTab, groupGains, sum, minutesBetween, hhmm, fmtDuration, prefillTask, currentSeason, safeUrl, LOGIN_DOMAIN,
-  fetchAll, renderAll,
+  fetchAll, renderAll, goalProgress,
 };
 setCalcHooks({ prefillTask });
-[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;
