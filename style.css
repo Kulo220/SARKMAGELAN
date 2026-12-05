@@ -549,6 +549,36 @@ input[type="time"] { color-scheme: dark; }
 .eq-stats td:first-child { width: 42%; }
 @media (max-width: 700px) { .eq-detail-head { grid-template-columns: 1fr; } }
 
+/* ---------- Chat ---------- */
+.chat-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 30; width: 54px; height: 54px; border-radius: 50%;
+  font-size: 1.5rem; cursor: pointer; border: 1px solid var(--line-strong); color: #fff;
+  background: linear-gradient(135deg, #1a8fd0, #39c6ff); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 18px rgba(57, 198, 255, 0.4);
+}
+.chat-fab:hover { filter: brightness(1.1); }
+.chat-unread { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; display: grid; place-items: center; font-size: 0.72rem; font-weight: 700; background: var(--danger); color: #fff; }
+.chat-panel {
+  position: fixed; right: 16px; bottom: 16px; z-index: 30; width: 360px; height: min(70vh, 620px);
+  display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line-strong); border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); overflow: hidden;
+}
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 10px 44px 10px 14px; border-bottom: 1px solid var(--line); background: var(--card); position: relative; }
+.chat-head .modal-close { top: 6px; right: 8px; }
+.chat-list { list-style: none; margin: 0; padding: 10px 12px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.chat-msg { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.chat-msg.grouped { margin-top: 0; }
+.chat-meta { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.chat-meta time { color: var(--muted); font-size: 0.75rem; margin-left: auto; }
+.chat-body { align-self: flex-start; max-width: 92%; padding: 6px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
+.chat-msg.mine .chat-body { background: rgba(57, 198, 255, 0.12); border-color: rgba(57, 198, 255, 0.35); }
+.chat-empty { color: var(--muted); text-align: center; padding: 20px 6px; font-style: italic; }
+.chat-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--line); background: var(--card); }
+.chat-form input { flex: 1; }
+@media (max-width: 640px) {
+  .chat-panel { right: 0; bottom: 0; width: 100%; height: 75vh; border-radius: 14px 14px 0 0; }
+  .chat-fab { right: 14px; bottom: 14px; }
+}
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }

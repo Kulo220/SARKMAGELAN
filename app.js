@@ -1,8 +1,8 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052125';
-import { openEquipment } from './equipment.js?v=202612052125';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052125';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052125';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052139';
+import { openEquipment } from './equipment.js?v=202612052139';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052139';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052139';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -133,11 +133,15 @@ async function enter(user) {
     toast('Erreur de chargement : ' + e.message, true);
   }
   subscribe();
+  loadChat().catch(console.error);
 }
 
 function leave() {
   state.user = null;
   if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
+  if (chat.channel) { sb.removeChannel(chat.channel); chat.channel = null; }
+  chat.msgs = []; chat.unread = 0;
+  renderChat();
   showLogin();
 }
 
@@ -466,6 +470,7 @@ function renderAll() {
   renderTaskSuggestions();
   renderCalendar();
   renderDonInbox();
+  if (chat.loaded) renderChat();
   renderFleet();
   renderMembers();
   if (!$('#profile-modal').hidden) renderMyFleet();
@@ -1615,6 +1620,93 @@ function renderDonInbox() {
   }
   donInboxReady = true;
 }
+
+// ---------------------------------------------------------------- chat
+const CHAT_DAYS = 7;
+const chat = { msgs: [], open: false, unread: 0, channel: null, missing: false, loaded: false };
+try { chat.open = localStorage.getItem('chat-open') === '1'; } catch { /* indisponible */ }
+
+async function loadChat() {
+  const since = new Date(Date.now() - CHAT_DAYS * 86400000).toISOString();
+  const { data, error } = await sb.from('chat_messages').select('*').gte('created_at', since).order('created_at', { ascending: false }).limit(200);
+  chat.missing = !!error;
+  chat.msgs = (data || []).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  chat.loaded = true;
+  renderChat(true);
+  if (!chat.channel && !error) {
+    chat.channel = sb.channel('chat')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p) => {
+        if (chat.msgs.some((m) => m.id === p.new.id)) return;
+        chat.msgs.push(p.new);
+        if (!chat.open && p.new.author_id !== state.user?.id) chat.unread++;
+        renderChat(true);
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, (p) => {
+        chat.msgs = chat.msgs.filter((m) => m.id !== p.old.id);
+        renderChat();
+      })
+      .subscribe();
+  }
+}
+
+function chatTime(iso) {
+  const d = new Date(iso);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function renderChat(scroll = false) {
+  $('#chat-fab').hidden = !state.user || chat.open;
+  $('#chat-panel').hidden = !state.user || !chat.open;
+  const badge = $('#chat-unread');
+  badge.hidden = !chat.unread;
+  badge.textContent = chat.unread > 99 ? '99+' : chat.unread;
+  const list = $('#chat-list');
+  if (chat.missing) { list.innerHTML = '<li class="chat-empty">La base doit être mise à jour pour le chat (script SQL dans le chat).</li>'; return; }
+  const limit = Date.now() - CHAT_DAYS * 86400000;
+  const msgs = chat.msgs.filter((m) => new Date(m.created_at).getTime() >= limit);
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  let prevAuthor = null;
+  let prevTime = 0;
+  list.innerHTML = msgs.length ? msgs.map((m) => {
+    const t = new Date(m.created_at).getTime();
+    const grouped = m.author_id === prevAuthor && t - prevTime < 5 * 60000;
+    prevAuthor = m.author_id; prevTime = t;
+    const mine = m.author_id === state.user?.id;
+    return `
+      <li class="chat-msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
+        ${grouped ? '' : `<div class="chat-meta">${who(m.author_id)}<time>${chatTime(m.created_at)}</time></div>`}
+        <div class="chat-body">${esc(m.body)}</div>
+      </li>`;
+  }).join('') : '<li class="chat-empty">Aucun message ces 7 derniers jours. Lance la discussion !</li>';
+  if (scroll || nearBottom) list.scrollTop = list.scrollHeight;
+}
+
+function setChatOpen(open) {
+  chat.open = open;
+  if (open) chat.unread = 0;
+  try { localStorage.setItem('chat-open', open ? '1' : '0'); } catch { /* indisponible */ }
+  renderChat(true);
+  if (open) setTimeout(() => $('#chat-input').focus(), 50);
+}
+$('#chat-fab').addEventListener('click', () => setChatOpen(true));
+$('#chat-close').addEventListener('click', () => setChatOpen(false));
+
+$('#chat-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('#chat-input');
+  const body = input.value.trim().slice(0, 500);
+  if (!body) return;
+  input.value = '';
+  const { data, error } = await sb.from('chat_messages').insert({ author_id: state.user.id, body }).select().single();
+  if (error) {
+    input.value = body;
+    return toast(/chat_messages|relation|schema cache/i.test(error.message) ? 'La base doit être mise à jour pour le chat (script SQL dans le chat).' : error.message, true);
+  }
+  if (data && !chat.msgs.some((m) => m.id === data.id)) chat.msgs.push(data);
+  renderChat(true);
+});
 
 // ---------------------------------------------------------------- fenêtre « montant »
 /** Demande un montant (aUEC) dans une petite fenêtre ; renvoie le nombre ou null */

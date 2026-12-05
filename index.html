@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052125">
+  <link rel="stylesheet" href="style.css?v=202612052139">
 </head>
 <body>
 
@@ -543,7 +543,22 @@
     </form>
   </div>
 
+  <!-- ===================== CHAT ===================== -->
+  <button type="button" id="chat-fab" class="chat-fab" title="Chat de l'orga" hidden>💬<span id="chat-unread" class="chat-unread" hidden></span></button>
+  <aside id="chat-panel" class="chat-panel" hidden aria-label="Chat">
+    <header class="chat-head">
+      <strong>💬 Chat de l'orga</strong>
+      <span class="muted small">effacé après 7 jours</span>
+      <button type="button" id="chat-close" class="modal-close" title="Fermer">✕</button>
+    </header>
+    <ul id="chat-list" class="chat-list"></ul>
+    <form id="chat-form" class="chat-form">
+      <input type="text" id="chat-input" maxlength="500" placeholder="Écris un message…" autocomplete="off">
+      <button type="submit" class="btn btn-primary btn-sm" title="Envoyer">➤</button>
+    </form>
+  </aside>
+
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052125"></script>
+  <script type="module" src="app.js?v=202612052139"></script>
 </body>
 </html>
