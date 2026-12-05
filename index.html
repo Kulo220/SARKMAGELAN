@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051848">
+  <link rel="stylesheet" href="style.css?v=202612051850">
 </head>
 <body>
 
@@ -63,9 +63,10 @@
           <form id="gain-form" class="card">
             <h2>Tâche effectuée</h2>
             <div class="row">
-              <label>Joueur
-                <select id="gain-player" required></select>
-              </label>
+              <div class="field">
+                <span class="field-label">Joueur</span>
+                <div class="me-chip" id="gain-player" title="La tâche est enregistrée à ton nom"></div>
+              </div>
               <label>Nom de la tâche
                 <input type="text" id="gain-task" list="task-suggestions" maxlength="80" placeholder="ex : Run Quantainium Aberdeen" required>
                 <datalist id="task-suggestions"></datalist>
@@ -417,6 +418,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051848"></script>
+  <script type="module" src="app.js?v=202612051850"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051848';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051848';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051848';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051850';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051850';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051850';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -330,11 +330,8 @@ function renderAll() {
 }
 
 function renderSelects() {
-  // joueurs
-  const playerSel = $('#gain-player');
-  const prevPlayer = playerSel.value || state.user.id;
-  playerSel.innerHTML = state.profiles.map((p) => `<option value="${p.id}">${esc(p.pseudo)}</option>`).join('');
-  playerSel.value = state.profiles.some((p) => p.id === prevPlayer) ? prevPlayer : state.user.id;
+  // la tâche est toujours attribuée au joueur connecté
+  $('#gain-player').textContent = pseudo(state.user.id);
 
   // objectifs actifs
   const goalSel = $('#gain-goal');
@@ -524,7 +521,7 @@ $('#gain-form').addEventListener('submit', async (e) => {
   const personal = goalVal === 'personal';
   try { localStorage.setItem('gain-target', ['personal', 'pot'].includes(goalVal) ? goalVal : 'pot'); } catch { /* indisponible */ }
   const row = {
-    player_id: $('#gain-player').value,
+    player_id: state.user.id,
     amount,
     task,
     started_at: start,

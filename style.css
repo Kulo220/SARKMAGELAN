@@ -393,6 +393,10 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 640px) { .act { grid-template-columns: 30px 1fr; } .act time { grid-column: 2; } }
 
 /* ---------- Tâche effectuée ---------- */
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; flex: 1; }
+.field-label { font-size: 0.85rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.me-chip { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 7px; border: 1px dashed var(--line-strong); background: rgba(57, 198, 255, 0.05); font-weight: 700; color: var(--accent); }
+.me-chip::before { content: '👤'; }
 .gain-hint { min-height: 1.2em; margin: -6px 0 10px; color: var(--accent); }
 input[type="time"] { color-scheme: dark; }
 
