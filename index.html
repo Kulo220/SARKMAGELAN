@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051850">
+  <link rel="stylesheet" href="style.css?v=202612051900">
 </head>
 <body>
 
@@ -198,6 +198,7 @@
                 <label>Montant à atteindre (aUEC)
                   <input type="text" id="goal-target" placeholder="Prix repris du vaisseau choisi" inputmode="decimal" readonly class="locked">
                 </label>
+                <label class="check perso-check"><input type="checkbox" id="goal-personal"> <span><strong>👤 Objectif personnel</strong> : il est pour moi. Les autres le voient et peuvent me faire des dons, mais seul moi peux le valider.</span></label>
                 <button type="submit" class="btn btn-primary">Créer l'objectif</button>
               </div>
             </div>
@@ -417,7 +418,22 @@
     </div>
   </div>
 
+  <div id="amount-modal" class="modal" hidden>
+    <form class="modal-card small" id="am-form">
+      <h2 id="am-title"></h2>
+      <p id="am-text" class="muted"></p>
+      <label>Montant (aUEC)
+        <input type="text" id="am-input" inputmode="decimal" placeholder="ex : 250k, 1.5M">
+      </label>
+      <p id="am-error" class="error"></p>
+      <div class="am-actions">
+        <button type="button" class="btn btn-ghost" id="am-cancel">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="am-ok">Valider</button>
+      </div>
+    </form>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051850"></script>
+  <script type="module" src="app.js?v=202612051900"></script>
 </body>
 </html>

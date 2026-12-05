@@ -432,6 +432,22 @@ input[type="time"] { color-scheme: dark; }
 .kb-card.personal:hover { border-left-color: #b98cff; }
 .kb-tags .chip.goal { border-color: rgba(57, 198, 255, 0.4); color: var(--accent); }
 
+/* ---------- Objectifs perso ---------- */
+.perso-check { align-items: flex-start; white-space: normal; margin: 4px 0 14px; line-height: 1.4; color: var(--muted); }
+.perso-check input { margin-top: 4px; }
+.perso-check strong { color: #c9a6ff; }
+.goal.personal { border-color: rgba(185, 140, 255, 0.35); }
+.goal.personal .goal-badge { color: #c9a6ff; border-color: rgba(185, 140, 255, 0.5); }
+.goal-owner { font-size: 0.88rem; color: #c9a6ff; }
+.don-list { background: rgba(185, 140, 255, 0.07); border: 1px solid rgba(185, 140, 255, 0.3); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.don-title { font-weight: 700; font-size: 0.85rem; color: #c9a6ff; }
+.don-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.92rem; }
+.don-row .btn { padding: 4px 9px; }
+.don-wait { font-size: 0.88rem; color: var(--muted); background: rgba(255, 255, 255, 0.03); border: 1px dashed var(--line-strong); border-radius: 7px; padding: 6px 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.modal-card.small { max-width: 420px; }
+.am-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#am-error { min-height: 1.2em; margin: -6px 0 8px; }
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }
