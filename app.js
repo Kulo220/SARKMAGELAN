@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051821';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051821';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051821';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051827';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051827';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051827';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -123,6 +123,9 @@ function openProfile() {
   $('#pw-user').value = state.user?.email || '';
   renderProfileSummary();
   renderGroupFunds();
+  $('#mf-search').value = '';
+  $('#mf-results').hidden = true;
+  renderMyFleet();
   $('#profile-modal').hidden = false;
   document.body.classList.add('modal-open');
   setTimeout(() => $('#pf-balance').focus(), 50);
@@ -240,14 +243,17 @@ async function fetchAll(table, orderCol) {
 }
 
 async function loadAll() {
-  const [profiles, goals, gains] = await Promise.all([
+  const [profiles, goals, gains, fleet] = await Promise.all([
     fetchAll('profiles', 'pseudo'),
     fetchAll('goals', 'created_at'),
     fetchAll('gains', 'earned_on'),
+    fetchAll('fleet', 'created_at').then((r) => { state.fleetMissing = false; return r; })
+      .catch(() => { state.fleetMissing = true; return []; }),
   ]);
   state.profiles = profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   state.goals = goals;
   state.gains = gains.sort((a, b) => (b.earned_on + b.created_at).localeCompare(a.earned_on + a.created_at));
+  state.fleet = fleet;
   renderAll();
   fixMissingImages();
 }
@@ -265,6 +271,7 @@ function subscribe() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'gains' }, scheduleReload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'goals' }, scheduleReload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, scheduleReload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fleet' }, scheduleReload)
     .subscribe();
 }
 
@@ -302,6 +309,8 @@ function renderAll() {
   renderLeaderboard();
   renderGoals();
   renderHistory();
+  renderFleet();
+  if (!$('#profile-modal').hidden) renderMyFleet();
 }
 
 function renderSelects() {
@@ -436,6 +445,7 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $$('.panel').forEach((p) => (p.hidden = p.id !== 'tab-' + t.dataset.tab));
   if (t.dataset.tab === 'mining') openMining();
   if (t.dataset.tab === 'salvage') openSalvage();
+  if (t.dataset.tab === 'fleet') renderFleet();
   if (t.dataset.tab === 'goals' && state.goalKind === 'ship') initShipCatalog();
 }));
 
@@ -625,8 +635,25 @@ document.addEventListener('error', (e) => {
     if (state.pickedShip?.id === id) { state.pickedShip.image = ''; setPreview(''); }
   } else if (img.dataset.goalImg) {
     repairGoalImage(Number(img.dataset.goalImg), img);
+  } else if (img.dataset.imgName) {
+    fallbackImage(img);
   }
 }, true);
+
+/** Image de vaisseau qui ne charge pas -> image du wiki, sinon une fusée */
+async function fallbackImage(img) {
+  const name = img.dataset.imgName;
+  const rocket = () => { if (img.isConnected) img.outerHTML = '<span class="rocket">🚀</span>'; };
+  if (img.dataset.fallback) return rocket();
+  img.dataset.fallback = '1';
+  let url = safeUrl(imgCache[name]);
+  if (!url && !(name in imgCache)) {
+    const r = await lookupShip(name);
+    if (r !== undefined) { imgCache[name] = r?.image || ''; saveImgCache(); }
+    url = safeUrl(r?.image);
+  }
+  if (url && url !== img.src) img.src = url; else rocket();
+}
 
 function queueShipImage(s) {
   if (s.name in imgCache || imgQueue.some((x) => x.id === s.id)) return;
@@ -1007,6 +1034,177 @@ $('#goal-form').addEventListener('submit', async (e) => {
   setGoalKind(kind);
   toast('Objectif créé 🎯');
   await loadAll();
+});
+
+// ---------------------------------------------------------------- flotte
+const FLEET_DB_MSG = 'La base doit être mise à jour pour la flotte (script SQL dans le chat).';
+const fleetUI = { q: '', owner: '', role: '', sort: 'count' };
+const shipImgTag = (url, name, cls = '') => url
+  ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-name="${esc(name)}">`
+  : `<span class="rocket">🚀</span>`;
+
+/** Regroupe la flotte par modèle de vaisseau */
+function fleetModels(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    const key = r.ship_id ? `id:${r.ship_id}` : `n:${r.ship_name.toLowerCase()}`;
+    if (!map.has(key)) map.set(key, { key, name: r.ship_name, maker: r.maker || '', image: r.image_url, roles: r.roles || [], scu: Number(r.scu) || 0, owners: new Map(), count: 0 });
+    const m = map.get(key);
+    m.count++;
+    if (!m.image && r.image_url) m.image = r.image_url;
+    m.owners.set(r.owner_id, (m.owners.get(r.owner_id) || 0) + 1);
+  }
+  return [...map.values()];
+}
+
+function renderFleet() {
+  const all = state.fleet || [];
+  const grid = $('#fleet-grid');
+  if (!grid) return;
+  if (state.fleetMissing) {
+    $('#fleet-stats').innerHTML = '';
+    grid.innerHTML = `<p class="empty">${FLEET_DB_MSG}</p>`;
+    return;
+  }
+  // stats
+  const models = fleetModels(all);
+  const owners = new Set(all.map((r) => r.owner_id));
+  const scu = all.reduce((t, r) => t + (Number(r.scu) || 0), 0);
+  $('#fleet-stats').innerHTML = `
+    <div class="stat"><span class="stat-label">Vaisseaux</span><span class="stat-value">${all.length}</span></div>
+    <div class="stat"><span class="stat-label">Modèles différents</span><span class="stat-value">${models.length}</span></div>
+    <div class="stat"><span class="stat-label">Capacité cargo totale</span><span class="stat-value">${fmt(scu)}</span><span class="stat-unit">SCU</span></div>
+    <div class="stat"><span class="stat-label">Membres équipés</span><span class="stat-value">${owners.size}</span><span class="stat-unit">sur ${state.profiles.length}</span></div>`;
+
+  // rôles (pastilles cliquables)
+  const roleCount = new Map();
+  all.forEach((r) => (r.roles || []).forEach((x) => roleCount.set(x, (roleCount.get(x) || 0) + 1)));
+  $('#fleet-roles').innerHTML = [...roleCount.entries()].sort((a, b) => b[1] - a[1])
+    .map(([r, n]) => `<button type="button" class="role-chip ${fleetUI.role === r ? 'active' : ''}" data-role="${esc(r)}">${esc(r)} <b>${n}</b></button>`).join('');
+
+  // filtre propriétaires
+  const ownerSel = $('#fleet-owner');
+  ownerSel.innerHTML = `<option value="">Tous les membres</option>` +
+    state.profiles.filter((p) => owners.has(p.id)).map((p) => `<option value="${p.id}">${esc(p.pseudo)}</option>`).join('');
+  ownerSel.value = owners.has(fleetUI.owner) ? fleetUI.owner : '';
+
+  // liste filtrée
+  const q = fleetUI.q.toLowerCase();
+  const rows = all.filter((r) => (!fleetUI.owner || r.owner_id === fleetUI.owner)
+    && (!fleetUI.role || (r.roles || []).includes(fleetUI.role))
+    && (!q || `${r.ship_name} ${r.maker}`.toLowerCase().includes(q)));
+  let list = fleetModels(rows);
+  if (fleetUI.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  else if (fleetUI.sort === 'scu') list.sort((a, b) => b.scu - a.scu);
+  else list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'fr'));
+
+  grid.innerHTML = list.length ? list.map((m) => `
+    <article class="fleet-card">
+      <div class="fleet-img">${shipImgTag(safeUrl(m.image), m.name)}${m.count > 1 ? `<span class="fleet-count">×${m.count}</span>` : ''}</div>
+      <div class="fleet-body">
+        <div class="ship-card-maker">${esc(m.maker)}</div>
+        <div class="ship-card-name">${esc(m.name)}</div>
+        <div class="ship-card-roles">${m.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
+        ${m.scu ? `<div class="muted small">📦 ${fmt(m.scu)} SCU</div>` : ''}
+        <div class="fleet-owners">${[...m.owners.entries()].map(([id, n]) => `<span class="owner-chip ${id === state.user.id ? 'me' : ''}">${esc(pseudo(id))}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>
+      </div>
+    </article>`).join('')
+    : `<p class="empty">${all.length ? 'Aucun vaisseau ne correspond à ces filtres.' : 'La flotte est vide. Ajoute tes vaisseaux depuis ton profil (clic sur ton pseudo).'}</p>`;
+}
+
+$('#fleet-search').addEventListener('input', (e) => { fleetUI.q = e.target.value.trim(); renderFleet(); });
+$('#fleet-owner').addEventListener('change', (e) => { fleetUI.owner = e.target.value; renderFleet(); });
+$('#fleet-sort').addEventListener('change', (e) => { fleetUI.sort = e.target.value; renderFleet(); });
+$('#fleet-roles').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-role]');
+  if (!b) return;
+  fleetUI.role = fleetUI.role === b.dataset.role ? '' : b.dataset.role;
+  renderFleet();
+});
+$('#fleet-add-btn').addEventListener('click', () => { openProfile(); setTimeout(() => $('#mf-search').focus(), 80); });
+
+// ---- Ma flotte (profil)
+function renderMyFleet() {
+  const box = $('#mf-list');
+  if (state.fleetMissing) { box.innerHTML = `<li class="muted">${FLEET_DB_MSG}</li>`; return; }
+  const mine = (state.fleet || []).filter((r) => r.owner_id === state.user.id)
+    .sort((a, b) => a.ship_name.localeCompare(b.ship_name, 'fr'));
+  $('#mf-count').textContent = mine.length ? `${mine.length} vaisseau${mine.length > 1 ? 'x' : ''}` : '';
+  box.innerHTML = mine.length ? mine.map((r) => `
+    <li>
+      <div class="mf-thumb">${shipImgTag(safeUrl(r.image_url), r.ship_name)}</div>
+      <div class="mf-name"><strong>${esc(r.ship_name)}</strong><small class="muted">${esc(r.maker || '')}</small></div>
+      <button type="button" class="icon-btn" title="Retirer de ma flotte" data-fleet-del="${r.id}">✕</button>
+    </li>`).join('') : `<li class="muted">Tu n'as encore ajouté aucun vaisseau.</li>`;
+}
+
+let mfTimer;
+$('#mf-search').addEventListener('input', () => {
+  clearTimeout(mfTimer);
+  mfTimer = setTimeout(renderFleetSearch, 200);
+});
+$('#mf-search').addEventListener('focus', () => { if ($('#mf-search').value.trim().length >= 2) renderFleetSearch(); });
+
+async function renderFleetSearch() {
+  const q = $('#mf-search').value.trim();
+  const box = $('#mf-results');
+  if (q.length < 2) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!goalForm.ships) {
+    box.innerHTML = `<div class="msg">Chargement des vaisseaux…</div>`;
+    try { goalForm.ships = await loadShips(); } catch (e) { box.innerHTML = `<div class="msg">Liste des vaisseaux indisponible (${esc(e.message)}).</div>`; return; }
+  }
+  const list = filterShips(goalForm.ships, { q, sort: 'name' }).slice(0, 10);
+  box.innerHTML = list.length ? list.map((s) => `
+    <button type="button" class="mf-result" data-add-ship="${s.id}">
+      <div class="mf-thumb">${shipImgTag(shipImage(s), s.name)}</div>
+      <div class="mf-name"><strong>${esc(s.name)}</strong><small class="muted">${esc(s.maker)}${s.roles[0] && s.roles[0] !== 'Autre' ? ' · ' + esc(s.roles.slice(0, 2).join(', ')) : ''}</small></div>
+      <span class="mf-add">＋ Ajouter</span>
+    </button>`).join('') : `<div class="msg">Aucun vaisseau trouvé.</div>`;
+}
+
+$('#mf-results').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-add-ship]');
+  if (!b || b.disabled) return;
+  const s = goalForm.ships.find((x) => x.id === Number(b.dataset.addShip));
+  if (!s) return;
+  b.disabled = true;
+  b.querySelector('.mf-add').textContent = '…';
+  // image : photo UEX si elle se charge, sinon wiki
+  let image = shipImage(s);
+  if (image && !(await imageLoads(image, 4000))) image = '';
+  if (!image) { const r = await lookupShip(s.name); image = safeUrl(r?.image); }
+  const { error } = await sb.from('fleet').insert({
+    owner_id: state.user.id,
+    ship_id: s.id,
+    ship_name: s.full || s.name,
+    maker: s.maker || null,
+    image_url: image || null,
+    roles: s.roles.filter((r) => r !== 'Autre'),
+    scu: s.scu || 0,
+  });
+  b.disabled = false;
+  b.querySelector('.mf-add').textContent = '＋ Ajouter';
+  if (error) return toast(/fleet|relation|schema cache/i.test(error.message) ? FLEET_DB_MSG : error.message, true);
+  $('#mf-results').hidden = true;
+  $('#mf-search').value = '';
+  toast(`${s.name} ajouté à ta flotte 🚀`);
+  await loadAll();
+});
+
+$('#mf-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-fleet-del]');
+  if (!b) return;
+  const row = state.fleet.find((r) => r.id === Number(b.dataset.fleetDel));
+  if (!confirm(`Retirer ${row?.ship_name || 'ce vaisseau'} de ta flotte ?`)) return;
+  const { error } = await sb.from('fleet').delete().eq('id', row.id);
+  if (error) return toast(error.message, true);
+  toast('Vaisseau retiré');
+  await loadAll();
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.mf-search-wrap')) $('#mf-results').hidden = true;
 });
 
 // ---------------------------------------------------------------- démarrage

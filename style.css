@@ -329,6 +329,42 @@ body.modal-open { overflow: hidden; }
 .pf-group-list li { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
 .pf-group-list li.total { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; color: var(--accent-2); }
 
+/* ---------- Flotte ---------- */
+.role-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.role-chip { font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text); background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; padding: 3px 10px; cursor: pointer; }
+.role-chip b { color: var(--accent); margin-left: 3px; }
+.role-chip:hover { border-color: var(--line-strong); }
+.role-chip.active { background: rgba(57, 198, 255, 0.14); border-color: var(--accent); color: var(--accent); }
+.fleet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.fleet-card { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; transition: 0.2s; }
+.fleet-card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.fleet-img { position: relative; aspect-ratio: 16 / 9; background: #0a1220; display: grid; place-items: center; overflow: hidden; }
+.fleet-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rocket { font-size: 2rem; }
+.fleet-count { position: absolute; top: 8px; right: 8px; font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 1rem; color: #04121c; background: var(--accent-2); padding: 2px 9px; border-radius: 12px; box-shadow: 0 0 14px rgba(255, 181, 71, 0.5); }
+.fleet-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
+.fleet-owners { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.owner-chip { font-size: 0.78rem; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
+.owner-chip.me { border-color: var(--accent); color: var(--accent); }
+
+/* Ma flotte (profil) */
+.pf-fleet { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.pf-fleet h3 small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.mf-search-wrap { position: relative; margin-bottom: 10px; }
+.mf-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 5; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; max-height: 320px; overflow-y: auto; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); }
+.mf-results .msg { padding: 12px; color: var(--muted); }
+.mf-result { width: 100%; font: inherit; color: var(--text); text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 7px 10px; cursor: pointer; }
+.mf-result:last-child { border-bottom: none; }
+.mf-result:hover { background: rgba(57, 198, 255, 0.08); }
+.mf-add { margin-left: auto; font-weight: 700; color: var(--accent); white-space: nowrap; font-size: 0.9rem; }
+.mf-thumb { flex: 0 0 64px; height: 36px; border-radius: 5px; overflow: hidden; background: #0a1220; display: grid; place-items: center; }
+.mf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mf-thumb .rocket { font-size: 1.1rem; }
+.mf-name { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; flex: 1; }
+.mf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.mf-list li { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); }
+.mf-list li.muted { background: none; border: none; padding: 4px 0; }
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }

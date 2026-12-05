@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051821">
+  <link rel="stylesheet" href="style.css?v=202612051827">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
       <nav class="tabs">
         <button class="tab active" data-tab="today">Aujourd'hui</button>
         <button class="tab" data-tab="goals">Objectifs</button>
+        <button class="tab" data-tab="fleet">Flotte</button>
         <button class="tab" data-tab="mining">Minage</button>
         <button class="tab" data-tab="salvage">Salvage</button>
         <button class="tab" data-tab="history">Historique</button>
@@ -194,6 +195,28 @@
         <div id="goals-done" class="goals-grid"></div>
       </div>
 
+      <!-- ---------- FLOTTE ---------- -->
+      <div class="panel" id="tab-fleet" hidden>
+        <div class="stats" id="fleet-stats"></div>
+        <div class="card">
+          <div class="card-head">
+            <h2>La flotte du groupe</h2>
+            <button type="button" class="btn btn-sm" id="fleet-add-btn">＋ Ajouter mes vaisseaux</button>
+          </div>
+          <div class="filters">
+            <input type="search" id="fleet-search" placeholder="Chercher un vaisseau…">
+            <select id="fleet-owner"><option value="">Tous les membres</option></select>
+            <select id="fleet-sort">
+              <option value="count">Les plus nombreux</option>
+              <option value="name">Nom (A → Z)</option>
+              <option value="scu">Cargo (SCU) décroissant</option>
+            </select>
+          </div>
+          <div id="fleet-roles" class="role-chips"></div>
+          <div id="fleet-grid" class="fleet-grid"></div>
+        </div>
+      </div>
+
       <!-- ---------- MINAGE ---------- -->
       <div class="panel" id="tab-mining" hidden>
         <details class="card guide" open>
@@ -318,6 +341,15 @@
         <button type="submit" class="btn btn-primary">Enregistrer</button>
       </form>
 
+      <div class="pf-fleet">
+        <h3>Ma flotte <small class="muted" id="mf-count"></small></h3>
+        <div class="mf-search-wrap">
+          <input type="search" id="mf-search" placeholder="Ajouter un vaisseau : tape son nom (ex : Cutlass, Prospector…)" autocomplete="off">
+          <div id="mf-results" class="mf-results" hidden></div>
+        </div>
+        <ul id="mf-list" class="mf-list"></ul>
+      </div>
+
       <div class="pf-group">
         <h3>Fonds disponibles pour les projets</h3>
         <ul id="pf-group-list" class="pf-group-list"></ul>
@@ -343,6 +375,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051821"></script>
+  <script type="module" src="app.js?v=202612051827"></script>
 </body>
 </html>
