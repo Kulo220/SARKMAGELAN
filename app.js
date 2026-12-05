@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051827';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051827';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051827';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051832';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051832';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051832';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -311,6 +311,7 @@ function renderAll() {
   renderHistory();
   renderFleet();
   if (!$('#profile-modal').hidden) renderMyFleet();
+  if (goalForm.ships && !$('#goal-ship-panel').hidden) renderCatalog();
 }
 
 function renderSelects() {
@@ -756,9 +757,13 @@ function renderCatalog() {
     const price = priceOf(s, state.shipMode);
     const where = rent ? s.rentWhere : s.where;
     const shops = rent ? s.rentShops : s.shops;
+    const owned = myFleetCount(s.id);
     return `
-      <button type="button" class="ship-card ${state.pickedShip?.id === s.id ? 'active' : ''}" data-ship="${s.id}">
-        <div class="ship-card-img">${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ship-img="${s.id}">` : '<span>🚀</span>'}</div>
+      <div class="ship-card ${state.pickedShip?.id === s.id ? 'active' : ''}" data-ship="${s.id}" role="button" tabindex="0">
+        <div class="ship-card-media">
+          <div class="ship-card-img">${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ship-img="${s.id}">` : '<span>🚀</span>'}</div>
+          <button type="button" class="card-fleet-btn ${owned ? 'owned' : ''}" data-fleet-add="${s.id}" title="Ajouter à ma flotte">${owned ? `✓ ×${owned} · ＋` : '＋ Ma flotte'}</button>
+        </div>
         <div class="ship-card-body">
           <div class="ship-card-maker">${esc(s.maker)}</div>
           <div class="ship-card-name">${esc(s.name)}</div>
@@ -766,7 +771,7 @@ function renderCatalog() {
           <div class="ship-card-price">${price ? `${fmt(price)} <small>aUEC${rent ? ' / jour' : ''}</small>` : `<small>${rent ? 'Pas en location en jeu' : 'Pas en vente en jeu'}</small>`}</div>
           ${where ? `<div class="ship-card-where">${esc(where)}${shops > 1 ? ` · +${shops - 1} autre${shops > 2 ? 's' : ''}` : ''}</div>` : ''}
         </div>
-      </button>`;
+      </div>`;
   }).join('') : `<p class="empty">Aucun vaisseau ne correspond à ces filtres.</p>`;
   $('#sf-more').hidden = list.length <= goalForm.shown;
   shown.filter((s) => !shipImage(s)).forEach(queueShipImage);
@@ -820,10 +825,15 @@ function updateShipPick() {
       <div class="seg rent-days">
         ${RENT_DAYS.map((d) => `<button type="button" data-days="${d.days}" class="${d.days === state.rentDays ? 'active' : ''}">${d.label}<small>${fmt(Math.round(ship.rent * d.factor))} aUEC</small></button>`).join('')}
       </div>` : ''}
-    <div class="muted small">${rent ? 'Location' : 'Achat'}${v.where ? ` chez ${esc(v.where)}` : ''} · prix en jeu relevé sur UEX Corp</div>`;
+    <div class="ship-pick-foot">
+      <span class="muted small">${rent ? 'Location' : 'Achat'}${v.where ? ` chez ${esc(v.where)}` : ''} · prix en jeu relevé sur UEX Corp</span>
+      <button type="button" class="btn btn-sm btn-ghost" data-fleet-add="${ship.id}">${myFleetCount(ship.id) ? `✓ Déjà ×${myFleetCount(ship.id)} · ＋ Ajouter` : '＋ Ajouter à ma flotte'}</button>
+    </div>`;
 }
 
 $('#ship-pick').addEventListener('click', (e) => {
+  const fb = e.target.closest('[data-fleet-add]');
+  if (fb && state.pickedShip) { addShipToFleet(goalForm.ships.find((x) => x.id === state.pickedShip.id) || state.pickedShip, fb).then(updateShipPick); return; }
   const b = e.target.closest('[data-days]');
   if (!b) return;
   state.rentDays = Number(b.dataset.days);
@@ -838,7 +848,16 @@ let catalogTimer;
 ['sf-maker', 'sf-role', 'sf-sort', 'sf-buyable'].forEach((id) => $('#' + id).addEventListener('change', () => { goalForm.shown = 48; renderCatalog(); }));
 $('#sf-more').addEventListener('click', () => { goalForm.shown += 48; renderCatalog(); });
 
+$('#ship-catalog').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-ship]')) { e.preventDefault(); e.target.click(); }
+});
 $('#ship-catalog').addEventListener('click', (e) => {
+  const fb = e.target.closest('[data-fleet-add]');
+  if (fb) {
+    const ship = goalForm.ships.find((x) => x.id === Number(fb.dataset.fleetAdd));
+    if (ship) addShipToFleet(ship, fb);
+    return;
+  }
   const card = e.target.closest('[data-ship]');
   if (!card) return;
   const s = goalForm.ships.find((x) => x.id === Number(card.dataset.ship));
@@ -1163,13 +1182,14 @@ async function renderFleetSearch() {
     </button>`).join('') : `<div class="msg">Aucun vaisseau trouvé.</div>`;
 }
 
-$('#mf-results').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-add-ship]');
-  if (!b || b.disabled) return;
-  const s = goalForm.ships.find((x) => x.id === Number(b.dataset.addShip));
-  if (!s) return;
-  b.disabled = true;
-  b.querySelector('.mf-add').textContent = '…';
+const myFleetCount = (shipId) => (state.fleet || []).filter((r) => r.owner_id === state.user?.id && r.ship_id === shipId).length;
+
+/** Ajoute un vaisseau du catalogue à la flotte de l'utilisateur */
+async function addShipToFleet(s, btn) {
+  if (btn?.disabled) return;
+  if (state.fleetMissing) return toast(FLEET_DB_MSG, true);
+  const label = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
   // image : photo UEX si elle se charge, sinon wiki
   let image = shipImage(s);
   if (image && !(await imageLoads(image, 4000))) image = '';
@@ -1183,13 +1203,20 @@ $('#mf-results').addEventListener('click', async (e) => {
     roles: s.roles.filter((r) => r !== 'Autre'),
     scu: s.scu || 0,
   });
-  b.disabled = false;
-  b.querySelector('.mf-add').textContent = '＋ Ajouter';
+  if (btn) { btn.disabled = false; btn.innerHTML = label; }
   if (error) return toast(/fleet|relation|schema cache/i.test(error.message) ? FLEET_DB_MSG : error.message, true);
-  $('#mf-results').hidden = true;
-  $('#mf-search').value = '';
   toast(`${s.name} ajouté à ta flotte 🚀`);
   await loadAll();
+  return true;
+}
+
+$('#mf-results').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-add-ship]');
+  if (!b || b.disabled) return;
+  const s = goalForm.ships.find((x) => x.id === Number(b.dataset.addShip));
+  if (!s) return;
+  const ok = await addShipToFleet(s, b.querySelector('.mf-add'));
+  if (ok) { $('#mf-results').hidden = true; $('#mf-search').value = ''; }
 });
 
 $('#mf-list').addEventListener('click', async (e) => {
