@@ -1,11 +1,12 @@
 // =====================================================================
 //  Onglet Minage — données UEX Corp (https://uexcorp.space)
 //  Endpoints publics, sans clé : commodities, commodities_prices_all,
-//  commodities_raw_prices_all, refineries_yields, star_systems, terminals
+//  commodities_raw_prices_all, refineries_yields, refineries_methods,
+//  refineries_audits, star_systems, terminals
 // =====================================================================
 
 const UEX = 'https://api.uexcorp.uk/2.0';
-const CACHE_KEY = 'uex-mining-cache-v1';
+const CACHE_KEY = 'uex-mining-cache-v2';
 const CACHE_TTL = 60 * 60 * 1000; // 1 h
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -53,11 +54,13 @@ async function fetchData(force = false) {
   const cached = !force && readCache();
   if (cached) return cached;
 
-  const [commodities, prices, rawPrices, yields] = await Promise.all([
+  const [commodities, prices, rawPrices, yields, methods, audits] = await Promise.all([
     uex('commodities'),
     uex('commodities_prices_all'),
     uex('commodities_raw_prices_all').catch(() => []),
     uex('refineries_yields').catch(() => []),
+    uex('refineries_methods').catch(() => []),
+    uex('refineries_audits').catch(() => []),
   ]);
 
   // On ne garde que les produits liés au minage (allège le cache)
@@ -110,6 +113,11 @@ async function fetchData(force = false) {
       value: +y.value || 0, week: y.value_week, month: y.value_month, at: y.date_modified,
     })),
     terminals,
+    methods: methods.map((x) => ({ id: x.id, name: x.name, code: x.code, ry: +x.rating_yield || 0, rc: +x.rating_cost || 0, rs: +x.rating_speed || 0 })),
+    audits: audits.filter((a) => +a.quantity > 0 && +a.quantity_yield > 0).map((a) => ({
+      c: a.id_commodity, method: +a.method, bonus: +a.yield || 0, q: +a.quantity, qy: +a.quantity_yield,
+      cost: +a.total_cost || 0, time: +a.total_time || 0,
+    })),
   };
   writeCache(slim);
   return slim;
@@ -152,35 +160,130 @@ function terminalInfo(d, id, fallbackName) {
   return { system: t?.system || '', place: t?.place || '', name: fallbackName };
 }
 
-function sellListFor(g) {
+function sellListFor(g, system = m.system) {
   const d = m.data;
   const list = d.prices.filter((p) => g.ids.has(p.c)).map((p) => {
     const info = terminalInfo(d, p.t, p.tn);
     const raw = g.raw.some((r) => r.id === p.c);
     return { ...p, ...info, form: raw ? 'Brut' : 'Raffiné' };
   });
-  return list.filter((p) => m.system === 'all' || !p.system || p.system === m.system).sort((a, b) => b.price - a.price);
+  return list.filter((p) => system === 'all' || !p.system || p.system === system).sort((a, b) => b.price - a.price);
 }
 
-function rawListFor(g) {
+function rawListFor(g, system = m.system) {
   const d = m.data;
   return d.rawPrices.filter((p) => g.ids.has(p.c)).map((p) => ({ ...p, ...terminalInfo(d, p.t, p.tn) }))
-    .filter((p) => m.system === 'all' || !p.system || p.system === m.system).sort((a, b) => b.price - a.price);
+    .filter((p) => system === 'all' || !p.system || p.system === system).sort((a, b) => b.price - a.price);
 }
 
-function refineListFor(g) {
+function refineListFor(g, system = m.system) {
   return m.data.yields.filter((y) => g.ids.has(y.c))
-    .filter((y) => m.system === 'all' || !y.system || y.system === m.system)
+    .filter((y) => system === 'all' || !y.system || y.system === system)
     .sort((a, b) => b.value - a.value);
 }
 
-function bestPrice(g) {
-  const s = sellListFor(g)[0]?.price;
+function bestPrice(g, system = m.system) {
+  const s = sellListFor(g, system)[0]?.price;
   if (s) return s;
-  const r = rawListFor(g)[0]?.price;
+  const r = rawListFor(g, system)[0]?.price;
   if (r) return r;
-  return m.system === 'all' ? g.main.price_sell : 0;
+  return system === 'all' ? g.main.price_sell : 0;
 }
+
+// --------------------------------------------------------------- raffinage
+const median = (arr) => {
+  if (!arr.length) return null;
+  const a = [...arr].sort((x, y) => x - y);
+  const i = Math.floor(a.length / 2);
+  return a.length % 2 ? a[i] : (a[i - 1] + a[i]) / 2;
+};
+const FALLBACK_YIELD = { 1: 0.55, 2: 0.7, 3: 0.85 };   // si aucun rapport de raffinage
+const FALLBACK_TIME_H = { 1: 12, 2: 6, 3: 2 };          // heures pour ~32 SCU
+
+/**
+ * Statistiques par méthode, tirées des rapports de raffinage réels (refineries_audits).
+ * ratio = SCU raffinés / SCU bruts, hors bonus de la raffinerie.
+ */
+function methodStats(g) {
+  const d = m.data;
+  // unités des rapports : cSCU si les quantités sont grandes
+  const unitsPerScu = (median(d.audits.map((a) => a.q)) || 0) > 300 ? 100 : 1;
+  return d.methods.map((meth) => {
+    const all = d.audits.filter((a) => a.method === meth.id);
+    const own = all.filter((a) => g.ids.has(a.c));
+    const src = own.length >= 3 ? own : all;
+    const ratio = median(src.map((a) => (a.qy / a.q) / (1 + a.bonus / 100)));
+    const costPerScu = median(src.map((a) => (a.cost / a.q) * unitsPerScu));
+    const minutesPerScu = median(src.map((a) => (a.time / a.q) * unitsPerScu));
+    return {
+      ...meth,
+      ratio: ratio ? Math.min(1, ratio) : FALLBACK_YIELD[meth.ry] || 0.6,
+      costPerScu: costPerScu ?? null,
+      minutesPerScu: minutesPerScu ?? null,
+      samples: src.length,
+      specific: own.length >= 3,
+      estimated: !src.length,
+    };
+  });
+}
+
+/**
+ * Calcule toutes les options pour raffiner puis vendre `qty` SCU de minerai brut.
+ * opts : { system, refinery (nom), sell (id terminal) }
+ */
+export function refiningPlan(g, qty, opts = {}) {
+  const system = opts.system || 'all';
+  const sells = sellListFor(g, system).filter((p) => p.form === 'Raffiné' || !g.refinable);
+  const refineries = refineListFor(g, system);
+  const raws = rawListFor(g, system);
+  const sell = sells.find((p) => p.t === opts.sell) || sells[0] || null;
+  const refinery = refineries.find((r) => r.tn === opts.refinery) || refineries[0] || null;
+  const price = sell?.price || (system === 'all' ? g.main.price_sell : 0);
+  const bonus = refinery?.value || 0;
+
+  let options = [];
+  if (g.refinable) {
+    options = methodStats(g).map((s) => {
+      const refined = qty * s.ratio * (1 + bonus / 100);
+      const value = refined * price;
+      const cost = s.costPerScu != null ? s.costPerScu * qty : 0;
+      const hours = s.minutesPerScu != null ? (s.minutesPerScu * qty) / 60 : (FALLBACK_TIME_H[s.rs] || 6) * (qty / 32);
+      return { key: `m${s.id}`, method: s, name: s.name, refined, value, cost, net: value - cost, hours };
+    });
+    const rawBest = raws[0];
+    if (rawBest) {
+      options.push({ key: 'raw', method: null, name: 'Vente brute (sans raffinage)', refined: qty, value: qty * rawBest.price, cost: 0, net: qty * rawBest.price, hours: 0, rawAt: rawBest });
+    }
+  } else {
+    options = [{ key: 'direct', method: null, name: 'Vente directe (ne se raffine pas)', refined: qty, value: qty * price, cost: 0, net: qty * price, hours: 0 }];
+  }
+  options.sort((a, b) => b.net - a.net);
+  return { sells, refineries, sell, refinery, price, bonus, options, best: options[0] || null };
+}
+
+/** Charge (une seule fois) les données de minage et renvoie le modèle */
+let loadPromise = null;
+export function ensureMiningModel(force = false) {
+  if (force) { m.loaded = false; loadPromise = null; }
+  if (m.loaded) return Promise.resolve(m);
+  if (!loadPromise) {
+    loadPromise = fetchData(force).then((data) => {
+      m.data = data;
+      m.data._terms = new Map(m.data.terminals.map((t) => [t.id, t]));
+      m.ores = buildOres(m.data);
+      m.loaded = true;
+      return m;
+    }).catch((e) => { loadPromise = null; throw e; });
+  }
+  return loadPromise;
+}
+
+/** Minerais triés du plus rentable au moins rentable, avec leur tier */
+export function oresRanked() {
+  const tiers = assignTiers(m.ores);
+  return tiers.flatMap((t) => t.ores.map((o) => ({ ...o, tier: t.id, tierColor: t.color })));
+}
+export const oreById = (id) => m.ores?.find((o) => o.id === id);
 
 function assignTiers(ores) {
   const ranked = ores.map((o) => ({ ...o, best: bestPrice(o) })).filter((o) => o.best > 0).sort((a, b) => b.best - a.best);
@@ -292,13 +395,18 @@ function renderDetail() {
     </div>`;
 }
 
-function fillSystems() {
+export function miningSystems() {
   const systems = new Set();
   m.data.terminals.forEach((t) => t.system && systems.add(t.system));
   m.data.yields.forEach((y) => y.system && systems.add(y.system));
+  return [...systems].sort();
+}
+
+function fillSystems() {
+  const systems = miningSystems();
   const sel = $('#mining-system');
   sel.innerHTML = `<option value="all">Tous les systèmes</option>` +
-    [...systems].sort().map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    systems.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
   sel.value = m.system;
 }
 
@@ -306,11 +414,8 @@ async function load(force = false) {
   const root = $('#mining-root');
   root.innerHTML = `<p class="empty">Chargement des données UEX…</p>`;
   try {
-    m.data = await fetchData(force);
-    m.data._terms = new Map(m.data.terminals.map((t) => [t.id, t]));
-    m.ores = buildOres(m.data);
+    await ensureMiningModel(force);
     fillSystems();
-    m.loaded = true;
     render();
   } catch (e) {
     console.error(e);

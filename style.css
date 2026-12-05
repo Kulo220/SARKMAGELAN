@@ -236,6 +236,44 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px; }
 .yield.pos { color: var(--ok); background: rgba(61, 220, 151, 0.1); }
 .yield.neg { color: var(--danger); background: rgba(255, 93, 108, 0.1); }
 
+/* ---------- Création d'objectif ---------- */
+.goal-panel { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px dashed var(--line); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.filters > * { flex: 1 1 170px; width: auto; }
+.filters #sf-q { flex: 2 1 260px; }
+.filters .check { flex: 0 0 auto; }
+.check { flex-direction: row; align-items: center; gap: 6px; margin: 0; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 0.95rem; color: var(--text); }
+.check input { width: auto; accent-color: var(--accent); }
+.ship-catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; max-height: 620px; overflow-y: auto; padding: 2px 4px 2px 0; margin: 6px 0 10px; }
+.ship-card {
+  font: inherit; color: var(--text); text-align: left; cursor: pointer; padding: 0; overflow: hidden;
+  display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line); border-radius: 9px; transition: 0.15s;
+}
+.ship-card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.ship-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(57, 198, 255, 0.35); }
+.ship-card-img { aspect-ratio: 16 / 9; background: #0a1220 center / cover no-repeat; display: grid; place-items: center; font-size: 1.8rem; }
+.ship-card-body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.ship-card-maker { color: var(--muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.ship-card-name { font-weight: 700; font-size: 1.05rem; line-height: 1.15; }
+.ship-card-roles { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.ship-card-roles .chip { font-size: 0.72rem; padding: 1px 6px; }
+.ship-card-price { margin-top: auto; font-weight: 700; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.ship-card-price small { color: var(--muted); font-weight: 500; }
+.ship-card-where { color: var(--muted); font-size: 0.75rem; }
+.plan-table tr.plan-row { cursor: pointer; }
+.plan-table tr.chosen td { background: rgba(57, 198, 255, 0.08); }
+.plan-table input[type="radio"] { width: auto; accent-color: var(--accent); }
+.plan-table td.strong { color: #fff; }
+.best-tag { font-size: 0.72rem; font-weight: 700; color: #ffd34d; background: rgba(255, 211, 77, 0.1); border: 1px solid rgba(255, 211, 77, 0.35); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+.plan-summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+  margin: 12px 0 6px; padding: 12px 14px; border-radius: 8px; line-height: 1.6;
+  background: linear-gradient(90deg, rgba(57, 198, 255, 0.08), rgba(255, 181, 71, 0.06)); border: 1px solid var(--line-strong);
+}
+.plan-total { white-space: nowrap; font-family: 'Orbitron', sans-serif; font-weight: 700; color: var(--accent-2); font-size: 1.1rem; }
+.goal-detail { color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
+.goal-img.money.mining { background: radial-gradient(circle at 50% 60%, rgba(57, 198, 255, 0.16), transparent 70%), #0a1220; }
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }
@@ -251,6 +289,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px; }
 
 /* ---------- Mobile ---------- */
 @media (max-width: 900px) {
+  .filters > * { flex: 1 1 140px; }
   .detail-grid { grid-template-columns: 1fr; }
   .mining-tools { width: 100%; }
   .mining-tools input { flex: 1; width: auto; }
@@ -268,6 +307,14 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px; }
   .row { flex-direction: column; gap: 0; }
   .stat-value { font-size: 1.25rem; }
   .tier-label { flex-basis: 40px; font-size: 1.2rem; }
+  .tab { font-size: 0.74rem; padding: 8px 2px; letter-spacing: 0.02em; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .filters > * { min-width: 0; }
+  .filters #sf-q, .filters .check { grid-column: 1 / -1; }
+  .ship-catalog { grid-template-columns: 1fr 1fr; gap: 8px; max-height: 560px; }
+  .ship-card-name { font-size: 0.95rem; }
+  .ship-card-where { display: none; }
+  .plan-table th:nth-child(4), .plan-table td:nth-child(4), .plan-table th:nth-child(6), .plan-table td:nth-child(6) { display: none; }
   .tier-ores { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
   .ore { min-width: 0; padding: 7px 9px; }
   .ore-price small { display: block; }

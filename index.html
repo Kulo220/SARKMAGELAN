@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051711">
+  <link rel="stylesheet" href="style.css?v=202612051725">
 </head>
 <body>
 
@@ -117,27 +117,62 @@
           <div class="card-head">
             <h2>Nouvel objectif</h2>
             <div class="seg" id="goal-kind-seg">
-              <button type="button" data-kind="ship" class="active">Vaisseau</button>
-              <button type="button" data-kind="money">Montant libre</button>
+              <button type="button" data-kind="ship" class="active">🚀 Vaisseau</button>
+              <button type="button" data-kind="mining">⛏ Minage</button>
+              <button type="button" data-kind="money">¤ Montant libre</button>
             </div>
           </div>
-          <form id="goal-form">
-            <div id="ship-search-wrap">
-              <label>Chercher un vaisseau
-                <input type="text" id="ship-search" placeholder="ex : Carrack, Prospector, C2…" autocomplete="off">
-              </label>
-              <div id="ship-results" class="ship-results" hidden></div>
+
+          <!-- Vaisseau : catalogue -->
+          <div id="goal-ship-panel" class="goal-panel">
+            <div class="filters">
+              <input type="search" id="sf-q" placeholder="Nom du vaisseau…">
+              <select id="sf-maker"><option value="">Tous les fabricants</option></select>
+              <select id="sf-role"><option value="">Tous les rôles</option></select>
+              <input type="text" id="sf-min" placeholder="Prix min (ex : 500k)" inputmode="decimal">
+              <input type="text" id="sf-max" placeholder="Prix max (ex : 10M)" inputmode="decimal">
+              <select id="sf-sort">
+                <option value="price-asc">Prix croissant</option>
+                <option value="price-desc">Prix décroissant</option>
+                <option value="name">Nom (A → Z)</option>
+                <option value="scu-desc">Cargo (SCU) décroissant</option>
+              </select>
+              <label class="check"><input type="checkbox" id="sf-buyable" checked> Achetable en jeu</label>
             </div>
+            <p id="sf-count" class="muted small"></p>
+            <div id="ship-catalog" class="ship-catalog"></div>
+            <div class="center"><button type="button" id="sf-more" class="btn btn-ghost btn-sm" hidden>Afficher plus</button></div>
+          </div>
+
+          <!-- Minage : minerai + quantité + raffinage -->
+          <div id="goal-mining-panel" class="goal-panel" hidden>
+            <div class="row">
+              <label>Minerai
+                <select id="mg-ore"><option value="">Chargement…</option></select>
+              </label>
+              <label>Quantité à miner (SCU brut)
+                <input type="text" id="mg-qty" value="32" inputmode="decimal">
+              </label>
+              <label>Système
+                <select id="mg-system"><option value="all">Tous les systèmes</option></select>
+              </label>
+            </div>
+            <div id="mg-plan"></div>
+          </div>
+
+          <!-- Formulaire commun -->
+          <form id="goal-form">
             <div class="goal-form-body">
               <div id="goal-preview" class="goal-preview" hidden><img alt=""></div>
               <div class="goal-fields">
+                <p id="goal-pick-hint" class="muted small">Choisis un vaisseau dans la liste ci-dessus, ou remplis le formulaire à la main.</p>
                 <label>Titre
                   <input type="text" id="goal-title" required maxlength="80" placeholder="ex : Anvil Carrack">
                 </label>
                 <label>Montant à atteindre (aUEC)
                   <input type="text" id="goal-target" required placeholder="ex : 34M" inputmode="decimal">
                 </label>
-                <label>Image (optionnel)
+                <label id="goal-image-wrap">Image (optionnel)
                   <input type="url" id="goal-image" placeholder="Remplie automatiquement pour un vaisseau, ou colle un lien d'image">
                 </label>
                 <button type="submit" class="btn btn-primary">Créer l'objectif</button>
@@ -195,6 +230,6 @@
   </section>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051711"></script>
+  <script type="module" src="app.js?v=202612051725"></script>
 </body>
 </html>

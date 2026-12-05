@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051711';
-import { openMining } from './mining.js?v=202612051711';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051725';
+import { loadShips, filterShips, shipFacets } from './ships.js?v=202612051725';
+import { openMining, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051725';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -261,10 +262,16 @@ function goalCard(goal, { compact = false } = {}) {
   const { collected, pct, contributors } = goalProgress(goal);
   const reached = collected >= goal.target;
   const remaining = Math.max(0, goal.target - collected);
+  const k = KIND[goal.kind] || KIND.money;
   const imgUrl = safeUrl(goal.image_url);
   const img = imgUrl
-    ? `<div class="goal-img" style="background-image:url('${esc(imgUrl)}')"><span class="goal-badge">${goal.kind === 'ship' ? 'Vaisseau' : 'Objectif'}</span></div>`
-    : `<div class="goal-img money"><span class="sym">${goal.kind === 'ship' ? '🚀' : '¤'}</span><span class="goal-badge">${goal.kind === 'ship' ? 'Vaisseau' : 'Objectif'}</span></div>`;
+    ? `<div class="goal-img" style="background-image:url('${esc(imgUrl)}')"><span class="goal-badge">${k.label}</span></div>`
+    : `<div class="goal-img money ${goal.kind === 'mining' ? 'mining' : ''}"><span class="sym">${k.sym}</span><span class="goal-badge">${k.label}</span></div>`;
+  const d = goal.kind === 'mining' && goal.details;
+  const detail = d ? `<div class="goal-detail">
+      ${d.refinery ? `⚗ ${esc(d.method)} · ${esc(d.refinery)}${d.bonus ? ` (${d.bonus > 0 ? '+' : ''}${d.bonus} %)` : ''}<br>` : `${esc(d.method)}<br>`}
+      💰 Vente : ${esc(d.sell || '—')}${d.refined ? ` · ${String(d.refined).replace('.', ',')} SCU` : ''}
+    </div>` : '';
   const chips = contributors.slice(0, compact ? 3 : 6)
     .map((c) => `<span class="chip">${esc(pseudo(c.id))} · ${fmt(c.total)}</span>`).join('');
   const actions = compact ? '' : `
@@ -277,6 +284,7 @@ function goalCard(goal, { compact = false } = {}) {
       ${img}
       <div class="goal-body">
         <div class="goal-title">${esc(goal.title)}</div>
+        ${detail}
         <div class="goal-progress"><span style="width:${pct}%"></span></div>
         <div class="goal-nums"><span><strong>${fmt(collected)}</strong> / ${fmt(goal.target)} aUEC</span><span class="goal-pct">${Math.floor(pct)} %</span></div>
         <div class="goal-remaining">${reached ? '🎉 Objectif atteint !' : `Reste ${fmt(remaining)} aUEC`}</div>
@@ -320,6 +328,7 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $$('.tab').forEach((x) => x.classList.toggle('active', x === t));
   $$('.panel').forEach((p) => (p.hidden = p.id !== 'tab-' + t.dataset.tab));
   if (t.dataset.tab === 'mining') openMining();
+  if (t.dataset.tab === 'goals' && state.goalKind === 'ship') initShipCatalog();
 }));
 
 $$('#period-seg button').forEach((b) => b.addEventListener('click', () => {
@@ -388,12 +397,27 @@ document.addEventListener('click', async (e) => {
 });
 
 // ---------------------------------------------------------------- création d'objectif
+const goalForm = { ships: null, shown: 48, miningReady: false, mining: { method: null, refinery: null, sell: null } };
+const KIND = {
+  ship: { label: 'Vaisseau', sym: '🚀', hint: 'Choisis un vaisseau dans la liste ci-dessus, ou remplis le formulaire à la main.', ph: 'ex : Anvil Carrack' },
+  mining: { label: 'Minage', sym: '⛏', hint: 'Titre et montant calculés à partir du plan de minage ci-dessus (modifiables).', ph: 'ex : 32 SCU de Quantainium' },
+  money: { label: 'Objectif', sym: '¤', hint: 'Donne un titre et le montant à atteindre.', ph: 'ex : Fonds pour le prochain vaisseau' },
+};
+
 function setGoalKind(kind) {
   state.goalKind = kind;
+  state.goalDetails = null;
   $$('#goal-kind-seg button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
-  $('#ship-search-wrap').hidden = kind !== 'ship';
-  $('#goal-title').placeholder = kind === 'ship' ? 'ex : Anvil Carrack' : 'ex : Fonds pour le prochain vaisseau';
-  if (kind === 'money') clearPickedShip();
+  $('#goal-ship-panel').hidden = kind !== 'ship';
+  $('#goal-mining-panel').hidden = kind !== 'mining';
+  $('#goal-image-wrap').hidden = kind === 'mining';
+  $('#goal-pick-hint').textContent = KIND[kind].hint;
+  $('#goal-title').placeholder = KIND[kind].ph;
+  $('#goal-title').value = '';
+  $('#goal-target').value = '';
+  clearPickedShip();
+  if (kind === 'ship') initShipCatalog();
+  if (kind === 'mining') initMiningGoal();
 }
 $$('#goal-kind-seg button').forEach((b) => b.addEventListener('click', () => setGoalKind(b.dataset.kind)));
 
@@ -414,6 +438,18 @@ $('#goal-image').addEventListener('input', () => {
   if (url) $('#goal-preview img').src = url;
 });
 $('#goal-preview img').addEventListener('error', () => { $('#goal-preview').hidden = true; });
+
+// ---- images de vaisseaux via l'API Star Citizen Wiki (secours si UEX n'a pas de photo)
+function shipFromApi(v) {
+  const prices = (v.uex_prices?.purchase || []).map((p) => Number(p.price_buy)).filter((n) => n > 0);
+  return {
+    slug: v.slug,
+    name: v.name,
+    manufacturer: v.manufacturer?.name || '',
+    image: v.images?.[0]?.thumbnail_url || v.images?.[0]?.original_url || '',
+    price: prices.length ? Math.min(...prices) : null,
+  };
+}
 
 /** Cherche un vaisseau par nom dans l'API et renvoie le meilleur résultat (ou null) */
 async function lookupShip(name) {
@@ -444,97 +480,248 @@ async function fixMissingImages() {
   if (changed) renderGoals();
 }
 
-let searchTimer;
-let searchCtrl;
-$('#ship-search').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  const q = $('#ship-search').value.trim();
-  if (q.length < 2) { $('#ship-results').hidden = true; return; }
-  searchTimer = setTimeout(() => searchShips(q), 400);
-});
+// ---- catalogue des vaisseaux
+async function initShipCatalog() {
+  if (goalForm.ships) { renderCatalog(); return; }
+  const box = $('#ship-catalog');
+  box.innerHTML = `<p class="empty">Chargement des vaisseaux…</p>`;
+  try {
+    goalForm.ships = await loadShips();
+    const { makers, roles } = shipFacets(goalForm.ships);
+    $('#sf-maker').innerHTML = `<option value="">Tous les fabricants</option>` + makers.map((m) => `<option>${esc(m)}</option>`).join('');
+    $('#sf-role').innerHTML = `<option value="">Tous les rôles</option>` + roles.map((r) => `<option>${esc(r)}</option>`).join('');
+    renderCatalog();
+  } catch (e) {
+    console.error(e);
+    box.innerHTML = `<p class="empty">Impossible de charger la liste des vaisseaux (${esc(e.message)}).<br>Tu peux remplir le formulaire à la main.</p>`;
+  }
+}
 
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('#ship-search-wrap')) $('#ship-results').hidden = true;
-});
-
-function shipFromApi(v) {
-  const prices = (v.uex_prices?.purchase || []).map((p) => Number(p.price_buy)).filter((n) => n > 0);
+function catalogFilters() {
   return {
-    slug: v.slug,
-    name: v.name,
-    manufacturer: v.manufacturer?.name || '',
-    image: v.images?.[0]?.thumbnail_url || v.images?.[0]?.original_url || '',
-    price: prices.length ? Math.min(...prices) : null,
+    q: $('#sf-q').value,
+    maker: $('#sf-maker').value,
+    role: $('#sf-role').value,
+    min: parseAmount($('#sf-min').value) || 0,
+    max: parseAmount($('#sf-max').value) || 0,
+    buyable: $('#sf-buyable').checked,
+    sort: $('#sf-sort').value,
   };
 }
 
-async function searchShips(q) {
-  const box = $('#ship-results');
-  searchCtrl?.abort();
-  searchCtrl = new AbortController();
-  box.hidden = false;
-  box.innerHTML = `<div class="msg">Recherche…</div>`;
-  try {
-    const url = `${SC_API}?${new URLSearchParams({ 'filter[name]': q })}`;
-    const res = await fetch(url, { signal: searchCtrl.signal, headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    const ships = (json.data || []).map(shipFromApi).slice(0, 10);
-    if (!ships.length) {
-      box.innerHTML = `<div class="msg">Aucun vaisseau trouvé. Tu peux remplir le titre et le prix à la main.</div>`;
-      return;
-    }
-    state.searchResults = ships;
-    box.innerHTML = ships.map((s, i) => `
-      <div class="ship-result" data-idx="${i}">
-        ${safeUrl(s.image) ? `<img src="${esc(safeUrl(s.image))}" alt="" loading="lazy">` : `<div class="noimg"></div>`}
-        <div class="meta"><strong>${esc(s.name)}</strong><small>${esc(s.manufacturer)}</small></div>
-        <span class="price">${s.price ? fmt(s.price) + ' aUEC' : 'Pas en vente en jeu'}</span>
-      </div>`).join('');
-  } catch (err) {
-    if (err.name === 'AbortError') return;
-    console.error(err);
-    box.innerHTML = `<div class="msg">API Star Citizen indisponible. Remplis le titre et le prix à la main.</div>`;
-  }
+function renderCatalog() {
+  if (!goalForm.ships) return;
+  const list = filterShips(goalForm.ships, catalogFilters());
+  const shown = list.slice(0, goalForm.shown);
+  $('#sf-count').textContent = `${list.length} vaisseau${list.length > 1 ? 'x' : ''} trouvé${list.length > 1 ? 's' : ''}`;
+  $('#ship-catalog').innerHTML = shown.length ? shown.map((s) => {
+    const url = safeUrl(s.photo);
+    return `
+      <button type="button" class="ship-card ${state.pickedShip?.id === s.id ? 'active' : ''}" data-ship="${s.id}">
+        <div class="ship-card-img"${url ? ` style="background-image:url('${esc(url)}')"` : ''}>${url ? '' : '<span>🚀</span>'}</div>
+        <div class="ship-card-body">
+          <div class="ship-card-maker">${esc(s.maker)}</div>
+          <div class="ship-card-name">${esc(s.name)}</div>
+          <div class="ship-card-roles">${s.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
+          <div class="ship-card-price">${s.price ? `${fmt(s.price)} <small>aUEC</small>` : '<small>Pas en vente en jeu</small>'}</div>
+          ${s.where ? `<div class="ship-card-where">${esc(s.where)}${s.shops > 1 ? ` · +${s.shops - 1} autre${s.shops > 2 ? 's' : ''}` : ''}</div>` : ''}
+        </div>
+      </button>`;
+  }).join('') : `<p class="empty">Aucun vaisseau ne correspond à ces filtres.</p>`;
+  $('#sf-more').hidden = list.length <= goalForm.shown;
 }
 
-$('#ship-results').addEventListener('click', (e) => {
-  const item = e.target.closest('.ship-result');
-  if (!item) return;
-  const ship = state.searchResults[Number(item.dataset.idx)];
-  state.pickedShip = ship;
-  $('#goal-title').value = ship.name;
-  if (ship.price) $('#goal-target').value = fmt(ship.price);
-  else { $('#goal-target').value = ''; toast('Prix en jeu inconnu : entre le montant à la main', true); }
-  setPreview(ship.image);
-  $('#ship-results').hidden = true;
-  $('#ship-search').value = '';
+let catalogTimer;
+['sf-q', 'sf-min', 'sf-max'].forEach((id) => $('#' + id).addEventListener('input', () => {
+  clearTimeout(catalogTimer);
+  catalogTimer = setTimeout(() => { goalForm.shown = 48; renderCatalog(); }, 200);
+}));
+['sf-maker', 'sf-role', 'sf-sort', 'sf-buyable'].forEach((id) => $('#' + id).addEventListener('change', () => { goalForm.shown = 48; renderCatalog(); }));
+$('#sf-more').addEventListener('click', () => { goalForm.shown += 48; renderCatalog(); });
+
+$('#ship-catalog').addEventListener('click', (e) => {
+  const card = e.target.closest('[data-ship]');
+  if (!card) return;
+  const s = goalForm.ships.find((x) => x.id === Number(card.dataset.ship));
+  if (!s) return;
+  state.pickedShip = { id: s.id, slug: null, name: s.full, image: safeUrl(s.photo), price: s.price };
+  $('#goal-title').value = s.full;
+  $('#goal-target').value = s.price ? fmt(s.price) : '';
+  setPreview(state.pickedShip.image);
+  if (!s.price) toast('Pas de prix en jeu connu : entre le montant à la main', true);
+  if (!state.pickedShip.image) {
+    lookupShip(s.name).then((r) => {
+      if (state.pickedShip?.id === s.id && r?.image) {
+        state.pickedShip.image = safeUrl(r.image);
+        state.pickedShip.slug = r.slug;
+        setPreview(state.pickedShip.image);
+      }
+    });
+  }
+  renderCatalog();
+  $('#goal-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
+// ---- objectif de minage
+const fmtHours = (h) => {
+  if (!h) return '—';
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`;
+  if (h < 48) return `${h.toFixed(h < 10 ? 1 : 0).replace('.', ',')} h`;
+  return `${(h / 24).toFixed(1).replace('.', ',')} j`;
+};
+const dots = (n) => '●'.repeat(n || 0) + '○'.repeat(Math.max(0, 3 - (n || 0)));
+
+async function initMiningGoal() {
+  const box = $('#mg-plan');
+  if (!goalForm.miningReady) {
+    box.innerHTML = `<p class="empty">Chargement des données de minage…</p>`;
+    try {
+      await ensureMiningModel();
+    } catch (e) {
+      console.error(e);
+      box.innerHTML = `<p class="empty">Impossible de charger les données UEX (${esc(e.message)}).</p>`;
+      return;
+    }
+    $('#mg-ore').innerHTML = oresRanked()
+      .map((o) => `<option value="${o.id}">[${o.tier}] ${esc(o.name)} — ${fmt(o.best)} aUEC/SCU</option>`).join('');
+    $('#mg-system').innerHTML = `<option value="all">Tous les systèmes</option>` + miningSystems().map((x) => `<option>${esc(x)}</option>`).join('');
+    goalForm.miningReady = true;
+  }
+  resetMiningChoices();
+  renderMiningPlan();
+}
+
+function resetMiningChoices() {
+  Object.assign(goalForm.mining, { method: null, refinery: null, sell: null });
+}
+
+function renderMiningPlan() {
+  const box = $('#mg-plan');
+  const ore = oreById(Number($('#mg-ore').value));
+  const qty = parseAmount($('#mg-qty').value);
+  if (!ore) return;
+  if (!qty || qty <= 0) { box.innerHTML = `<p class="empty">Indique une quantité valide (ex : 32, 96, 1.5k).</p>`; state.goalDetails = null; return; }
+
+  const mg = goalForm.mining;
+  const plan = refiningPlan(ore, qty, { system: $('#mg-system').value, refinery: mg.refinery, sell: mg.sell });
+  const chosen = plan.options.find((o) => o.key === mg.method) || plan.best;
+  if (!chosen) { box.innerHTML = `<p class="empty">Pas assez de données pour ce minerai dans ce système.</p>`; state.goalDetails = null; return; }
+  const isRaw = chosen.key === 'raw';
+  const isDirect = chosen.key === 'direct';
+
+  const refineSel = ore.refinable && plan.refineries.length ? `
+    <label>Raffinerie <small class="muted">(meilleur bonus par défaut)</small>
+      <select id="mg-refinery" ${isRaw ? 'disabled' : ''}>
+        ${plan.refineries.map((r) => `<option value="${esc(r.tn)}" ${r.tn === plan.refinery?.tn ? 'selected' : ''}>${esc(r.tn)}${r.system ? ' · ' + esc(r.system) : ''} — ${r.value > 0 ? '+' : ''}${r.value} %</option>`).join('')}
+      </select>
+    </label>` : '';
+  const sellSel = plan.sells.length ? `
+    <label>Revendre à <small class="muted">(meilleur prix par défaut)</small>
+      <select id="mg-sell" ${isRaw ? 'disabled' : ''}>
+        ${plan.sells.map((p) => `<option value="${p.t}" ${p.t === plan.sell?.t ? 'selected' : ''}>${esc(p.name)}${p.place ? ' — ' + esc(p.place) : ''}${p.system ? ' · ' + esc(p.system) : ''} — ${fmt(p.price)} aUEC/SCU</option>`).join('')}
+      </select>
+    </label>` : `<p class="muted small">Aucun point de vente connu pour ce minerai${$('#mg-system').value !== 'all' ? ' dans ce système' : ''}.</p>`;
+
+  const rows = plan.options.map((o, i) => {
+    const m = o.method;
+    const pct = o.refined / qty * 100;
+    const est = m && (m.estimated || m.costPerScu == null);
+    return `
+      <tr class="plan-row ${o.key === chosen.key ? 'chosen' : ''}" data-method="${o.key}">
+        <td><input type="radio" name="mg-method" ${o.key === chosen.key ? 'checked' : ''}></td>
+        <td>
+          <strong>${esc(o.name)}</strong> ${i === 0 ? '<span class="best-tag">⭐ Plus rentable</span>' : ''}
+          ${m ? `<br><small class="muted">Rendement ${dots(m.ry)} · Coût ${dots(m.rc)} · Vitesse ${dots(m.rs)}${m.samples ? ` · ${m.samples} rapport${m.samples > 1 ? 's' : ''}` : ''}</small>` : ''}
+          ${o.rawAt ? `<br><small class="muted">Rachat : ${esc(o.rawAt.name)}</small>` : ''}
+        </td>
+        <td class="num">${est ? '≈ ' : ''}${Math.round(pct)} %</td>
+        <td class="num">${o.refined.toFixed(1).replace('.', ',')} SCU</td>
+        <td class="num">${o.cost ? fmt(o.cost) : (m && m.costPerScu == null ? '?' : '0')}</td>
+        <td class="num">${fmtHours(o.hours)}</td>
+        <td class="num strong">${fmt(o.net)}</td>
+      </tr>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="row">${refineSel}${sellSel}</div>
+    <div class="table-wrap">
+      <table class="table compact plan-table">
+        <thead><tr><th></th><th>Méthode</th><th class="num">Rendement</th><th class="num">Raffiné</th><th class="num">Coût</th><th class="num">Durée</th><th class="num">Gain net (aUEC)</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="plan-summary"><span>
+      ⛏ Miner <strong>${fmt(qty)} SCU</strong> de <strong>${esc(ore.name)}</strong>
+      ${isRaw ? `→ vendre brut à <strong>${esc(chosen.rawAt.name)}</strong>`
+        : isDirect ? `→ vendre à <strong>${esc(plan.sell?.name || '—')}</strong>`
+        : `→ raffiner (<strong>${esc(chosen.name)}</strong>${plan.refinery ? ` à <strong>${esc(plan.refinery.tn)}</strong>, ${plan.bonus > 0 ? '+' : ''}${plan.bonus} %` : ''})
+           → vendre ${chosen.refined.toFixed(1).replace('.', ',')} SCU à <strong>${esc(plan.sell?.name || '—')}</strong>`}
+      </span><span class="plan-total">≈ ${fmt(chosen.net)} aUEC</span>
+    </div>
+    <p class="muted small">Estimation à partir des rapports de raffinage et des prix envoyés par les joueurs sur UEX Corp. ≈ = pas assez de rapports, valeur approximative.</p>`;
+
+  state.goalDetails = {
+    ore: ore.name,
+    ore_id: ore.id,
+    qty,
+    method: chosen.name,
+    refinery: isRaw || isDirect ? null : plan.refinery?.tn || null,
+    bonus: isRaw || isDirect ? 0 : plan.bonus,
+    sell: isRaw ? chosen.rawAt.name : plan.sell?.name || null,
+    sell_price: isRaw ? chosen.rawAt.price : plan.price,
+    refined: Math.round(chosen.refined * 10) / 10,
+    cost: Math.round(chosen.cost),
+    hours: Math.round(chosen.hours * 10) / 10,
+    net: Math.round(chosen.net),
+  };
+  $('#goal-title').value = `${fmt(qty)} SCU de ${ore.name}`;
+  $('#goal-target').value = fmt(chosen.net);
+}
+
+let miningTimer;
+$('#mg-ore').addEventListener('change', () => { resetMiningChoices(); renderMiningPlan(); });
+$('#mg-system').addEventListener('change', () => { resetMiningChoices(); renderMiningPlan(); });
+$('#mg-qty').addEventListener('input', () => { clearTimeout(miningTimer); miningTimer = setTimeout(renderMiningPlan, 250); });
+$('#mg-plan').addEventListener('change', (e) => {
+  if (e.target.id === 'mg-refinery') goalForm.mining.refinery = e.target.value;
+  if (e.target.id === 'mg-sell') goalForm.mining.sell = Number(e.target.value);
+  if (e.target.id === 'mg-refinery' || e.target.id === 'mg-sell') renderMiningPlan();
+});
+$('#mg-plan').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-method]');
+  if (!row) return;
+  goalForm.mining.method = row.dataset.method;
+  renderMiningPlan();
+});
+
+// ---- enregistrement
 $('#goal-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const kind = state.goalKind;
   const target = parseAmount($('#goal-target').value);
   if (!target || target <= 0) return toast('Montant invalide (ex : 34M, 2500000)', true);
+  if (kind === 'mining' && !state.goalDetails) return toast('Choisis un minerai et une quantité', true);
   const title = $('#goal-title').value.trim();
-  let ship = state.goalKind === 'ship' ? state.pickedShip : null;
-  const typed = $('#goal-image').value.trim();
+  let ship = kind === 'ship' ? state.pickedShip : null;
+  const typed = kind === 'mining' ? '' : $('#goal-image').value.trim();
   let image = safeUrl(typed);
   if (typed && !image) return toast('Lien d\'image invalide (il doit commencer par https://)', true);
-  // Vaisseau tapé à la main sans image : on la cherche automatiquement
-  if (state.goalKind === 'ship' && !image) {
-    ship = ship || await lookupShip(title);
-    image = safeUrl(ship?.image);
+  // Vaisseau sans image : on la cherche automatiquement
+  if (kind === 'ship' && !image) {
+    const found = await lookupShip(ship?.name || title);
+    image = safeUrl(found?.image);
+    if (found && ship) ship.slug = found.slug;
+    else if (found) ship = found;
   }
-  const { error } = await sb.from('goals').insert({
-    kind: state.goalKind,
-    title,
-    ship_slug: ship?.slug || null,
-    image_url: image || null,
-    target,
-  });
-  if (error) return toast(error.message, true);
+  const row = { kind, title, ship_slug: ship?.slug || null, image_url: image || null, target };
+  if (kind === 'mining') row.details = state.goalDetails;
+  const { error } = await sb.from('goals').insert(row);
+  if (error) {
+    if (/goals_kind_check|details/i.test(error.message)) return toast('La base doit être mise à jour pour les objectifs de minage (script SQL dans le chat).', true);
+    return toast(error.message, true);
+  }
   $('#goal-form').reset();
-  clearPickedShip();
+  setGoalKind(kind);
   toast('Objectif créé 🎯');
   await loadAll();
 });
