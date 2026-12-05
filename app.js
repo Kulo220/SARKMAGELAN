@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051736';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051736';
-import { openMining, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051736';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051809';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051809';
+import { openMining, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051809';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -265,7 +265,7 @@ function goalCard(goal, { compact = false } = {}) {
   const k = KIND[goal.kind] || KIND.money;
   const imgUrl = safeUrl(goal.image_url);
   const img = imgUrl
-    ? `<div class="goal-img" style="background-image:url('${esc(imgUrl)}')"><span class="goal-badge">${k.label}</span></div>`
+    ? `<div class="goal-img"><img src="${esc(imgUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-goal-img="${goal.id}"><span class="goal-badge">${k.label}</span></div>`
     : `<div class="goal-img money ${goal.kind === 'mining' ? 'mining' : ''}"><span class="sym">${k.sym}</span><span class="goal-badge">${k.label}</span></div>`;
   const sd = goal.kind === 'ship' && goal.details;
   const shipDetail = sd ? `<div class="goal-detail">${sd.mode === 'rent' ? `🔑 Location ${esc((RENT_DAYS.find((x) => x.days === sd.days) || RENT_DAYS[0]).label)}` : '🛒 Achat'}${sd.where ? ` · ${esc(sd.where)}` : ''}</div>` : '';
@@ -437,7 +437,21 @@ function setPreview(url) {
   if (url) $('#goal-preview img').src = url;
 }
 
-$('#goal-preview img').addEventListener('error', () => { $('#goal-preview').hidden = true; });
+$('#goal-preview img').referrerPolicy = 'no-referrer';
+$('#goal-preview img').addEventListener('error', () => {
+  $('#goal-preview').hidden = true;
+  const ship = state.pickedShip;
+  if (!ship) return;
+  brokenPhotos.add(ship.id);
+  lookupShip(ship.name).then((r) => {
+    const url = safeUrl(r?.image);
+    if (url && state.pickedShip?.id === ship.id && url !== state.previewUrl) {
+      imgCache[ship.name] = url; saveImgCache();
+      ship.image = url; ship.slug = r.slug;
+      setPreview(url);
+    }
+  });
+});
 
 // ---- images de vaisseaux via l'API Star Citizen Wiki (secours si UEX n'a pas de photo)
 function shipFromApi(v) {
@@ -472,9 +486,41 @@ const saveImgCache = () => { try { localStorage.setItem(IMG_KEY, JSON.stringify(
 const imgQueue = [];
 let imgActive = 0;
 
+const brokenPhotos = new Set(); // photos UEX qui ne se chargent pas
 function shipImage(s) {
-  return safeUrl(s.photo) || safeUrl(imgCache[s.name]);
+  return (!brokenPhotos.has(s.id) && safeUrl(s.photo)) || safeUrl(imgCache[s.name]);
 }
+
+/** Vérifie qu'une image se charge vraiment (sans référent), avec délai max */
+function imageLoads(url, timeout = 6000) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(false);
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    const t = setTimeout(() => resolve(false), timeout);
+    img.onload = () => { clearTimeout(t); resolve(img.naturalWidth > 0); };
+    img.onerror = () => { clearTimeout(t); resolve(false); };
+    img.src = url;
+  });
+}
+
+// Image du catalogue qui ne charge pas -> on passe à l'image du wiki
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.shipImg) {
+    const id = Number(img.dataset.shipImg);
+    const s = goalForm.ships?.find((x) => x.id === id);
+    if (img.dataset.fallback || !s) { img.parentElement.innerHTML = '<span>🚀</span>'; return; }
+    brokenPhotos.add(id);
+    if (safeUrl(imgCache[s.name])) { img.dataset.fallback = '1'; img.src = safeUrl(imgCache[s.name]); return; }
+    img.parentElement.innerHTML = '<span>🚀</span>';
+    queueShipImage(s);
+    if (state.pickedShip?.id === id) { state.pickedShip.image = ''; setPreview(''); }
+  } else if (img.dataset.goalImg) {
+    repairGoalImage(Number(img.dataset.goalImg), img);
+  }
+}, true);
 
 function queueShipImage(s) {
   if (s.name in imgCache || imgQueue.some((x) => x.id === s.id)) return;
@@ -492,12 +538,31 @@ function pumpShipImages() {
       saveImgCache();
       const url = safeUrl(imgCache[s.name]);
       if (!url) return;
-      $$(`[data-ship="${s.id}"] .ship-card-img`).forEach((el) => { el.style.backgroundImage = `url('${url}')`; el.textContent = ''; });
+      $$(`[data-ship="${s.id}"] .ship-card-img`).forEach((el) => { el.innerHTML = `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer" data-ship-img="${s.id}" data-fallback="1">`; });
       if (state.pickedShip?.id === s.id && !state.pickedShip.image) {
         state.pickedShip.image = url;
         setPreview(url);
       }
     }).finally(() => { imgActive--; pumpShipImages(); });
+  }
+}
+
+/** Image d'objectif cassée : on affiche le symbole et on tente l'image du wiki */
+const repairedGoals = new Set();
+async function repairGoalImage(goalId, imgEl) {
+  const goal = goalById(goalId);
+  const box = imgEl.parentElement;
+  imgEl.remove();
+  box.classList.add('money');
+  box.insertAdjacentHTML('afterbegin', `<span class="sym">${(KIND[goal?.kind] || KIND.money).sym}</span>`);
+  if (!goal || goal.kind !== 'ship' || repairedGoals.has(goalId)) return;
+  repairedGoals.add(goalId);
+  const name = goal.title.replace(/^Location\s+/, '').replace(/\s*\([^)]*\)\s*$/, '');
+  const found = await lookupShip(name);
+  const url = safeUrl(found?.image);
+  if (url && url !== goal.image_url && await imageLoads(url)) {
+    const { error } = await sb.from('goals').update({ image_url: url }).eq('id', goalId);
+    if (!error) { goal.image_url = url; renderGoals(); }
   }
 }
 
@@ -540,7 +605,6 @@ function catalogFilters() {
     maker: $('#sf-maker').value,
     role: $('#sf-role').value,
     min: parseAmount($('#sf-min').value) || 0,
-    max: parseAmount($('#sf-max').value) || 0,
     available: $('#sf-buyable').checked,
     sort: $('#sf-sort').value,
     mode: state.shipMode,
@@ -560,7 +624,7 @@ function renderCatalog() {
     const shops = rent ? s.rentShops : s.shops;
     return `
       <button type="button" class="ship-card ${state.pickedShip?.id === s.id ? 'active' : ''}" data-ship="${s.id}">
-        <div class="ship-card-img"${url ? ` style="background-image:url('${esc(url)}')"` : ''}>${url ? '' : '<span>🚀</span>'}</div>
+        <div class="ship-card-img">${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ship-img="${s.id}">` : '<span>🚀</span>'}</div>
         <div class="ship-card-body">
           <div class="ship-card-maker">${esc(s.maker)}</div>
           <div class="ship-card-name">${esc(s.name)}</div>
@@ -584,7 +648,6 @@ $$('#ship-mode-seg button').forEach((b) => b.addEventListener('click', () => {
   $('#sf-buyable-label').textContent = rent ? 'Louable en jeu' : 'Achetable en jeu';
   $('#ship-mode-hint').textContent = rent ? 'Prix de location en jeu pour 1 jour (aUEC)' : 'Prix d\'achat en jeu (aUEC)';
   $('#sf-min').placeholder = rent ? 'Prix/jour min (ex : 10k)' : 'Prix min (ex : 500k)';
-  $('#sf-max').placeholder = rent ? 'Prix/jour max (ex : 100k)' : 'Prix max (ex : 10M)';
   clearPickedShip();
   goalForm.shown = 48;
   renderCatalog();
@@ -633,7 +696,7 @@ $('#ship-pick').addEventListener('click', (e) => {
 });
 
 let catalogTimer;
-['sf-q', 'sf-min', 'sf-max'].forEach((id) => $('#' + id).addEventListener('input', () => {
+['sf-q', 'sf-min'].forEach((id) => $('#' + id).addEventListener('input', () => {
   clearTimeout(catalogTimer);
   catalogTimer = setTimeout(() => { goalForm.shown = 48; renderCatalog(); }, 200);
 }));
@@ -812,6 +875,7 @@ $('#goal-form').addEventListener('submit', async (e) => {
   let image = '';
   if (ship) {
     image = safeUrl(ship.image);
+    if (image && !(await imageLoads(image))) image = '';
     if (!image) {
       const found = await lookupShip(ship.name);
       image = safeUrl(found?.image);
