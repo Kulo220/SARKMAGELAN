@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051910';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051910';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051910';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051926';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051926';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051926';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -357,11 +357,13 @@ function renderSelects() {
   if (!prevGoal) { try { prevGoal = localStorage.getItem('gain-target') || 'personal'; } catch { prevGoal = 'personal'; } }
   const active = state.goals.filter((g) => !g.completed && !g.personal);
   const minePerso = state.goals.filter((g) => !g.completed && g.personal && isOwner(g));
+  const othersPerso = state.goals.filter((g) => !g.completed && g.personal && !isOwner(g));
   goalSel.innerHTML = `<option value="personal">👤 Gain personnel (pour moi, pas pour le groupe)</option>
     <option value="pot">🏦 Cagnotte du groupe (aucun objectif précis)</option>` +
     (minePerso.length ? `<optgroup label="Mes objectifs perso">${minePerso.map((g) => `<option value="${g.id}">👤 ${esc(g.title)}</option>`).join('')}</optgroup>` : '') +
-    (active.length ? `<optgroup label="Contribuer à un projet du groupe">${active.map((g) => `<option value="${g.id}">🎯 ${esc(g.title)}</option>`).join('')}</optgroup>` : '');
-  goalSel.value = ['personal', 'pot'].includes(prevGoal) || [...active, ...minePerso].some((g) => String(g.id) === prevGoal) ? prevGoal : 'personal';
+    (active.length ? `<optgroup label="Contribuer à un projet du groupe">${active.map((g) => `<option value="${g.id}">🎯 ${esc(g.title)}</option>`).join('')}</optgroup>` : '') +
+    (othersPerso.length ? `<optgroup label="🎁 Faire un don à… (objectif perso d'un autre joueur)">${othersPerso.map((g) => `<option value="${g.id}">🎁 ${esc(pseudo(g.created_by))} — ${esc(g.title)}</option>`).join('')}</optgroup>` : '');
+  goalSel.value = ['personal', 'pot'].includes(prevGoal) || [...active, ...minePerso, ...othersPerso].some((g) => String(g.id) === prevGoal) ? prevGoal : 'personal';
 
   // filtre historique
   const histSel = $('#history-player');
@@ -591,7 +593,8 @@ $('#gain-form').addEventListener('submit', async (e) => {
   btn.disabled = true;
   const goalVal = $('#gain-goal').value;
   const targetGoal = /^\d+$/.test(goalVal) ? goalById(Number(goalVal)) : null;
-  if (targetGoal && lockedFor(targetGoal)) return toast('Tu ne peux pas contribuer directement à l\'objectif perso d\'un autre joueur : fais-lui un don', true);
+  // objectif perso d'un autre joueur : la tâche reste mon gain perso + un don en attente
+  const donationTo = targetGoal && lockedFor(targetGoal) ? targetGoal : null;
   const personal = goalVal === 'personal' || !!targetGoal?.personal;
   try { localStorage.setItem('gain-target', ['personal', 'pot'].includes(goalVal) ? goalVal : 'pot'); } catch { /* indisponible */ }
   const row = {
@@ -601,7 +604,7 @@ $('#gain-form').addEventListener('submit', async (e) => {
     started_at: start,
     ended_at: end,
     activity: $('#gain-activity').value,
-    goal_id: /^\d+$/.test(goalVal) ? Number(goalVal) : null,
+    goal_id: /^\d+$/.test(goalVal) && !donationTo ? Number(goalVal) : null,
     earned_on: $('#gain-date').value || localDate(),
     note: $('#gain-note').value.trim() || null,
   };
@@ -619,8 +622,20 @@ $('#gain-form').addEventListener('submit', async (e) => {
     ({ error } = await sb.from('gains').insert(old));
     warn = ' (horaires non enregistrés : base à mettre à jour)';
   }
+  if (error) { btn.disabled = false; return toast(error.message, true); }
+  if (donationTo) {
+    const { error: dErr } = await sb.from('goal_contributions').insert({
+      goal_id: donationTo.id, from_id: state.user.id, amount, kind: 'donation', status: 'pending', note: task,
+    });
+    btn.disabled = false;
+    ['#gain-amount', '#gain-note', '#gain-task', '#gain-start', '#gain-end'].forEach((sel) => { $(sel).value = ''; });
+    updateGainHint();
+    if (dErr) { toast(`Tâche enregistrée, mais le don n'a pas pu être créé : ${dErr.message}`, true); await loadAll(); return; }
+    toast(`Tâche enregistrée et don de ${fmt(amount)} aUEC envoyé à ${pseudo(donationTo.created_by)} (en attente) 🎁`);
+    await loadAll();
+    return;
+  }
   btn.disabled = false;
-  if (error) return toast(error.message, true);
   ['#gain-amount', '#gain-note', '#gain-task', '#gain-start', '#gain-end'].forEach((sel) => { $(sel).value = ''; });
   updateGainHint();
   toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)} 💰${warn}`, !!warn);
