@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051814">
+  <link rel="stylesheet" href="style.css?v=202612051821">
 </head>
 <body>
 
@@ -42,7 +42,7 @@
         <button class="tab" data-tab="history">Historique</button>
       </nav>
       <div class="user">
-        <button id="me-btn" class="link" title="Changer mon pseudo"></button>
+        <button id="me-btn" class="link me-btn" title="Mon profil"></button>
         <button id="logout-btn" class="btn btn-ghost btn-sm">Déconnexion</button>
       </div>
     </header>
@@ -288,7 +288,61 @@
     </footer>
   </section>
 
+  <!-- ===================== PROFIL ===================== -->
+  <div id="profile-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+      <button type="button" class="modal-close" id="profile-close" title="Fermer">✕</button>
+      <h2 id="profile-title">Mon profil</h2>
+
+      <form id="profile-form">
+        <label>Pseudo
+          <input type="text" id="pf-pseudo" maxlength="32" required>
+        </label>
+        <div class="row">
+          <label>Argent de mon personnage (aUEC)
+            <input type="text" id="pf-balance" inputmode="decimal" placeholder="ex : 1M, 850k">
+          </label>
+          <label>Je peux donner aux projets (aUEC)
+            <input type="text" id="pf-pledge" inputmode="decimal" placeholder="ex : 200k">
+          </label>
+        </div>
+        <div class="pledge-quick">
+          <span class="muted small">Donner :</span>
+          <button type="button" data-pct="10">10 %</button>
+          <button type="button" data-pct="25">25 %</button>
+          <button type="button" data-pct="50">50 %</button>
+          <button type="button" data-pct="100">Tout</button>
+          <button type="button" data-pct="0">Rien</button>
+        </div>
+        <p id="pf-summary" class="pf-summary"></p>
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+      </form>
+
+      <div class="pf-group">
+        <h3>Fonds disponibles pour les projets</h3>
+        <ul id="pf-group-list" class="pf-group-list"></ul>
+      </div>
+
+      <form id="password-form" class="pf-password" autocomplete="on">
+        <h3>Changer mon mot de passe</h3>
+        <input type="text" id="pw-user" autocomplete="username" hidden>
+        <label>Mot de passe actuel
+          <input type="password" id="pw-current" autocomplete="current-password" required>
+        </label>
+        <div class="row">
+          <label>Nouveau mot de passe
+            <input type="password" id="pw-new" autocomplete="new-password" minlength="6" required>
+          </label>
+          <label>Confirmer
+            <input type="password" id="pw-confirm" autocomplete="new-password" minlength="6" required>
+          </label>
+        </div>
+        <button type="submit" class="btn">Changer le mot de passe</button>
+      </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051814"></script>
+  <script type="module" src="app.js?v=202612051821"></script>
 </body>
 </html>

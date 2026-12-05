@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051814';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051814';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051814';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051821';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051821';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051821';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -109,14 +109,119 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 $('#logout-btn').addEventListener('click', () => sb.auth.signOut());
 
-$('#me-btn').addEventListener('click', async () => {
-  const current = pseudo(state.user.id);
-  const name = prompt('Ton pseudo :', current)?.trim();
-  if (!name || name === current) return;
-  const { error } = await sb.from('profiles').update({ pseudo: name.slice(0, 32) }).eq('id', state.user.id);
-  if (error) return toast(error.message, true);
+// ---------------------------------------------------------------- profil
+const me = () => state.profiles.find((p) => p.id === state.user?.id) || {};
+const DB_UPDATE_MSG = 'La base doit être mise à jour pour le profil (script SQL dans le chat).';
+
+function openProfile() {
+  const p = me();
+  $('#pf-pseudo').value = p.pseudo || '';
+  $('#pf-balance').value = p.balance ? fmt(p.balance) : '';
+  $('#pf-pledge').value = p.pledge ? fmt(p.pledge) : '';
+  $('#pw-user').value = state.user?.email || '';
+  $('#password-form').reset();
+  $('#pw-user').value = state.user?.email || '';
+  renderProfileSummary();
+  renderGroupFunds();
+  $('#profile-modal').hidden = false;
+  document.body.classList.add('modal-open');
+  setTimeout(() => $('#pf-balance').focus(), 50);
+}
+
+function closeProfile() {
+  $('#profile-modal').hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+function readMoney(sel) {
+  const raw = $(sel).value.trim();
+  if (!raw) return 0;
+  return parseAmount(raw);
+}
+
+function renderProfileSummary() {
+  const balance = readMoney('#pf-balance');
+  const pledge = readMoney('#pf-pledge');
+  const el = $('#pf-summary');
+  if (Number.isNaN(balance) || Number.isNaN(pledge)) {
+    el.className = 'pf-summary err';
+    el.textContent = 'Montant invalide (ex : 1M, 250k, 1500000).';
+    return;
+  }
+  if (pledge > balance) {
+    el.className = 'pf-summary err';
+    el.textContent = `Tu ne peux pas donner plus que ce que tu as (${fmt(balance)} aUEC).`;
+    return;
+  }
+  el.className = 'pf-summary';
+  el.textContent = balance
+    ? `Tu gardes ${fmt(balance - pledge)} aUEC pour toi et mets ${fmt(pledge)} aUEC à disposition des projets (${Math.round((pledge / balance) * 100)} %).`
+    : 'Indique combien d\'aUEC a ton personnage.';
+}
+
+function renderGroupFunds() {
+  const list = state.profiles.filter((p) => Number(p.pledge) > 0).sort((a, b) => b.pledge - a.pledge);
+  const total = list.reduce((s, p) => s + Number(p.pledge), 0);
+  $('#pf-group-list').innerHTML = list.length
+    ? list.map((p) => `<li><span>${esc(p.pseudo)}</span><strong>${fmt(p.pledge)} aUEC</strong></li>`).join('') +
+      `<li class="total"><span>Total du groupe</span><strong>${fmt(total)} aUEC</strong></li>`
+    : `<li class="muted">Personne n'a encore mis d'argent à disposition.</li>`;
+}
+
+$('#me-btn').addEventListener('click', openProfile);
+$('#profile-close').addEventListener('click', closeProfile);
+$('#profile-modal').addEventListener('click', (e) => { if (e.target.id === 'profile-modal') closeProfile(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#profile-modal').hidden) closeProfile(); });
+['#pf-balance', '#pf-pledge'].forEach((sel) => $(sel).addEventListener('input', renderProfileSummary));
+
+$('.pledge-quick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pct]');
+  if (!b) return;
+  const balance = readMoney('#pf-balance');
+  if (!balance || Number.isNaN(balance)) return toast('Indique d\'abord l\'argent de ton personnage', true);
+  const pct = Number(b.dataset.pct);
+  $('#pf-pledge').value = pct ? fmt(Math.round((balance * pct) / 100)) : '';
+  renderProfileSummary();
+});
+
+$('#profile-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('#pf-pseudo').value.trim().slice(0, 32);
+  const balance = readMoney('#pf-balance');
+  const pledge = readMoney('#pf-pledge');
+  if (!name) return toast('Le pseudo ne peut pas être vide', true);
+  if (Number.isNaN(balance) || Number.isNaN(pledge)) return toast('Montant invalide (ex : 1M, 250k)', true);
+  if (pledge > balance) return toast('Tu ne peux pas donner plus que ce que tu as', true);
+  const btn = e.submitter;
+  btn.disabled = true;
+  const { error } = await sb.from('profiles')
+    .update({ pseudo: name, balance, pledge, updated_at: new Date().toISOString() })
+    .eq('id', state.user.id);
+  btn.disabled = false;
+  if (error) return toast(/balance|pledge|updated_at/i.test(error.message) ? DB_UPDATE_MSG : error.message, true);
   await loadAll();
-  toast('Pseudo mis à jour');
+  renderGroupFunds();
+  toast('Profil enregistré ✔');
+});
+
+$('#password-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const current = $('#pw-current').value;
+  const next = $('#pw-new').value;
+  if (next.length < 6) return toast('Le nouveau mot de passe doit faire au moins 6 caractères', true);
+  if (next !== $('#pw-confirm').value) return toast('Les deux nouveaux mots de passe ne correspondent pas', true);
+  if (next === current) return toast('Le nouveau mot de passe est identique à l\'actuel', true);
+  const btn = e.submitter;
+  btn.disabled = true;
+  // on vérifie d'abord le mot de passe actuel
+  const check = await sb.auth.signInWithPassword({ email: state.user.email, password: current });
+  if (check.error) { btn.disabled = false; return toast('Mot de passe actuel incorrect', true); }
+  const { error } = await sb.auth.updateUser({ password: next });
+  btn.disabled = false;
+  if (error) return toast('Impossible de changer le mot de passe : ' + error.message, true);
+  $('#password-form').reset();
+  $('#pw-user').value = state.user?.email || '';
+  toast('Mot de passe changé ✔');
 });
 
 // ---------------------------------------------------------------- données
