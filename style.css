@@ -749,6 +749,8 @@ code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-siz
 /* ---------- Objectifs : tri et prioritaires ---------- */
 .goals-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 28px 0 6px; }
 .goals-toolbar .section-title { margin: 0 6px 0 0; }
+.goals-toolbar.home { margin: 0 0 14px; }
+.goals-toolbar.home h2 { margin: 0 6px 0 0; }
 .goals-toolbar .mining-tools { margin-left: auto; }
 .goal-types { flex-wrap: wrap; }
 .goal-types small { color: var(--muted); font-weight: 600; margin-left: 2px; }

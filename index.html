@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052334">
+  <link rel="stylesheet" href="style.css?v=202612052338">
 </head>
 <body>
 
@@ -148,7 +148,26 @@
         </div>
 
         <div class="card">
-          <h2>Objectifs en cours</h2>
+          <div class="goals-toolbar home">
+            <h2>Objectifs en cours</h2>
+            <div class="seg goal-types" data-goal-types></div>
+            <div class="mining-tools">
+              <select data-goal-sort aria-label="Trier les objectifs">
+              <option value="recent">Plus récents</option>
+              <option value="old">Plus anciens</option>
+              <option value="pct">Les plus avancés</option>
+              <option value="left">Reste à trouver (le moins)</option>
+              <option value="big">Montant le plus élevé</option>
+              <option value="name">Nom (A → Z)</option>
+              </select>
+              <select data-goal-owner aria-label="Groupe ou perso">
+              <option value="all">Groupe et perso</option>
+              <option value="group">Groupe seulement</option>
+              <option value="personal">Tous les projets perso</option>
+              <option value="mine">Mes projets perso</option>
+              </select>
+            </div>
+          </div>
           <div id="goals-mini" class="goals-grid"></div>
         </div>
       </div>
@@ -274,9 +293,9 @@
 
         <div class="goals-toolbar">
           <h2 class="section-title">En cours</h2>
-          <div class="seg goal-types" id="goal-type-filter"></div>
+          <div class="seg goal-types" data-goal-types></div>
           <div class="mining-tools">
-            <select id="goal-sort" aria-label="Trier les objectifs">
+            <select data-goal-sort aria-label="Trier les objectifs">
               <option value="recent">Plus récents</option>
               <option value="old">Plus anciens</option>
               <option value="pct">Les plus avancés</option>
@@ -284,11 +303,11 @@
               <option value="big">Montant le plus élevé</option>
               <option value="name">Nom (A → Z)</option>
             </select>
-            <select id="goal-owner" aria-label="Groupe ou perso">
+            <select data-goal-owner aria-label="Groupe ou perso">
               <option value="all">Groupe et perso</option>
               <option value="group">Groupe seulement</option>
-              <option value="personal">Perso seulement</option>
-              <option value="mine">Mes objectifs perso</option>
+              <option value="personal">Tous les projets perso</option>
+              <option value="mine">Mes projets perso</option>
             </select>
           </div>
         </div>
@@ -828,6 +847,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052334"></script>
+  <script type="module" src="app.js?v=202612052338"></script>
 </body>
 </html>

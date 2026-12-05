@@ -1,14 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052334';
-import * as adminMod from './admin.js?v=202612052334';
-import * as sessionsMod from './sessions.js?v=202612052334';
-import * as statsMod from './stats.js?v=202612052334';
-import * as tradeMod from './trade.js?v=202612052334';
-import * as payoutMod from './payout.js?v=202612052334';
-import * as logsyncMod from './logsync.js?v=202612052334';
-import { openEquipment } from './equipment.js?v=202612052334';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052334';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052334';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052338';
+import * as adminMod from './admin.js?v=202612052338';
+import * as sessionsMod from './sessions.js?v=202612052338';
+import * as statsMod from './stats.js?v=202612052338';
+import * as tradeMod from './trade.js?v=202612052338';
+import * as payoutMod from './payout.js?v=202612052338';
+import * as logsyncMod from './logsync.js?v=202612052338';
+import { openEquipment } from './equipment.js?v=202612052338';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052338';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052338';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -730,16 +730,19 @@ function renderGoalTools(active) {
   const counts = active.reduce((m, g) => ({ ...m, [g.kind]: (m[g.kind] || 0) + 1 }), {});
   const types = [['all', 'Tous', active.length], ...Object.entries(KIND).filter(([k]) => counts[k]).map(([k, v]) => [k, `${v.sym} ${v.label}`, counts[k]])];
   if (goalUI.type !== 'all' && !counts[goalUI.type]) goalUI.type = 'all';
-  $('#goal-type-filter').innerHTML = types.map(([k, label, n]) => `<button type="button" data-gtype="${k}" class="${goalUI.type === k ? 'active' : ''}">${label} <small>${n}</small></button>`).join('');
-  $('#goal-sort').value = goalUI.sort;
-  $('#goal-owner').value = goalUI.owner;
+  const html = types.map(([k, label, n]) => `<button type="button" data-gtype="${k}" class="${goalUI.type === k ? 'active' : ''}">${label} <small>${n}</small></button>`).join('');
+  $$('[data-goal-types]').forEach((el) => { el.innerHTML = html; });
+  $$('[data-goal-sort]').forEach((el) => { el.value = goalUI.sort; });
+  $$('[data-goal-owner]').forEach((el) => { el.value = goalUI.owner; });
 }
 
 function renderGoals() {
   const active = sortGoals(state.goals.filter((g) => !g.completed), { filter: false });
   const done = state.goals.filter((g) => g.completed);
   const emptyActive = `<p class="empty">Aucun objectif en cours. Crée-en un dans l'onglet Objectifs.</p>`;
-  $('#goals-mini').innerHTML = active.length ? active.map((g) => goalCard(g, { compact: true })).join('') : emptyActive;
+  const homeList = sortGoals(active);
+  $('#goals-mini').innerHTML = homeList.length ? homeList.map((g) => goalCard(g, { compact: true })).join('')
+    : active.length ? '<p class="empty">Aucun objectif ne correspond à ce tri.</p>' : emptyActive;
   const open = new Set($$('#tab-goals .contrib-details[open]').map((d) => d.closest('.goal')?.dataset.goal));
   renderGoalTools(active);
   const shown = sortGoals(active);
@@ -816,18 +819,14 @@ $$('#period-seg button').forEach((b) => b.addEventListener('click', () => {
   renderLeaderboard();
 }));
 
-$('#goal-type-filter').addEventListener('click', (e) => {
+// même tri sur l'accueil et sur la page Objectifs
+const saveGoalUI = () => { try { localStorage.setItem('goal-ui', JSON.stringify(goalUI)); } catch { /* indisponible */ } renderGoals(); };
+$$('[data-goal-types]').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('[data-gtype]');
-  if (!b) return;
-  goalUI.type = b.dataset.gtype;
-  try { localStorage.setItem('goal-ui', JSON.stringify(goalUI)); } catch { /* indisponible */ }
-  renderGoals();
-});
-['goal-sort', 'goal-owner'].forEach((id) => $('#' + id).addEventListener('change', (e) => {
-  goalUI[id === 'goal-sort' ? 'sort' : 'owner'] = e.target.value;
-  try { localStorage.setItem('goal-ui', JSON.stringify(goalUI)); } catch { /* indisponible */ }
-  renderGoals();
+  if (b) { goalUI.type = b.dataset.gtype; saveGoalUI(); }
 }));
+$$('[data-goal-sort]').forEach((el) => el.addEventListener('change', () => { goalUI.sort = el.value; saveGoalUI(); }));
+$$('[data-goal-owner]').forEach((el) => el.addEventListener('change', () => { goalUI.owner = el.value; saveGoalUI(); }));
 
 $('#history-player').addEventListener('change', () => { renderHistory(); renderActivity(); });
 
