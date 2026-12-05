@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051725">
+  <link rel="stylesheet" href="style.css?v=202612051736">
 </head>
 <body>
 
@@ -125,6 +125,13 @@
 
           <!-- Vaisseau : catalogue -->
           <div id="goal-ship-panel" class="goal-panel">
+            <div class="ship-mode">
+              <div class="seg" id="ship-mode-seg">
+                <button type="button" data-mode="buy" class="active">Acheter</button>
+                <button type="button" data-mode="rent">Louer</button>
+              </div>
+              <span class="muted small" id="ship-mode-hint">Prix d'achat en jeu (aUEC)</span>
+            </div>
             <div class="filters">
               <input type="search" id="sf-q" placeholder="Nom du vaisseau…">
               <select id="sf-maker"><option value="">Tous les fabricants</option></select>
@@ -137,7 +144,7 @@
                 <option value="name">Nom (A → Z)</option>
                 <option value="scu-desc">Cargo (SCU) décroissant</option>
               </select>
-              <label class="check"><input type="checkbox" id="sf-buyable" checked> Achetable en jeu</label>
+              <label class="check"><input type="checkbox" id="sf-buyable" checked> <span id="sf-buyable-label">Achetable en jeu</span></label>
             </div>
             <p id="sf-count" class="muted small"></p>
             <div id="ship-catalog" class="ship-catalog"></div>
@@ -165,15 +172,13 @@
             <div class="goal-form-body">
               <div id="goal-preview" class="goal-preview" hidden><img alt=""></div>
               <div class="goal-fields">
-                <p id="goal-pick-hint" class="muted small">Choisis un vaisseau dans la liste ci-dessus, ou remplis le formulaire à la main.</p>
+                <p id="goal-pick-hint" class="muted small">Choisis un vaisseau dans la liste ci-dessus.</p>
+                <div id="ship-pick" class="ship-pick" hidden></div>
                 <label>Titre
-                  <input type="text" id="goal-title" required maxlength="80" placeholder="ex : Anvil Carrack">
+                  <input type="text" id="goal-title" maxlength="80" placeholder="ex : Anvil Carrack">
                 </label>
                 <label>Montant à atteindre (aUEC)
-                  <input type="text" id="goal-target" required placeholder="ex : 34M" inputmode="decimal">
-                </label>
-                <label id="goal-image-wrap">Image (optionnel)
-                  <input type="url" id="goal-image" placeholder="Remplie automatiquement pour un vaisseau, ou colle un lien d'image">
+                  <input type="text" id="goal-target" placeholder="Prix repris du vaisseau choisi" inputmode="decimal" readonly class="locked">
                 </label>
                 <button type="submit" class="btn btn-primary">Créer l'objectif</button>
               </div>
@@ -230,6 +235,6 @@
   </section>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051725"></script>
+  <script type="module" src="app.js?v=202612051736"></script>
 </body>
 </html>

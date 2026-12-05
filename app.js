@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051725';
-import { loadShips, filterShips, shipFacets } from './ships.js?v=202612051725';
-import { openMining, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051725';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051736';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051736';
+import { openMining, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051736';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -267,6 +267,8 @@ function goalCard(goal, { compact = false } = {}) {
   const img = imgUrl
     ? `<div class="goal-img" style="background-image:url('${esc(imgUrl)}')"><span class="goal-badge">${k.label}</span></div>`
     : `<div class="goal-img money ${goal.kind === 'mining' ? 'mining' : ''}"><span class="sym">${k.sym}</span><span class="goal-badge">${k.label}</span></div>`;
+  const sd = goal.kind === 'ship' && goal.details;
+  const shipDetail = sd ? `<div class="goal-detail">${sd.mode === 'rent' ? `🔑 Location ${esc((RENT_DAYS.find((x) => x.days === sd.days) || RENT_DAYS[0]).label)}` : '🛒 Achat'}${sd.where ? ` · ${esc(sd.where)}` : ''}</div>` : '';
   const d = goal.kind === 'mining' && goal.details;
   const detail = d ? `<div class="goal-detail">
       ${d.refinery ? `⚗ ${esc(d.method)} · ${esc(d.refinery)}${d.bonus ? ` (${d.bonus > 0 ? '+' : ''}${d.bonus} %)` : ''}<br>` : `${esc(d.method)}<br>`}
@@ -284,7 +286,7 @@ function goalCard(goal, { compact = false } = {}) {
       ${img}
       <div class="goal-body">
         <div class="goal-title">${esc(goal.title)}</div>
-        ${detail}
+        ${detail}${shipDetail}
         <div class="goal-progress"><span style="width:${pct}%"></span></div>
         <div class="goal-nums"><span><strong>${fmt(collected)}</strong> / ${fmt(goal.target)} aUEC</span><span class="goal-pct">${Math.floor(pct)} %</span></div>
         <div class="goal-remaining">${reached ? '🎉 Objectif atteint !' : `Reste ${fmt(remaining)} aUEC`}</div>
@@ -399,7 +401,7 @@ document.addEventListener('click', async (e) => {
 // ---------------------------------------------------------------- création d'objectif
 const goalForm = { ships: null, shown: 48, miningReady: false, mining: { method: null, refinery: null, sell: null } };
 const KIND = {
-  ship: { label: 'Vaisseau', sym: '🚀', hint: 'Choisis un vaisseau dans la liste ci-dessus, ou remplis le formulaire à la main.', ph: 'ex : Anvil Carrack' },
+  ship: { label: 'Vaisseau', sym: '🚀', hint: 'Choisis un vaisseau dans la liste ci-dessus : le prix en jeu est repris automatiquement.', ph: 'ex : Anvil Carrack' },
   mining: { label: 'Minage', sym: '⛏', hint: 'Titre et montant calculés à partir du plan de minage ci-dessus (modifiables).', ph: 'ex : 32 SCU de Quantainium' },
   money: { label: 'Objectif', sym: '¤', hint: 'Donne un titre et le montant à atteindre.', ph: 'ex : Fonds pour le prochain vaisseau' },
 };
@@ -410,9 +412,11 @@ function setGoalKind(kind) {
   $$('#goal-kind-seg button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
   $('#goal-ship-panel').hidden = kind !== 'ship';
   $('#goal-mining-panel').hidden = kind !== 'mining';
-  $('#goal-image-wrap').hidden = kind === 'mining';
+  $('#goal-target').readOnly = kind === 'ship';
+  $('#goal-target').classList.toggle('locked', kind === 'ship');
   $('#goal-pick-hint').textContent = KIND[kind].hint;
   $('#goal-title').placeholder = KIND[kind].ph;
+  $('#goal-target').placeholder = kind === 'ship' ? 'Prix repris du vaisseau choisi' : 'ex : 34M';
   $('#goal-title').value = '';
   $('#goal-target').value = '';
   clearPickedShip();
@@ -424,19 +428,15 @@ $$('#goal-kind-seg button').forEach((b) => b.addEventListener('click', () => set
 function clearPickedShip() {
   state.pickedShip = null;
   setPreview('');
+  if (typeof updateShipPick === 'function') updateShipPick();
 }
 
 function setPreview(url) {
-  $('#goal-image').value = url || '';
+  state.previewUrl = url || '';
   $('#goal-preview').hidden = !url;
   if (url) $('#goal-preview img').src = url;
 }
 
-$('#goal-image').addEventListener('input', () => {
-  const url = $('#goal-image').value.trim();
-  $('#goal-preview').hidden = !url;
-  if (url) $('#goal-preview img').src = url;
-});
 $('#goal-preview img').addEventListener('error', () => { $('#goal-preview').hidden = true; });
 
 // ---- images de vaisseaux via l'API Star Citizen Wiki (secours si UEX n'a pas de photo)
@@ -455,13 +455,50 @@ function shipFromApi(v) {
 async function lookupShip(name) {
   try {
     const res = await fetch(`${SC_API}?${new URLSearchParams({ 'filter[name]': name })}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) return null;
+    if (!res.ok) return undefined;
     const ships = ((await res.json()).data || []).map(shipFromApi);
     const n = name.toLowerCase();
     return ships.find((s) => s.name.toLowerCase() === n)
       || ships.find((s) => n.includes(s.name.toLowerCase()) || s.name.toLowerCase().includes(n))
       || ships[0] || null;
-  } catch { return null; }
+  } catch { return undefined; }
+}
+
+// ---- images des vaisseaux du catalogue (UEX, sinon Star Citizen Wiki, mises en cache)
+const IMG_KEY = 'ship-img-cache-v1';
+let imgCache = {};
+try { imgCache = JSON.parse(localStorage.getItem(IMG_KEY)) || {}; } catch { /* indisponible */ }
+const saveImgCache = () => { try { localStorage.setItem(IMG_KEY, JSON.stringify(imgCache)); } catch { /* plein */ } };
+const imgQueue = [];
+let imgActive = 0;
+
+function shipImage(s) {
+  return safeUrl(s.photo) || safeUrl(imgCache[s.name]);
+}
+
+function queueShipImage(s) {
+  if (s.name in imgCache || imgQueue.some((x) => x.id === s.id)) return;
+  imgQueue.push(s);
+  pumpShipImages();
+}
+
+function pumpShipImages() {
+  while (imgActive < 3 && imgQueue.length) {
+    const s = imgQueue.shift();
+    imgActive++;
+    lookupShip(s.name).then((r) => {
+      if (r === undefined) return; // erreur réseau : on réessaiera plus tard
+      imgCache[s.name] = r?.image || '';
+      saveImgCache();
+      const url = safeUrl(imgCache[s.name]);
+      if (!url) return;
+      $$(`[data-ship="${s.id}"] .ship-card-img`).forEach((el) => { el.style.backgroundImage = `url('${url}')`; el.textContent = ''; });
+      if (state.pickedShip?.id === s.id && !state.pickedShip.image) {
+        state.pickedShip.image = url;
+        setPreview(url);
+      }
+    }).finally(() => { imgActive--; pumpShipImages(); });
+  }
 }
 
 /** Objectifs vaisseau sans image : on tente de la retrouver automatiquement (une fois par session) */
@@ -504,8 +541,9 @@ function catalogFilters() {
     role: $('#sf-role').value,
     min: parseAmount($('#sf-min').value) || 0,
     max: parseAmount($('#sf-max').value) || 0,
-    buyable: $('#sf-buyable').checked,
+    available: $('#sf-buyable').checked,
     sort: $('#sf-sort').value,
+    mode: state.shipMode,
   };
 }
 
@@ -514,8 +552,12 @@ function renderCatalog() {
   const list = filterShips(goalForm.ships, catalogFilters());
   const shown = list.slice(0, goalForm.shown);
   $('#sf-count').textContent = `${list.length} vaisseau${list.length > 1 ? 'x' : ''} trouvé${list.length > 1 ? 's' : ''}`;
+  const rent = state.shipMode === 'rent';
   $('#ship-catalog').innerHTML = shown.length ? shown.map((s) => {
-    const url = safeUrl(s.photo);
+    const url = shipImage(s);
+    const price = priceOf(s, state.shipMode);
+    const where = rent ? s.rentWhere : s.where;
+    const shops = rent ? s.rentShops : s.shops;
     return `
       <button type="button" class="ship-card ${state.pickedShip?.id === s.id ? 'active' : ''}" data-ship="${s.id}">
         <div class="ship-card-img"${url ? ` style="background-image:url('${esc(url)}')"` : ''}>${url ? '' : '<span>🚀</span>'}</div>
@@ -523,13 +565,72 @@ function renderCatalog() {
           <div class="ship-card-maker">${esc(s.maker)}</div>
           <div class="ship-card-name">${esc(s.name)}</div>
           <div class="ship-card-roles">${s.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
-          <div class="ship-card-price">${s.price ? `${fmt(s.price)} <small>aUEC</small>` : '<small>Pas en vente en jeu</small>'}</div>
-          ${s.where ? `<div class="ship-card-where">${esc(s.where)}${s.shops > 1 ? ` · +${s.shops - 1} autre${s.shops > 2 ? 's' : ''}` : ''}</div>` : ''}
+          <div class="ship-card-price">${price ? `${fmt(price)} <small>aUEC${rent ? ' / jour' : ''}</small>` : `<small>${rent ? 'Pas en location en jeu' : 'Pas en vente en jeu'}</small>`}</div>
+          ${where ? `<div class="ship-card-where">${esc(where)}${shops > 1 ? ` · +${shops - 1} autre${shops > 2 ? 's' : ''}` : ''}</div>` : ''}
         </div>
       </button>`;
   }).join('') : `<p class="empty">Aucun vaisseau ne correspond à ces filtres.</p>`;
   $('#sf-more').hidden = list.length <= goalForm.shown;
+  shown.filter((s) => !shipImage(s)).forEach(queueShipImage);
 }
+
+// ---- acheter / louer
+state.shipMode = 'buy';
+state.rentDays = 1;
+$$('#ship-mode-seg button').forEach((b) => b.addEventListener('click', () => {
+  state.shipMode = b.dataset.mode;
+  $$('#ship-mode-seg button').forEach((x) => x.classList.toggle('active', x === b));
+  const rent = state.shipMode === 'rent';
+  $('#sf-buyable-label').textContent = rent ? 'Louable en jeu' : 'Achetable en jeu';
+  $('#ship-mode-hint').textContent = rent ? 'Prix de location en jeu pour 1 jour (aUEC)' : 'Prix d\'achat en jeu (aUEC)';
+  $('#sf-min').placeholder = rent ? 'Prix/jour min (ex : 10k)' : 'Prix min (ex : 500k)';
+  $('#sf-max').placeholder = rent ? 'Prix/jour max (ex : 100k)' : 'Prix max (ex : 10M)';
+  clearPickedShip();
+  goalForm.shown = 48;
+  renderCatalog();
+}));
+
+/** Prix et titre de l'objectif vaisseau selon achat / location et durée */
+function shipGoalValues(ship) {
+  if (state.shipMode === 'rent') {
+    const d = RENT_DAYS.find((x) => x.days === state.rentDays) || RENT_DAYS[0];
+    return { target: Math.round(ship.rent * d.factor), title: `Location ${ship.full} (${d.label})`, where: ship.rentWhere, days: d.days };
+  }
+  return { target: ship.price, title: ship.full, where: ship.where, days: null };
+}
+
+function updateShipPick() {
+  const box = $('#ship-pick');
+  const ship = state.pickedShip;
+  if (state.goalKind !== 'ship' || !ship) {
+    box.hidden = true;
+    box.innerHTML = '';
+    if (state.goalKind === 'ship') { $('#goal-title').value = ''; $('#goal-target').value = ''; }
+    return;
+  }
+  const v = shipGoalValues(ship);
+  $('#goal-title').value = v.title;
+  $('#goal-target').value = fmt(v.target);
+  const rent = state.shipMode === 'rent';
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="ship-pick-head">
+      <div><span class="ship-card-maker">${esc(ship.maker)}</span><br><strong>${esc(ship.name)}</strong></div>
+      <div class="ship-pick-price">${fmt(v.target)} <small>aUEC</small></div>
+    </div>
+    ${rent ? `
+      <div class="seg rent-days">
+        ${RENT_DAYS.map((d) => `<button type="button" data-days="${d.days}" class="${d.days === state.rentDays ? 'active' : ''}">${d.label}<small>${fmt(Math.round(ship.rent * d.factor))} aUEC</small></button>`).join('')}
+      </div>` : ''}
+    <div class="muted small">${rent ? 'Location' : 'Achat'}${v.where ? ` chez ${esc(v.where)}` : ''} · prix en jeu relevé sur UEX Corp</div>`;
+}
+
+$('#ship-pick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-days]');
+  if (!b) return;
+  state.rentDays = Number(b.dataset.days);
+  updateShipPick();
+});
 
 let catalogTimer;
 ['sf-q', 'sf-min', 'sf-max'].forEach((id) => $('#' + id).addEventListener('input', () => {
@@ -544,11 +645,13 @@ $('#ship-catalog').addEventListener('click', (e) => {
   if (!card) return;
   const s = goalForm.ships.find((x) => x.id === Number(card.dataset.ship));
   if (!s) return;
-  state.pickedShip = { id: s.id, slug: null, name: s.full, image: safeUrl(s.photo), price: s.price };
-  $('#goal-title').value = s.full;
-  $('#goal-target').value = s.price ? fmt(s.price) : '';
+  if (!priceOf(s, state.shipMode)) {
+    return toast(state.shipMode === 'rent' ? 'Ce vaisseau ne se loue pas en jeu' : 'Ce vaisseau ne s\'achète pas en jeu : essaie la location ou un objectif « Montant libre »', true);
+  }
+  state.pickedShip = { ...s, slug: null, image: shipImage(s) };
+  state.rentDays = 1;
   setPreview(state.pickedShip.image);
-  if (!s.price) toast('Pas de prix en jeu connu : entre le montant à la main', true);
+  updateShipPick();
   if (!state.pickedShip.image) {
     lookupShip(s.name).then((r) => {
       if (state.pickedShip?.id === s.id && r?.image) {
@@ -698,24 +801,32 @@ $('#mg-plan').addEventListener('click', (e) => {
 $('#goal-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kind = state.goalKind;
-  const target = parseAmount($('#goal-target').value);
-  if (!target || target <= 0) return toast('Montant invalide (ex : 34M, 2500000)', true);
+  const ship = kind === 'ship' ? state.pickedShip : null;
+  if (kind === 'ship' && !ship) return toast('Choisis un vaisseau dans la liste', true);
   if (kind === 'mining' && !state.goalDetails) return toast('Choisis un minerai et une quantité', true);
-  const title = $('#goal-title').value.trim();
-  let ship = kind === 'ship' ? state.pickedShip : null;
-  const typed = kind === 'mining' ? '' : $('#goal-image').value.trim();
-  let image = safeUrl(typed);
-  if (typed && !image) return toast('Lien d\'image invalide (il doit commencer par https://)', true);
-  // Vaisseau sans image : on la cherche automatiquement
-  if (kind === 'ship' && !image) {
-    const found = await lookupShip(ship?.name || title);
-    image = safeUrl(found?.image);
-    if (found && ship) ship.slug = found.slug;
-    else if (found) ship = found;
+  const v = ship ? shipGoalValues(ship) : null;
+  const target = ship ? v.target : parseAmount($('#goal-target').value);
+  if (!target || target <= 0) return toast('Montant invalide (ex : 34M, 2500000)', true);
+  const title = ($('#goal-title').value.trim() || v?.title || '').slice(0, 80);
+  if (!title) return toast('Donne un titre à l\'objectif', true);
+  let image = '';
+  if (ship) {
+    image = safeUrl(ship.image);
+    if (!image) {
+      const found = await lookupShip(ship.name);
+      image = safeUrl(found?.image);
+      if (found) ship.slug = found.slug;
+    }
   }
   const row = { kind, title, ship_slug: ship?.slug || null, image_url: image || null, target };
   if (kind === 'mining') row.details = state.goalDetails;
-  const { error } = await sb.from('goals').insert(row);
+  if (ship) row.details = { mode: state.shipMode, days: v.days, where: v.where || null, ship_id: ship.id };
+  let { error } = await sb.from('goals').insert(row);
+  // base pas encore mise à jour (colonne details absente) : on enregistre sans le détail
+  if (error && kind === 'ship' && /details/i.test(error.message)) {
+    delete row.details;
+    ({ error } = await sb.from('goals').insert(row));
+  }
   if (error) {
     if (/goals_kind_check|details/i.test(error.message)) return toast('La base doit être mise à jour pour les objectifs de minage (script SQL dans le chat).', true);
     return toast(error.message, true);
