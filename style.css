@@ -767,6 +767,14 @@ span.goal-star { cursor: default; }
 .goal.priority { border-color: rgba(255, 211, 77, 0.6); box-shadow: 0 0 0 1px rgba(255, 211, 77, 0.25), 0 0 18px rgba(255, 211, 77, 0.12); }
 @media (max-width: 640px) { .goals-toolbar .mining-tools { margin-left: 0; width: 100%; } .goals-toolbar select { flex: 1 1 140px; } }
 
+/* ---------- Objectif vaisseau : quantité ---------- */
+.ship-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.qty-stepper { display: inline-flex; align-items: center; gap: 4px; }
+.qty-stepper input { width: 70px; text-align: center; padding: 6px 4px; }
+.qty-stepper .btn { padding: 5px 11px; font-size: 1rem; }
+.ship-pick-unit { display: block; text-align: right; font-size: 0.8rem; }
+.goal-qty { position: absolute; bottom: 10px; right: 10px; z-index: 2; font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 1rem; color: #04121c; background: var(--accent-2); padding: 2px 10px; border-radius: 12px; box-shadow: 0 0 14px rgba(255, 181, 71, 0.5); }
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }

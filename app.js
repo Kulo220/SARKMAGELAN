@@ -1,14 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052338';
-import * as adminMod from './admin.js?v=202612052338';
-import * as sessionsMod from './sessions.js?v=202612052338';
-import * as statsMod from './stats.js?v=202612052338';
-import * as tradeMod from './trade.js?v=202612052338';
-import * as payoutMod from './payout.js?v=202612052338';
-import * as logsyncMod from './logsync.js?v=202612052338';
-import { openEquipment } from './equipment.js?v=202612052338';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052338';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052338';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052344';
+import * as adminMod from './admin.js?v=202612052344';
+import * as sessionsMod from './sessions.js?v=202612052344';
+import * as statsMod from './stats.js?v=202612052344';
+import * as tradeMod from './trade.js?v=202612052344';
+import * as payoutMod from './payout.js?v=202612052344';
+import * as logsyncMod from './logsync.js?v=202612052344';
+import { openEquipment } from './equipment.js?v=202612052344';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052344';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612052344';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -626,7 +626,8 @@ function goalCard(goal, { compact = false } = {}) {
   const ownerBadge = goal.personal ? `<div class="goal-owner">👤 Objectif perso de <strong>${esc(pseudo(goal.created_by))}</strong>${isOwner(goal) ? ' (toi)' : ''}</div>` : '';
   const myPending = pending.filter((c) => c.from_id === state.user?.id);
   const sd = goal.kind === 'ship' && goal.details;
-  const shipDetail = sd ? `<div class="goal-detail">${sd.mode === 'rent' ? `🔑 Location ${esc((RENT_DAYS.find((x) => x.days === sd.days) || RENT_DAYS[0]).label)}` : '🛒 Achat'}${sd.where ? ` · ${esc(sd.where)}` : ''}</div>` : '';
+  const shipDetail = sd ? `<div class="goal-detail">${sd.mode === 'rent' ? `🔑 Location ${esc((RENT_DAYS.find((x) => x.days === sd.days) || RENT_DAYS[0]).label)}` : '🛒 Achat'}${sd.qty > 1 ? ` · <strong>${sd.qty} vaisseaux</strong>${sd.unit_price ? ` à ${fmt(sd.unit_price)} l'unité` : ''}` : ''}${sd.where ? ` · ${esc(sd.where)}` : ''}</div>` : '';
+  const qtyBadge = sd && sd.qty > 1 ? `<span class="goal-qty">×${sd.qty}</span>` : '';
   const d = goal.kind === 'mining' && goal.details;
   const detail = d ? `<div class="goal-detail">
       ${d.refinery ? `⚗ ${esc(d.method)} · ${esc(d.refinery)}${d.bonus ? ` (${d.bonus > 0 ? '+' : ''}${d.bonus} %)` : ''}<br>` : `${esc(d.method)}<br>`}
@@ -664,7 +665,7 @@ function goalCard(goal, { compact = false } = {}) {
   }
   return `
     <article class="goal ${goal.completed ? 'complete' : ''} ${reached ? 'reached' : ''} ${goal.personal ? 'personal' : ''} ${goal.priority && !goal.completed ? 'priority' : ''}" data-goal="${goal.id}">
-      <div class="goal-media">${img}${star}${goal.priority && !goal.completed ? '<span class="goal-prio-tag">Prioritaire</span>' : ''}</div>
+      <div class="goal-media">${img}${star}${qtyBadge}${goal.priority && !goal.completed ? '<span class="goal-prio-tag">Prioritaire</span>' : ''}</div>
       <div class="goal-body">
         <div class="goal-title">${esc(goal.title)}</div>
         ${ownerBadge}${detail}${shipDetail}${extra}
@@ -1489,12 +1490,26 @@ $$('#ship-mode-seg button').forEach((b) => b.addEventListener('click', () => {
 }));
 
 /** Prix et titre de l'objectif vaisseau selon achat / location et durée */
+const shipQty = () => Math.max(1, Math.min(50, parseInt(state.shipQty, 10) || 1));
 function shipGoalValues(ship) {
+  const q = shipQty();
+  const n = q > 1 ? `${q}× ` : '';
   if (state.shipMode === 'rent') {
     const d = RENT_DAYS.find((x) => x.days === state.rentDays) || RENT_DAYS[0];
-    return { target: Math.round(ship.rent * d.factor), title: `Location ${ship.full} (${d.label})`, where: ship.rentWhere, days: d.days };
+    const unit = Math.round(ship.rent * d.factor);
+    return { unit, qty: q, target: unit * q, title: `Location ${n}${ship.full} (${d.label})`, where: ship.rentWhere, days: d.days };
   }
-  return { target: ship.price, title: ship.full, where: ship.where, days: null };
+  return { unit: ship.price, qty: q, target: ship.price * q, title: `${n}${ship.full}`, where: ship.where, days: null };
+}
+/** Met à jour titre et montant sans redessiner (garde le focus dans le champ quantité) */
+function refreshShipTotals() {
+  const ship = state.pickedShip;
+  if (!ship) return;
+  const v = shipGoalValues(ship);
+  $('#goal-title').value = v.title;
+  $('#goal-target').value = fmt(v.target);
+  const pr = $('#ship-pick .ship-pick-price');
+  if (pr) pr.innerHTML = `${fmt(v.target)} <small>aUEC</small>${v.qty > 1 ? `<small class="ship-pick-unit">${v.qty} × ${fmt(v.unit)}</small>` : ''}`;
 }
 
 function updateShipPick() {
@@ -1514,7 +1529,16 @@ function updateShipPick() {
   box.innerHTML = `
     <div class="ship-pick-head">
       <div><span class="ship-card-maker">${esc(ship.maker)}</span><br><strong>${esc(ship.name)}</strong></div>
-      <div class="ship-pick-price">${fmt(v.target)} <small>aUEC</small></div>
+      <div class="ship-pick-price">${fmt(v.target)} <small>aUEC</small>${v.qty > 1 ? `<small class="ship-pick-unit">${v.qty} × ${fmt(v.unit)}</small>` : ''}</div>
+    </div>
+    <div class="ship-qty">
+      <span class="field-label">Nombre de vaisseaux</span>
+      <div class="qty-stepper">
+        <button type="button" class="btn btn-sm btn-ghost" data-qty="-1" aria-label="Un de moins">−</button>
+        <input type="number" id="ship-qty" min="1" max="50" value="${v.qty}" inputmode="numeric" aria-label="Nombre de vaisseaux">
+        <button type="button" class="btn btn-sm btn-ghost" data-qty="1" aria-label="Un de plus">＋</button>
+      </div>
+      <span class="muted small">${rent ? 'prix de location' : 'prix'} à l'unité : ${fmt(v.unit)} aUEC</span>
     </div>
     ${rent ? `
       <div class="seg rent-days">
@@ -1529,11 +1553,19 @@ function updateShipPick() {
 $('#ship-pick').addEventListener('click', (e) => {
   const fb = e.target.closest('[data-fleet-add]');
   if (fb && state.pickedShip) { addShipToFleet(goalForm.ships.find((x) => x.id === state.pickedShip.id) || state.pickedShip, fb).then(updateShipPick); return; }
+  const qb = e.target.closest('[data-qty]');
+  if (qb) { state.shipQty = Math.max(1, Math.min(50, shipQty() + Number(qb.dataset.qty))); updateShipPick(); return; }
   const b = e.target.closest('[data-days]');
   if (!b) return;
   state.rentDays = Number(b.dataset.days);
   updateShipPick();
 });
+$('#ship-pick').addEventListener('input', (e) => {
+  if (e.target.id !== 'ship-qty') return;
+  state.shipQty = e.target.value;
+  refreshShipTotals();
+});
+$('#ship-pick').addEventListener('change', (e) => { if (e.target.id === 'ship-qty') { state.shipQty = shipQty(); updateShipPick(); } });
 
 let catalogTimer;
 ['sf-q', 'sf-min', 'sf-max'].forEach((id) => $('#' + id).addEventListener('input', () => {
@@ -1562,6 +1594,7 @@ $('#ship-catalog').addEventListener('click', (e) => {
   }
   state.pickedShip = { ...s, slug: null, image: shipImage(s) };
   state.rentDays = 1;
+  state.shipQty = 1;
   setPreview(state.pickedShip.image);
   updateShipPick();
   if (!state.pickedShip.image) {
@@ -1741,7 +1774,7 @@ $('#goal-form').addEventListener('submit', async (e) => {
   if (kind === 'mining') row.details = state.goalDetails;
   if (kind === 'missions') row.details = { mission_type: missionType(), count: target };
   if (kind === 'salvage') row.details = { activity: 'Salvage', since: localDate() };
-  if (ship) row.details = { mode: state.shipMode, days: v.days, where: v.where || null, ship_id: ship.id };
+  if (ship) row.details = { mode: state.shipMode, days: v.days, where: v.where || null, ship_id: ship.id, qty: v.qty, unit_price: v.unit };
   let { error } = await sb.from('goals').insert(row);
   // base pas encore mise à jour (colonne details absente) : on enregistre sans le détail
   if (error && kind === 'ship' && /details/i.test(error.message)) {
