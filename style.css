@@ -289,6 +289,21 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px; }
 .rent-days button.active small { color: var(--accent); }
 input.locked { background: rgba(255, 255, 255, 0.03); color: var(--accent-2); font-weight: 700; cursor: not-allowed; border-style: dashed; }
 
+/* ---------- Guides ---------- */
+.guide summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary h2 { margin: 0; }
+.guide summary::after { content: '▾'; color: var(--accent); font-size: 1.1rem; transition: transform 0.2s; }
+.guide:not([open]) summary::after { transform: rotate(-90deg); }
+.guide-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+.guide-step { display: flex; gap: 12px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; }
+.guide-step strong { color: #fff; font-size: 1.02rem; }
+.guide-step p { margin: 4px 0 0; color: var(--text); font-size: 0.93rem; line-height: 1.45; opacity: 0.9; }
+.step-n {
+  flex: 0 0 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
+  font-family: 'Orbitron', sans-serif; font-weight: 700; color: #04121c; background: var(--accent);
+}
+
 /* ---------- Pied de page ---------- */
 .credits { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 10px 20px 30px; }
 .credits a { color: var(--muted); }
@@ -304,6 +319,7 @@ input.locked { background: rgba(255, 255, 255, 0.03); color: var(--accent-2); fo
 
 /* ---------- Mobile ---------- */
 @media (max-width: 900px) {
+  .guide-grid { grid-template-columns: 1fr; }
   .filters > * { flex: 1 1 140px; }
   .detail-grid { grid-template-columns: 1fr; }
   .mining-tools { width: 100%; }
@@ -322,7 +338,8 @@ input.locked { background: rgba(255, 255, 255, 0.03); color: var(--accent-2); fo
   .row { flex-direction: column; gap: 0; }
   .stat-value { font-size: 1.25rem; }
   .tier-label { flex-basis: 40px; font-size: 1.2rem; }
-  .tab { font-size: 0.74rem; padding: 8px 2px; letter-spacing: 0.02em; }
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tab { font-size: 0.7rem; padding: 8px 4px; letter-spacing: 0.01em; white-space: nowrap; }
   .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .filters > * { min-width: 0; }
   .filters #sf-q, .filters .check { grid-column: 1 / -1; }

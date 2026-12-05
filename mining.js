@@ -6,7 +6,7 @@
 // =====================================================================
 
 const UEX = 'https://api.uexcorp.uk/2.0';
-const CACHE_KEY = 'uex-mining-cache-v2';
+const CACHE_KEY = 'uex-mining-cache-v3';
 const CACHE_TTL = 60 * 60 * 1000; // 1 h
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -63,10 +63,12 @@ async function fetchData(force = false) {
     uex('refineries_audits').catch(() => []),
   ]);
 
-  // On ne garde que les produits liés au minage (allège le cache)
-  const isMining = (c) => (+c.is_mineral || +c.is_extractable || +c.is_raw) && !(+c.is_harvestable && !+c.is_mineral);
+  // On ne garde que les produits liés au minage et au salvage (allège le cache)
+  const isSalvage = (c) => SALVAGE_KINDS.includes(c.kind);
+  const isMining = (c) => !isSalvage(c) && (+c.is_mineral || +c.is_extractable || +c.is_raw) && !(+c.is_harvestable && !+c.is_mineral);
   const miningIds = new Set();
   const byId = new Map(commodities.map((c) => [c.id, c]));
+  for (const c of commodities) if (isSalvage(c)) miningIds.add(c.id);
   for (const c of commodities) {
     if (!isMining(c)) continue;
     miningIds.add(c.id);
@@ -95,7 +97,7 @@ async function fetchData(force = false) {
   const slim = {
     at: Date.now(),
     commodities: commodities.filter((c) => miningIds.has(c.id)).map((c) => ({
-      id: c.id, id_parent: c.id_parent, name: c.name, code: c.code,
+      id: c.id, id_parent: c.id_parent, name: c.name, code: c.code, kind: c.kind || '',
       is_mineral: +c.is_mineral, is_raw: +c.is_raw, is_refined: +c.is_refined, is_refinable: +c.is_refinable,
       is_extractable: +c.is_extractable, is_harvestable: +c.is_harvestable, is_sellable: +c.is_sellable,
       is_illegal: +c.is_illegal, is_volatile_qt: +c.is_volatile_qt, price_sell: +c.price_sell || 0,
@@ -124,12 +126,13 @@ async function fetchData(force = false) {
 }
 
 // --------------------------------------------------------------- modèle
+const SALVAGE_KINDS = ['Scrap', 'Waste'];
 const baseName = (n) => n.replace(/\s*\((raw|ore|brut)\)\s*$/i, '').trim();
 
 /** Regroupe forme brute + forme raffinée d'un même minerai */
 function buildOres(d) {
   const byId = new Map(d.commodities.map((c) => [c.id, c]));
-  const mining = d.commodities.filter((c) => (c.is_mineral || c.is_extractable || c.is_raw) && !(c.is_harvestable && !c.is_mineral));
+  const mining = d.commodities.filter((c) => !SALVAGE_KINDS.includes(c.kind) && (c.is_mineral || c.is_extractable || c.is_raw) && !(c.is_harvestable && !c.is_mineral));
   const groups = new Map();
 
   for (const c of mining) {
@@ -151,6 +154,31 @@ function buildOres(d) {
     g.refinable = g.raw.length > 0 || g.main.is_refinable === 1;
     g.illegal = [g.main, ...g.raw].some((c) => c.is_illegal);
     g.volatile = [g.main, ...g.raw].some((c) => c.is_volatile_qt);
+    return g;
+  });
+}
+
+/** Ressources du salvage (RMC, Construction Materials et leurs formes brutes, Scrap, Waste) */
+const SALVAGE_INFO = {
+  RMC: { icon: '♻', how: 'Hull scraping : on gratte la coque des épaves' },
+  CMAT: { icon: '🏗', how: 'Salvage structurel : fracturer puis désintégrer l\'épave, puis raffiner' },
+  SCRA: { icon: '🔩', how: 'Ferraille récupérée sur les épaves et en mission' },
+  WAST: { icon: '🗑', how: 'Déchets : faible valeur, utile pour vider la soute' },
+};
+function buildSalvage(d) {
+  const items = d.commodities.filter((c) => SALVAGE_KINDS.includes(c.kind));
+  const byId = new Map(items.map((c) => [c.id, c]));
+  const cmat = items.find((c) => c.code === 'CMAT');
+  const groups = new Map();
+  for (const c of items.filter((x) => !x.is_raw)) groups.set(c.id, { id: c.id, name: c.name, main: c, ids: new Set([c.id]), raw: [] });
+  for (const c of items.filter((x) => x.is_raw)) {
+    const parent = (c.id_parent && byId.get(c.id_parent)) || (/^construction/i.test(c.name) ? cmat : null);
+    const g = parent && groups.get(parent.id);
+    if (g) { g.ids.add(c.id); g.raw.push(c); } else groups.set(c.id, { id: c.id, name: c.name, main: c, ids: new Set([c.id]), raw: [] });
+  }
+  return [...groups.values()].map((g) => {
+    g.refinable = g.raw.length > 0;
+    g.info = SALVAGE_INFO[g.main.code] || { icon: '♻', how: '' };
     return g;
   });
 }
@@ -271,6 +299,7 @@ export function ensureMiningModel(force = false) {
       m.data = data;
       m.data._terms = new Map(m.data.terminals.map((t) => [t.id, t]));
       m.ores = buildOres(m.data);
+      m.salvage = buildSalvage(m.data);
       m.loaded = true;
       return m;
     }).catch((e) => { loadPromise = null; throw e; });
@@ -285,8 +314,21 @@ export function oresRanked() {
 }
 export const oreById = (id) => m.ores?.find((o) => o.id === id);
 
-function assignTiers(ores) {
-  const ranked = ores.map((o) => ({ ...o, best: bestPrice(o) })).filter((o) => o.best > 0).sort((a, b) => b.best - a.best);
+// Tiers : par rang (beaucoup d'éléments) ou par rapport au meilleur prix (peu d'éléments)
+const RELATIVE_TIERS = { S: 0.7, A: 0.4, B: 0.2, C: 0.08, D: 0 };
+function assignTiers(ores, system = m.system, mode = 'rank') {
+  const ranked = ores.map((o) => ({ ...o, best: bestPrice(o, system) })).filter((o) => o.best > 0).sort((a, b) => b.best - a.best);
+  if (mode === 'relative') {
+    const max = ranked[0]?.best || 1;
+    return TIERS.map((t) => ({
+      ...t,
+      ores: ranked.filter((o) => {
+        const r = o.best / max;
+        const idx = TIERS.findIndex((x) => r >= RELATIVE_TIERS[x.id]);
+        return TIERS[idx]?.id === t.id;
+      }),
+    })).filter((t) => t.ores.length);
+  }
   let i = 0;
   const out = [];
   for (const t of TIERS) {
@@ -306,93 +348,119 @@ const ago = (ts) => {
   return `il y a ${Math.round(h / 24)} j`;
 };
 
-function render() {
-  const root = $('#mining-root');
-  if (!m.data) return;
-  const ores = m.ores.filter((o) => !m.search || o.name.toLowerCase().includes(m.search));
-  const tiers = assignTiers(ores);
+// Vue réutilisable (Minage et Salvage) : tier list + fiche détaillée
+function makeView(cfg) {
+  const v = { ...cfg, system: 'all', search: '', selected: null };
+  const el = (id) => $(`#${cfg.prefix}-${id}`);
 
-  $('#mining-updated').textContent = `Données UEX Corp · chargées ${ago(m.data.at / 1000)}`;
+  v.render = () => {
+    if (!m.data) return;
+    const items = cfg.groups().filter((o) => !v.search || o.name.toLowerCase().includes(v.search));
+    const tiers = assignTiers(items, v.system, cfg.tierMode);
+    el('updated').textContent = `Données UEX Corp · chargées ${ago(m.data.at / 1000)}`;
+    el('root').innerHTML = tiers.length ? tiers.map((t) => `
+      <div class="tier-row">
+        <div class="tier-label" style="--tc:${t.color}">${t.id}</div>
+        <div class="tier-ores">
+          ${t.ores.map((o) => `
+            <button class="ore ${v.selected === o.id ? 'active' : ''}" data-ore="${o.id}" style="--tc:${t.color}">
+              <span class="ore-name">${esc(o.name)}</span>
+              <span class="ore-price">${fmt(o.best)} <small>aUEC/SCU</small></span>
+              <span class="ore-tags">${cfg.tags(o)}</span>
+            </button>`).join('')}
+        </div>
+      </div>`).join('') : `<p class="empty">${cfg.labels.none}</p>`;
+    v.renderDetail();
+  };
 
-  root.innerHTML = tiers.length ? tiers.map((t) => `
-    <div class="tier-row">
-      <div class="tier-label" style="--tc:${t.color}">${t.id}</div>
-      <div class="tier-ores">
-        ${t.ores.map((o) => `
-          <button class="ore ${m.selected === o.id ? 'active' : ''}" data-ore="${o.id}" style="--tc:${t.color}">
-            <span class="ore-name">${esc(o.name)}</span>
-            <span class="ore-price">${fmt(o.best)} <small>aUEC/SCU</small></span>
-            <span class="ore-tags">
-              ${o.refinable ? '<i title="Se raffine">⚗</i>' : '<i title="Se vend tel quel (gemme / minerai pur)">💎</i>'}
-              ${o.illegal ? '<i title="Illégal dans certaines juridictions">⚠</i>' : ''}
-              ${o.volatile ? '<i title="Instable en quantum">⚡</i>' : ''}
-            </span>
-          </button>`).join('')}
+  v.renderDetail = () => {
+    const box = el('detail');
+    const g = cfg.groups().find((o) => o.id === v.selected);
+    if (!g) { box.innerHTML = `<p class="empty">${cfg.labels.pick}</p>`; return; }
+    const sells = sellListFor(g, v.system);
+    const raws = rawListFor(g, v.system);
+    const refs = refineListFor(g, v.system);
+    const best = sells[0]?.price || 0;
+    const sellRows = sells.length ? sells.slice(0, 25).map((p, i) => `
+      <tr>
+        <td class="rank">${i + 1}</td>
+        <td><strong>${esc(p.name)}</strong><br><small class="muted">${esc([p.place, p.system].filter(Boolean).join(' · '))}</small></td>
+        <td><span class="form-tag">${p.form}</span></td>
+        <td class="num">${fmt(p.price)}<br><small class="${p.price >= best * 0.95 ? 'good' : 'muted'}">${best ? Math.round((p.price / best) * 100) + ' %' : ''}</small></td>
+        <td class="num muted">${p.demand ? fmt(p.demand) + ' SCU' : '—'}</td>
+        <td class="muted small">${ago(p.at)}</td>
+      </tr>`).join('') : `<tr><td colspan="6" class="empty">Aucun point de vente connu${v.system !== 'all' ? ' dans ce système' : ''}.</td></tr>`;
+    const refRows = refs.length ? refs.map((y) => `
+      <tr>
+        <td><strong>${esc(y.tn)}</strong><br><small class="muted">${esc([y.place, y.system].filter(Boolean).join(' · '))}</small></td>
+        <td class="num"><span class="yield ${y.value > 0 ? 'pos' : y.value < 0 ? 'neg' : ''}">${y.value > 0 ? '+' : ''}${y.value} %</span></td>
+        <td class="muted small">${ago(y.at)}</td>
+      </tr>`).join('') : `<tr><td colspan="3" class="empty">${g.refinable ? 'Pas de données de rendement' : 'Ne se raffine pas : se vend tel quel'}.</td></tr>`;
+    const rawRows = raws.length ? `
+      <h3>${cfg.labels.rawTitle}</h3>
+      <table class="table compact"><tbody>${raws.slice(0, 8).map((p) => `
+        <tr><td><strong>${esc(p.name)}</strong><br><small class="muted">${esc([p.place, p.system].filter(Boolean).join(' · '))}</small></td>
+        <td class="num">${fmt(p.price)} aUEC/SCU</td><td class="muted small">${ago(p.at)}</td></tr>`).join('')}
+      </tbody></table>` : '';
+    box.innerHTML = `
+      <div class="detail-head">
+        <div>
+          <h2 class="detail-title">${esc(g.name)}</h2>
+          <div class="muted">${cfg.subtitle(g)}</div>
+        </div>
+        <div class="detail-best"><small>Meilleur prix</small><strong>${fmt(best || bestPrice(g, v.system))}</strong><small>aUEC / SCU</small></div>
       </div>
-    </div>`).join('') : `<p class="empty">Aucun minerai trouvé.</p>`;
+      <div class="detail-grid">
+        <div>
+          <h3>Où vendre <small class="muted">(du meilleur au pire)</small></h3>
+          <div class="table-wrap"><table class="table compact">
+            <thead><tr><th>#</th><th>Terminal</th><th>Forme</th><th class="num">Prix / SCU</th><th class="num">Demande</th><th>MàJ</th></tr></thead>
+            <tbody>${sellRows}</tbody>
+          </table></div>
+        </div>
+        <div>
+          <h3>Où raffiner <small class="muted">(bonus de rendement)</small></h3>
+          <div class="table-wrap"><table class="table compact">
+            <thead><tr><th>Raffinerie</th><th class="num">Rendement</th><th>MàJ</th></tr></thead>
+            <tbody>${refRows}</tbody>
+          </table></div>
+          ${rawRows}
+        </div>
+      </div>`;
+  };
 
-  renderDetail();
-}
+  v.fillSystems = () => {
+    const sel = el('system');
+    sel.innerHTML = `<option value="all">Tous les systèmes</option>` +
+      miningSystems().map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+    sel.value = v.system;
+  };
 
-function renderDetail() {
-  const box = $('#mining-detail');
-  const g = m.ores.find((o) => o.id === m.selected);
-  if (!g) { box.innerHTML = `<p class="empty">Clique sur un minerai pour voir où le vendre et où le raffiner.</p>`; return; }
+  v.load = async (force = false) => {
+    el('root').innerHTML = `<p class="empty">Chargement des données UEX…</p>`;
+    try {
+      await ensureMiningModel(force);
+      Object.values(views).forEach((x) => x.fillSystems());
+      Object.values(views).forEach((x) => x.render());
+    } catch (e) {
+      console.error(e);
+      el('root').innerHTML = `<p class="empty">Impossible de charger les données UEX (${esc(e.message)}).<br>Réessaie dans un moment.</p>`;
+    }
+  };
 
-  const sells = sellListFor(g);
-  const raws = rawListFor(g);
-  const refs = refineListFor(g);
-  const best = sells[0]?.price || 0;
+  v.open = () => { if (!m.loaded) v.load(); else { v.fillSystems(); v.render(); } };
 
-  const sellRows = sells.length ? sells.slice(0, 25).map((p, i) => `
-    <tr>
-      <td class="rank">${i + 1}</td>
-      <td><strong>${esc(p.name)}</strong><br><small class="muted">${esc([p.place, p.system].filter(Boolean).join(' · '))}</small></td>
-      <td><span class="form-tag">${p.form}</span></td>
-      <td class="num">${fmt(p.price)}<br><small class="${p.price >= best * 0.95 ? 'good' : 'muted'}">${best ? Math.round((p.price / best) * 100) + ' %' : ''}</small></td>
-      <td class="num muted">${p.demand ? fmt(p.demand) + ' SCU' : '—'}</td>
-      <td class="muted small">${ago(p.at)}</td>
-    </tr>`).join('') : `<tr><td colspan="6" class="empty">Aucun point de vente connu${m.system !== 'all' ? ' dans ce système' : ''}.</td></tr>`;
-
-  const refRows = refs.length ? refs.map((y) => `
-    <tr>
-      <td><strong>${esc(y.tn)}</strong><br><small class="muted">${esc([y.place, y.system].filter(Boolean).join(' · '))}</small></td>
-      <td class="num"><span class="yield ${y.value > 0 ? 'pos' : y.value < 0 ? 'neg' : ''}">${y.value > 0 ? '+' : ''}${y.value} %</span></td>
-      <td class="muted small">${ago(y.at)}</td>
-    </tr>`).join('') : `<tr><td colspan="3" class="empty">${g.refinable ? 'Pas de données de rendement' : 'Ne se raffine pas : se vend tel quel'}.</td></tr>`;
-
-  const rawRows = raws.length ? `
-    <h3>Rachat du minerai brut</h3>
-    <table class="table compact"><tbody>${raws.slice(0, 8).map((p) => `
-      <tr><td><strong>${esc(p.name)}</strong><br><small class="muted">${esc([p.place, p.system].filter(Boolean).join(' · '))}</small></td>
-      <td class="num">${fmt(p.price)} aUEC/SCU</td><td class="muted small">${ago(p.at)}</td></tr>`).join('')}
-    </tbody></table>` : '';
-
-  box.innerHTML = `
-    <div class="detail-head">
-      <div>
-        <h2 class="detail-title">${esc(g.name)}</h2>
-        <div class="muted">${g.refinable ? '⚗ Se raffine avant la vente' : '💎 Se vend tel quel'}${g.illegal ? ' · ⚠ illégal par endroits' : ''}${g.volatile ? ' · ⚡ instable en quantum' : ''}</div>
-      </div>
-      <div class="detail-best"><small>Meilleur prix</small><strong>${fmt(best || bestPrice(g))}</strong><small>aUEC / SCU</small></div>
-    </div>
-    <div class="detail-grid">
-      <div>
-        <h3>Où vendre <small class="muted">(du meilleur au pire)</small></h3>
-        <div class="table-wrap"><table class="table compact">
-          <thead><tr><th>#</th><th>Terminal</th><th>Forme</th><th class="num">Prix / SCU</th><th class="num">Demande</th><th>MàJ</th></tr></thead>
-          <tbody>${sellRows}</tbody>
-        </table></div>
-      </div>
-      <div>
-        <h3>Où raffiner <small class="muted">(bonus de rendement)</small></h3>
-        <div class="table-wrap"><table class="table compact">
-          <thead><tr><th>Raffinerie</th><th class="num">Rendement</th><th>MàJ</th></tr></thead>
-          <tbody>${refRows}</tbody>
-        </table></div>
-        ${rawRows}
-      </div>
-    </div>`;
+  el('system').addEventListener('change', (e) => { v.system = e.target.value; v.render(); });
+  el('search').addEventListener('input', (e) => { v.search = e.target.value.trim().toLowerCase(); v.render(); });
+  el('refresh').addEventListener('click', () => v.load(true));
+  el('root').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ore]');
+    if (!b) return;
+    v.selected = Number(b.dataset.ore);
+    v.render();
+    if (window.innerWidth < 900) el('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  return v;
 }
 
 export function miningSystems() {
@@ -402,39 +470,33 @@ export function miningSystems() {
   return [...systems].sort();
 }
 
-function fillSystems() {
-  const systems = miningSystems();
-  const sel = $('#mining-system');
-  sel.innerHTML = `<option value="all">Tous les systèmes</option>` +
-    systems.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-  sel.value = m.system;
-}
-
-async function load(force = false) {
-  const root = $('#mining-root');
-  root.innerHTML = `<p class="empty">Chargement des données UEX…</p>`;
-  try {
-    await ensureMiningModel(force);
-    fillSystems();
-    render();
-  } catch (e) {
-    console.error(e);
-    root.innerHTML = `<p class="empty">Impossible de charger les données UEX (${esc(e.message)}).<br>Réessaie dans un moment.</p>`;
-  }
-}
+const views = {
+  mining: makeView({
+    prefix: 'mining',
+    groups: () => m.ores || [],
+    tierMode: 'rank',
+    labels: {
+      none: 'Aucun minerai trouvé.',
+      pick: 'Clique sur un minerai pour voir où le vendre et où le raffiner.',
+      rawTitle: 'Rachat du minerai brut',
+    },
+    tags: (o) => `${o.refinable ? '<i title="Se raffine">⚗</i>' : '<i title="Se vend tel quel (gemme / minerai pur)">💎</i>'}${o.illegal ? '<i title="Illégal dans certaines juridictions">⚠</i>' : ''}${o.volatile ? '<i title="Instable en quantum">⚡</i>' : ''}`,
+    subtitle: (g) => `${g.refinable ? '⚗ Se raffine avant la vente' : '💎 Se vend tel quel'}${g.illegal ? ' · ⚠ illégal par endroits' : ''}${g.volatile ? ' · ⚡ instable en quantum' : ''}`,
+  }),
+  salvage: makeView({
+    prefix: 'salvage',
+    groups: () => m.salvage || [],
+    tierMode: 'relative',
+    labels: {
+      none: 'Aucune ressource de salvage trouvée.',
+      pick: 'Clique sur une ressource pour voir où la vendre (et où la raffiner pour les Construction Materials).',
+      rawTitle: 'Rachat de la forme brute',
+    },
+    tags: (o) => `<i title="${esc(o.info.how)}">${o.info.icon}</i>${o.refinable ? '<i title="Se raffine">⚗</i>' : ''}`,
+    subtitle: (g) => `${g.info.icon} ${esc(g.info.how)}${g.raw.length ? ` · formes brutes : ${g.raw.map((r) => esc(r.name)).join(', ')}` : ''}`,
+  }),
+};
 
 // --------------------------------------------------------------- init
-export function openMining() {
-  if (!m.loaded) load();
-}
-
-$('#mining-system').addEventListener('change', (e) => { m.system = e.target.value; render(); });
-$('#mining-search').addEventListener('input', (e) => { m.search = e.target.value.trim().toLowerCase(); render(); });
-$('#mining-refresh').addEventListener('click', () => load(true));
-$('#mining-root').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-ore]');
-  if (!b) return;
-  m.selected = Number(b.dataset.ore);
-  render();
-  if (window.innerWidth < 900) $('#mining-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
+export const openMining = () => views.mining.open();
+export const openSalvage = () => views.salvage.open();

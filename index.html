@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051809">
+  <link rel="stylesheet" href="style.css?v=202612051814">
 </head>
 <body>
 
@@ -38,6 +38,7 @@
         <button class="tab active" data-tab="today">Aujourd'hui</button>
         <button class="tab" data-tab="goals">Objectifs</button>
         <button class="tab" data-tab="mining">Minage</button>
+        <button class="tab" data-tab="salvage">Salvage</button>
         <button class="tab" data-tab="history">Historique</button>
       </nav>
       <div class="user">
@@ -138,6 +139,7 @@
               <select id="sf-maker"><option value="">Tous les fabricants</option></select>
               <select id="sf-role"><option value="">Tous les rôles</option></select>
               <input type="text" id="sf-min" placeholder="Prix min (ex : 500k)" inputmode="decimal">
+              <input type="text" id="sf-max" placeholder="Prix max (ex : 10M)" inputmode="decimal">
               <select id="sf-sort">
                 <option value="price-asc">Prix croissant</option>
                 <option value="price-desc">Prix décroissant</option>
@@ -194,6 +196,23 @@
 
       <!-- ---------- MINAGE ---------- -->
       <div class="panel" id="tab-mining" hidden>
+        <details class="card guide" open>
+          <summary><h2>Comment fonctionne le minage ?</h2></summary>
+          <div class="guide-grid">
+            <div class="guide-step"><span class="step-n">1</span><div><strong>Choisir son équipement</strong>
+              <p>À pied avec le multi-outil et son embout de minage, en véhicule (ROC) ou en vaisseau de minage (Prospector, Golem, MOLE…). À pied et en ROC, on récolte surtout des gemmes dans les grottes et sur les planètes ; les vaisseaux attaquent les gros rochers et les astéroïdes.</p></div></div>
+            <div class="guide-step"><span class="step-n">2</span><div><strong>Scanner</strong>
+              <p>Un ping révèle les gisements autour de toi, puis le scan d'un rocher affiche sa composition, sa masse, sa résistance et son instabilité. On ne tire jamais au hasard : on vise les rochers riches en minerais des tiers S et A.</p></div></div>
+            <div class="guide-step"><span class="step-n">3</span><div><strong>Fracturer</strong>
+              <p>En mode minage, laser en mode fracture : monte la puissance doucement pour amener l'énergie du rocher dans la zone verte et l'y garder jusqu'à ce qu'il se brise. Trop de puissance surcharge le rocher et peut le faire exploser (surtout le Quantainium). Modules et gadgets élargissent la zone verte ou renforcent le laser.</p></div></div>
+            <div class="guide-step"><span class="step-n">4</span><div><strong>Extraire</strong>
+              <p>Passe le laser en mode extraction sur les fragments : le minerai part dans les conteneurs (pods) du vaisseau. Les matériaux inertes prennent aussi de la place : préfère les fragments les plus riches.</p></div></div>
+            <div class="guide-step"><span class="step-n">5</span><div><strong>Raffiner</strong>
+              <p>Dans une station avec un Refinery Deck, lance un ordre de raffinage. Chaque méthode équilibre rendement, coût et durée, et chaque raffinerie a un bonus ou malus selon le minerai (voir la fiche d'un minerai). L'objectif « Minage » calcule la combinaison la plus rentable.</p></div></div>
+            <div class="guide-step"><span class="step-n">6</span><div><strong>Vendre</strong>
+              <p>Récupère le minerai raffiné et vends-le au terminal qui paie le plus (fiche du minerai ci-dessous). Les gemmes se vendent telles quelles, sans raffinage. Le Quantainium est instable : livre-le vite.</p></div></div>
+          </div>
+        </details>
         <div class="card">
           <div class="card-head">
             <h2>Tier list des minerais</h2>
@@ -208,6 +227,41 @@
           <p id="mining-updated" class="muted small right"></p>
         </div>
         <div class="card" id="mining-detail"></div>
+      </div>
+
+      <!-- ---------- SALVAGE ---------- -->
+      <div class="panel" id="tab-salvage" hidden>
+        <details class="card guide" open>
+          <summary><h2>Comment fonctionne le salvage ?</h2></summary>
+          <div class="guide-grid">
+            <div class="guide-step"><span class="step-n">1</span><div><strong>Trouver une épave</strong>
+              <p>Contrats de salvage (missions), épaves abandonnées, restes de combats. Vérifie que tu as le droit de la récupérer (contrat ou épave libre) : récupérer le vaisseau de quelqu'un d'autre sans autorisation est un crime.</p></div></div>
+            <div class="guide-step"><span class="step-n">2</span><div><strong>Vider l'épave</strong>
+              <p>Avant de la découper, récupère ce qui a de la valeur : composants (au rayon tracteur), cargaison, armes. Ils se revendent à part, souvent plus cher que la matière. Une épave dont les boucliers ou l'alimentation sont encore actifs ne peut pas être grattée.</p></div></div>
+            <div class="guide-step"><span class="step-n">3</span><div><strong>Gratter la coque (hull scraping)</strong>
+              <p>En mode salvage, passe les faisceaux de grattage sur la coque : la matière est convertie en <b>RMC</b> (Recycled Material Composite) et rangée en caisses dans la soute. C'est la boucle la plus simple et la plus rapide. Au multi-outil, le RMC sert surtout à réparer : revendre les cartouches pleines ne rapporte rien.</p></div></div>
+            <div class="guide-step"><span class="step-n">4</span><div><strong>Salvage structurel</strong>
+              <p>Une fois la coque grattée, fracture l'épave puis désintègre les morceaux. Tu obtiens des formes brutes (Rubble, Pebbles, Salvage, Pieces) qu'il faut <b>raffiner</b> en <b>Construction Materials</b>. Sur un Vulture, éjecte le RMC avant : les deux partagent le même stockage.</p></div></div>
+            <div class="guide-step"><span class="step-n">5</span><div><strong>Vendre</strong>
+              <p>Le RMC se vend directement aux terminaux commerciaux ; les Construction Materials après raffinage. Le raffinage ajoute du temps : compare avec la tier list ci-dessous avant de te lancer.</p></div></div>
+            <div class="guide-step"><span class="step-n">6</span><div><strong>Les vaisseaux</strong>
+              <p>RSI Salvation pour débuter, Drake Vulture en solo, Aegis Reclaimer en équipage (l'équipage doit déplacer les caisses vers la soute). Pour en louer ou en acheter un, utilise un objectif « Vaisseau » avec le filtre de rôle Salvage.</p></div></div>
+          </div>
+        </details>
+        <div class="card">
+          <div class="card-head">
+            <h2>Tier list du salvage</h2>
+            <div class="mining-tools">
+              <input type="search" id="salvage-search" placeholder="Chercher une ressource…">
+              <select id="salvage-system"><option value="all">Tous les systèmes</option></select>
+              <button id="salvage-refresh" class="btn btn-sm btn-ghost" title="Recharger les prix">↻</button>
+            </div>
+          </div>
+          <p class="muted small mining-legend">Classement selon le meilleur prix de vente par SCU · ♻ hull scraping · 🏗 salvage structurel · ⚗ se raffine</p>
+          <div id="salvage-root" class="tierlist"></div>
+          <p id="salvage-updated" class="muted small right"></p>
+        </div>
+        <div class="card" id="salvage-detail"></div>
       </div>
 
       <!-- ---------- HISTORIQUE ---------- -->
@@ -235,6 +289,6 @@
   </section>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051809"></script>
+  <script type="module" src="app.js?v=202612051814"></script>
 </body>
 </html>

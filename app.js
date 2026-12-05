@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051809';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051809';
-import { openMining, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051809';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051814';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051814';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051814';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -330,6 +330,7 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $$('.tab').forEach((x) => x.classList.toggle('active', x === t));
   $$('.panel').forEach((p) => (p.hidden = p.id !== 'tab-' + t.dataset.tab));
   if (t.dataset.tab === 'mining') openMining();
+  if (t.dataset.tab === 'salvage') openSalvage();
   if (t.dataset.tab === 'goals' && state.goalKind === 'ship') initShipCatalog();
 }));
 
@@ -605,6 +606,7 @@ function catalogFilters() {
     maker: $('#sf-maker').value,
     role: $('#sf-role').value,
     min: parseAmount($('#sf-min').value) || 0,
+    max: parseAmount($('#sf-max').value) || 0,
     available: $('#sf-buyable').checked,
     sort: $('#sf-sort').value,
     mode: state.shipMode,
@@ -648,6 +650,7 @@ $$('#ship-mode-seg button').forEach((b) => b.addEventListener('click', () => {
   $('#sf-buyable-label').textContent = rent ? 'Louable en jeu' : 'Achetable en jeu';
   $('#ship-mode-hint').textContent = rent ? 'Prix de location en jeu pour 1 jour (aUEC)' : 'Prix d\'achat en jeu (aUEC)';
   $('#sf-min').placeholder = rent ? 'Prix/jour min (ex : 10k)' : 'Prix min (ex : 500k)';
+  $('#sf-max').placeholder = rent ? 'Prix/jour max (ex : 100k)' : 'Prix max (ex : 10M)';
   clearPickedShip();
   goalForm.shown = 48;
   renderCatalog();
@@ -696,7 +699,7 @@ $('#ship-pick').addEventListener('click', (e) => {
 });
 
 let catalogTimer;
-['sf-q', 'sf-min'].forEach((id) => $('#' + id).addEventListener('input', () => {
+['sf-q', 'sf-min', 'sf-max'].forEach((id) => $('#' + id).addEventListener('input', () => {
   clearTimeout(catalogTimer);
   catalogTimer = setTimeout(() => { goalForm.shown = 48; renderCatalog(); }, 200);
 }));
