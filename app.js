@@ -1,14 +1,14 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612060025';
-import * as adminMod from './admin.js?v=202612060025';
-import * as sessionsMod from './sessions.js?v=202612060025';
-import * as statsMod from './stats.js?v=202612060025';
-import * as tradeMod from './trade.js?v=202612060025';
-import * as payoutMod from './payout.js?v=202612060025';
-import * as logsyncMod from './logsync.js?v=202612060025';
-import { openEquipment } from './equipment.js?v=202612060025';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612060025';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612060025';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612060028';
+import * as adminMod from './admin.js?v=202612060028';
+import * as sessionsMod from './sessions.js?v=202612060028';
+import * as statsMod from './stats.js?v=202612060028';
+import * as tradeMod from './trade.js?v=202612060028';
+import * as payoutMod from './payout.js?v=202612060028';
+import * as logsyncMod from './logsync.js?v=202612060028';
+import { openEquipment } from './equipment.js?v=202612060028';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612060028';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612060028';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -2207,15 +2207,18 @@ function renderGainShips() {
   }).join('');
   sel.value = mine.some((r) => String(r.id) === cur) ? cur : '';
 }
+/** Rentabilité sur la page Flotte : seulement quand on affiche « Ma flotte » */
 function renderFleetRoi() {
-  const rows = (state.fleet || []).filter((r) => Number(r.price) > 0 || fleetEarned(r.id) > 0);
-  $('#fleet-roi-card').hidden = !rows.length;
+  const card = $('#fleet-roi-card');
+  if (fleetUI.owner !== state.user?.id) { card.hidden = true; return; }
+  const rows = (state.fleet || []).filter((r) => r.owner_id === state.user.id);
+  card.hidden = !rows.length;
   if (!rows.length) return;
   rows.sort((a, b) => (roiOf(b).pct ?? -1) - (roiOf(a).pct ?? -1));
   $('#fleet-roi').innerHTML = rows.map((r) => `
     <div class="roi-item">
       <div class="mf-thumb">${shipImgTag(safeUrl(r.image_url), r.ship_name)}</div>
-      <div class="roi-main"><div><strong>${esc(r.ship_name)}</strong> <span class="muted small">· ${who(r.owner_id, false)} · ${roiOf(r).tasks} tâche(s)</span></div>${roiBlock(r, { mine: r.owner_id === state.user.id })}</div>
+      <div class="roi-main"><div><strong>${esc(r.ship_name)}</strong> <span class="muted small">· ${roiOf(r).tasks} tâche(s)</span></div>${roiBlock(r, { mine: true })}</div>
     </div>`).join('');
 }
 const shipImgTag = (url, name, cls = '') => url
@@ -2263,8 +2266,10 @@ function renderFleet() {
 
   // filtre propriétaires
   const ownerSel = $('#fleet-owner');
+  const meId = state.user?.id;
   ownerSel.innerHTML = `<option value="">Tous les membres</option>` +
-    state.profiles.filter((p) => owners.has(p.id)).map((p) => `<option value="${p.id}">${esc(p.pseudo)}</option>`).join('');
+    (owners.has(meId) ? `<option value="${meId}">🚀 Ma flotte</option>` : '') +
+    state.profiles.filter((p) => owners.has(p.id) && p.id !== meId).map((p) => `<option value="${p.id}">${esc(p.pseudo)}</option>`).join('');
   ownerSel.value = owners.has(fleetUI.owner) ? fleetUI.owner : '';
 
   // liste filtrée
@@ -2292,7 +2297,7 @@ function renderFleet() {
 }
 
 $('#fleet-search').addEventListener('input', (e) => { fleetUI.q = e.target.value.trim(); renderFleet(); });
-$('#fleet-owner').addEventListener('change', (e) => { fleetUI.owner = e.target.value; renderFleet(); });
+$('#fleet-owner').addEventListener('change', (e) => { fleetUI.owner = e.target.value; renderFleet(); renderFleetRoi(); });
 $('#fleet-sort').addEventListener('change', (e) => { fleetUI.sort = e.target.value; renderFleet(); });
 $('#fleet-roles').addEventListener('click', (e) => {
   const b = e.target.closest('[data-role]');
