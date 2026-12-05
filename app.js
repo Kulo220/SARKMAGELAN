@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051931';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051931';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051931';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612051936';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612051936';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612051936';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -778,6 +778,7 @@ document.addEventListener('click', async (e) => {
         : `Envoie d'abord l'argent à ${pseudo(g.created_by)} dans le jeu, puis déclare ton don ici : il comptera dès que ${pseudo(g.created_by)} aura confirmé l'avoir reçu.${mine.pledge ? ` Tu as ${fmt(mine.pledge)} aUEC à disposition des projets.` : ''}${pending.length ? ` ${fmt(sum(pending))} aUEC de dons sont déjà en attente.` : ''}`,
       confirm: act === 'own-add' ? 'Ajouter' : 'Déclarer mon don',
       max: act === 'donate' && mine.balance ? mine.balance : null,
+      slider: Number(mine.balance) || null,
     });
     if (!amount) return;
     const { error } = await sb.from('goal_contributions').insert({ goal_id: id, from_id: state.user.id, amount, kind: act === 'own-add' ? 'own' : 'donation', status: act === 'own-add' ? 'confirmed' : 'pending' });
@@ -1422,7 +1423,7 @@ function renderDonInbox() {
 
 // ---------------------------------------------------------------- fenêtre « montant »
 /** Demande un montant (aUEC) dans une petite fenêtre ; renvoie le nombre ou null */
-function askAmount({ title, text, confirm: okLabel = 'Valider', max = null }) {
+function askAmount({ title, text, confirm: okLabel = 'Valider', max = null, slider = null }) {
   return new Promise((resolve) => {
     const m = $('#amount-modal');
     $('#am-title').textContent = title;
@@ -1430,6 +1431,19 @@ function askAmount({ title, text, confirm: okLabel = 'Valider', max = null }) {
     $('#am-ok').textContent = okLabel;
     $('#am-input').value = '';
     $('#am-error').textContent = '';
+    // barre de 0 au maximum (l'argent du joueur)
+    const top = Number(slider) || 0;
+    $('#am-slider').hidden = !top;
+    $('#am-noslider').hidden = !!top;
+    if (top) {
+      const range = $('#am-range');
+      const step = top >= 1e7 ? 10000 : top >= 1e6 ? 1000 : top >= 1e5 ? 100 : 1;
+      range.max = String(top);
+      range.step = String(step);
+      range.value = '0';
+      $('#am-max').textContent = `${fmt(top)} aUEC`;
+      paintRange();
+    }
     m.hidden = false;
     setTimeout(() => $('#am-input').focus(), 50);
     const done = (v) => { m.hidden = true; $('#am-form').onsubmit = null; $('#am-cancel').onclick = null; m.onclick = null; resolve(v); };
@@ -1444,6 +1458,33 @@ function askAmount({ title, text, confirm: okLabel = 'Valider', max = null }) {
     m.onclick = (e) => { if (e.target === m) done(null); };
   });
 }
+
+/** Colore la partie remplie de la barre */
+function paintRange() {
+  const r = $('#am-range');
+  const pct = Number(r.max) ? (Number(r.value) / Number(r.max)) * 100 : 0;
+  r.style.setProperty('--fill', `${pct}%`);
+}
+$('#am-range').addEventListener('input', () => {
+  const v = Number($('#am-range').value);
+  $('#am-input').value = v ? fmt(v) : '';
+  $('#am-error').textContent = '';
+  paintRange();
+});
+$('#am-input').addEventListener('input', () => {
+  const v = parseAmount($('#am-input').value);
+  const r = $('#am-range');
+  if (!$('#am-slider').hidden && Number.isFinite(v)) { r.value = String(Math.min(Number(r.max), Math.max(0, v))); paintRange(); }
+});
+$('#am-slider').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pct]');
+  if (!b) return;
+  const r = $('#am-range');
+  const v = Number(b.dataset.pct) === 100 ? Number(r.max) : Math.round((Number(r.max) * Number(b.dataset.pct)) / 100 / Number(r.step)) * Number(r.step);
+  r.value = String(v);
+  $('#am-input').value = fmt(v);
+  paintRange();
+});
 
 // ---------------------------------------------------------------- fil d'activité
 const ACTIVITY_DB_MSG = 'La base doit être mise à jour pour le fil d\'activité (script SQL dans le chat).';

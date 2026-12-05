@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612051931">
+  <link rel="stylesheet" href="style.css?v=202612051936">
 </head>
 <body>
 
@@ -426,6 +426,18 @@
       <label>Montant (aUEC)
         <input type="text" id="am-input" inputmode="decimal" placeholder="ex : 250k, 1.5M">
       </label>
+      <div id="am-slider" class="am-slider" hidden>
+        <input type="range" id="am-range" min="0" step="1000">
+        <div class="am-scale"><span>0</span><span id="am-max"></span></div>
+        <div class="am-quick">
+          <button type="button" data-pct="10">10 %</button>
+          <button type="button" data-pct="25">25 %</button>
+          <button type="button" data-pct="50">50 %</button>
+          <button type="button" data-pct="75">75 %</button>
+          <button type="button" data-pct="100">Tout</button>
+        </div>
+      </div>
+      <p id="am-noslider" class="muted small" hidden>Astuce : indique l'argent de ton personnage dans ton profil (clic sur ton pseudo) pour choisir le montant avec une barre.</p>
       <p id="am-error" class="error"></p>
       <div class="am-actions">
         <button type="button" class="btn btn-ghost" id="am-cancel">Annuler</button>
@@ -435,6 +447,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612051931"></script>
+  <script type="module" src="app.js?v=202612051936"></script>
 </body>
 </html>
