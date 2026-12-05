@@ -1,13 +1,13 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052236';
-import * as adminMod from './admin.js?v=202612052236';
-import * as sessionsMod from './sessions.js?v=202612052236';
-import * as statsMod from './stats.js?v=202612052236';
-import * as tradeMod from './trade.js?v=202612052236';
-import * as logsyncMod from './logsync.js?v=202612052236';
-import { openEquipment } from './equipment.js?v=202612052236';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052236';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052236';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612052244';
+import * as adminMod from './admin.js?v=202612052244';
+import * as sessionsMod from './sessions.js?v=202612052244';
+import * as statsMod from './stats.js?v=202612052244';
+import * as tradeMod from './trade.js?v=202612052244';
+import * as logsyncMod from './logsync.js?v=202612052244';
+import { openEquipment } from './equipment.js?v=202612052244';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612052244';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems } from './mining.js?v=202612052244';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -136,6 +136,8 @@ async function enter(user) {
     let last = 'today';
     try { last = localStorage.getItem('last-tab') || 'today'; } catch { /* indisponible */ }
     if (last === 'admin' && !isOfficer()) last = 'today';
+    const spec = me().specialty;
+    if (spec && [...$('#gain-activity').options].some((o) => o.value === spec)) $('#gain-activity').value = spec;
     showTab(last);
   } catch (e) {
     console.error(e);
@@ -811,7 +813,25 @@ function updateMissionsField() {
   const g = /^\d+$/.test(v) ? goalById(Number(v)) : null;
   $('#gain-missions-wrap').hidden = !(g && isCount(g));
 }
-$('#gain-goal').addEventListener('change', updateMissionsField);
+/** Activité correspondant à un objectif (ex : objectif « 12 missions de cargo » → Cargo / Commerce) */
+function activityForGoal(g) {
+  if (!g) return null;
+  if (g.kind === 'mining') return 'Minage';
+  if (g.kind === 'salvage') return 'Salvage';
+  if (g.kind !== 'missions') return null;
+  const t = String(g.details?.mission_type || g.title || '').toLowerCase();
+  if (/cargo|livraison|colis|transport|commerce/.test(t)) return 'Cargo / Commerce';
+  if (/prime|mercenaire|bounty/.test(t)) return 'Primes';
+  if (/salvage|récup/.test(t)) return 'Salvage';
+  if (/minage|mining/.test(t)) return 'Minage';
+  return 'Missions';
+}
+$('#gain-goal').addEventListener('change', () => {
+  updateMissionsField();
+  const v = $('#gain-goal').value;
+  const act = activityForGoal(/^\d+$/.test(v) ? goalById(Number(v)) : null);
+  if (act) $('#gain-activity').value = act;
+});
 
 function updateGainHint() {
   const min = minutesBetween($('#gain-start').value, $('#gain-end').value);

@@ -211,10 +211,11 @@ function seen(id) {
 
 function guessActivity(name) {
   const n = name.toLowerCase();
+  // le cargo d'abord : « Hauling », « Delivery »… (et « ore » seulement en mot entier)
+  if (/deliver|delivery|cargo|haul|shipment|courier|transport|livraison|supply|logistic|freight|package|parcel/.test(n)) return 'Cargo / Commerce';
   if (/salvage|récup|wreck|épave/.test(n)) return 'Salvage';
-  if (/mining|minage|\bmine\b|ore|minerai/.test(n)) return 'Minage';
-  if (/deliver|delivery|cargo|haul|shipment|courier|transport|livraison|supply|logistic/.test(n)) return 'Cargo / Commerce';
   if (/bounty|eliminate|assassin|kill|prime|mercenar|defend|security|patrol|crimestat|ambush/.test(n)) return 'Primes';
+  if (/\bmining\b|\bminage\b|\bmine\b|\bore\b|minerai/.test(n)) return 'Minage';
   return 'Missions';
 }
 
