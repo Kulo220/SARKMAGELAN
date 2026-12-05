@@ -6,17 +6,19 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <meta name="theme-color" content="#070b12">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052139">
+  <link rel="stylesheet" href="style.css?v=202612052144">
 </head>
 <body>
 
   <!-- ===================== CONNEXION ===================== -->
   <section id="login-view" class="login-view" hidden>
     <form id="login-form" class="login-card">
-      <div class="logo">◈</div>
+      <img class="logo-img" src="logo.svg" alt="" width="96" height="96">
       <h1 class="group-name">Mon Orga</h1>
       <p class="muted">Accès réservé aux membres</p>
       <label>Pseudo
@@ -33,7 +35,7 @@
   <!-- ===================== APPLICATION ===================== -->
   <section id="app-view" hidden>
     <header class="topbar">
-      <div class="brand"><span class="logo-sm">◈</span> <span class="group-name">Mon Orga</span></div>
+      <div class="brand"><img class="logo-sm-img" src="logo.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
       <nav class="tabs">
         <button class="tab active" data-tab="today">Aujourd'hui<span class="tab-badge" id="don-badge" hidden></span></button>
         <button class="tab" data-tab="goals">Objectifs</button>
@@ -559,6 +561,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052139"></script>
+  <script type="module" src="app.js?v=202612052144"></script>
 </body>
 </html>
