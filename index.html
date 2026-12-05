@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612052114">
+  <link rel="stylesheet" href="style.css?v=202612052122">
 </head>
 <body>
 
@@ -40,6 +40,7 @@
         <button class="tab" data-tab="calendar">Calendrier</button>
         <button class="tab" data-tab="fleet">Flotte</button>
         <button class="tab" data-tab="members">Membres</button>
+        <button class="tab" data-tab="equipment">Équipement</button>
         <button class="tab" data-tab="mining">Minage</button>
         <button class="tab" data-tab="salvage">Salvage</button>
         <button class="tab" data-tab="history">Historique</button>
@@ -308,6 +309,31 @@
         </div>
       </div>
 
+      <!-- ---------- ÉQUIPEMENT ---------- -->
+      <div class="panel" id="tab-equipment" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>Équipement du jeu</h2>
+            <span class="muted small">Armures, armes, composants et améliorations de vaisseau… Données du Star Citizen Wiki, prix UEX Corp.</span>
+          </div>
+          <div id="eq-groups" class="eq-groups"></div>
+          <div class="filters eq-filters">
+            <input type="search" id="eq-q" placeholder="Nom de l'objet (ex : Arrowhead, FS-9, Morozov, Bulwark…)">
+            <select id="eq-maker"><option value="">Tous fabricants</option></select>
+            <select id="eq-size"><option value="">Toutes tailles</option></select>
+            <select id="eq-grade"><option value="">Tous grades</option></select>
+            <select id="eq-class"><option value="">Toutes classes</option></select>
+            <select id="eq-rarity"><option value="">Toutes raretés</option></select>
+            <select id="eq-subtype"><option value="">Tous sous-types</option></select>
+            <button type="button" id="eq-reset" class="btn btn-sm btn-ghost">Réinitialiser</button>
+          </div>
+          <div id="eq-types" class="role-chips"></div>
+          <p id="eq-count" class="muted small"></p>
+          <div id="eq-grid" class="eq-grid"></div>
+          <div class="center"><button type="button" id="eq-more" class="btn btn-ghost btn-sm" hidden>Afficher plus</button></div>
+        </div>
+      </div>
+
       <!-- ---------- MINAGE ---------- -->
       <div class="panel" id="tab-mining" hidden>
         <details class="card guide" open>
@@ -483,6 +509,13 @@
     </div>
   </div>
 
+  <div id="eq-modal" class="modal" hidden>
+    <div class="modal-card wide" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close" id="eq-close" title="Fermer">✕</button>
+      <div id="eq-detail"></div>
+    </div>
+  </div>
+
   <div id="amount-modal" class="modal" hidden>
     <form class="modal-card small" id="am-form">
       <h2 id="am-title"></h2>
@@ -511,6 +544,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612052114"></script>
+  <script type="module" src="app.js?v=202612052122"></script>
 </body>
 </html>
