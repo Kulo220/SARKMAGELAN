@@ -1,17 +1,18 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062106';
-import * as adminMod from './admin.js?v=202612062106';
-import * as sessionsMod from './sessions.js?v=202612062106';
-import * as statsMod from './stats.js?v=202612062106';
-import * as tradeMod from './trade.js?v=202612062106';
-import * as notifyMod from './notify.js?v=202612062106';
-import * as profilesMod from './profiles.js?v=202612062106';
-import * as treasuryMod from './treasury.js?v=202612062106';
-import * as payoutMod from './payout.js?v=202612062106';
-import * as logsyncMod from './logsync.js?v=202612062106';
-import { openEquipment } from './equipment.js?v=202612062106';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062106';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062106';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062116';
+import * as adminMod from './admin.js?v=202612062116';
+import * as sessionsMod from './sessions.js?v=202612062116';
+import * as statsMod from './stats.js?v=202612062116';
+import * as tradeMod from './trade.js?v=202612062116';
+import * as patchMod from './patchnotes.js?v=202612062116';
+import * as notifyMod from './notify.js?v=202612062116';
+import * as profilesMod from './profiles.js?v=202612062116';
+import * as treasuryMod from './treasury.js?v=202612062116';
+import * as payoutMod from './payout.js?v=202612062116';
+import * as logsyncMod from './logsync.js?v=202612062116';
+import { openEquipment } from './equipment.js?v=202612062116';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062116';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062116';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -869,6 +870,7 @@ function showTab(name) {
   if (name === 'payout') payoutMod.render();
   if (name === 'ships') openShipsTab();
   if (name === 'notifications') notifyMod.render();
+  if (name === 'patchnotes') patchMod.open();
   if (name === 'profile') profilesMod.render();
   if (name === 'admin') adminMod.open();
   if (name === 'calendar') { renderCalendar(); logsyncMod.render(); }
@@ -1290,7 +1292,7 @@ document.addEventListener('click', async (e) => {
     const { error } = await sb.from('goals').update({ completed: !g.completed }).eq('id', id);
     if (error) return toast(error.message, true);
     toast(g.completed ? 'Objectif réactivé' : 'Bravo, objectif terminé ! 🚀');
-    // vaisseau acheté : on propose de l'ajouter à la flotte avec son prix (pour la rentabilité)
+    // vaisseau acheté/loué : il va directement dans la flotte de celui qui termine l objectif
     const sd = g.details || {};
     if (!g.completed && g.kind === 'ship' && sd.mode === 'rent' && !state.fleetMissing) {
       const qty = Math.max(1, Number(sd.qty) || 1);
@@ -1298,7 +1300,7 @@ document.addEventListener('click', async (e) => {
       const days = Number(sd.days) || 1;
       const start = new Date();
       const end = new Date(start.getTime() + days * 86400000);
-      if (confirm(`Afficher ${qty > 1 ? `${qty} × ` : ''}${name} dans ta flotte comme loué pour ${days} jour${days > 1 ? 's' : ''} (jusqu'au ${dt(end.toISOString())}) ?`)) {
+      { // le joueur qui termine l'objectif reçoit le vaisseau loué dans sa flotte
         const known = goalForm.ships?.find((x) => x.id === sd.ship_id);
         const unit = Number(sd.unit_price) || Math.round(g.target / qty);
         const rows = Array.from({ length: qty }, () => ({
@@ -1308,14 +1310,14 @@ document.addEventListener('click', async (e) => {
         }));
         const { error: fErr } = await sb.from('fleet').insert(rows);
         if (fErr) toast(/rental/i.test(fErr.message) ? 'Lance le script SQL « base complète » pour afficher les locations dans la flotte.' : fErr.message, true);
-        else toast(`${name} loué jusqu'au ${dt(end.toISOString())} 🔑`);
+        else toast(`🔑 ${name} est dans ta flotte, loué jusqu'au ${dt(end.toISOString())}`);
       }
     }
     if (!g.completed && g.kind === 'ship' && sd.mode !== 'rent' && !state.fleetMissing) {
       const qty = Math.max(1, Number(sd.qty) || 1);
       const name = g.title.replace(/^\d+\s*×\s*/, '');
       const unit = Number(sd.unit_price) || Math.round(g.target / qty);
-      if (confirm(`Ajouter ${qty > 1 ? `${qty} × ` : ''}${name} à ta flotte, avec son prix (${fmt(unit)} aUEC) pour suivre sa rentabilité ?`)) {
+      { // le joueur qui termine l'objectif reçoit le vaisseau dans sa flotte (avec son prix, pour la rentabilité)
         const known = goalForm.ships?.find((x) => x.id === sd.ship_id);
         const rows = Array.from({ length: qty }, () => ({
           owner_id: state.user.id, ship_id: sd.ship_id || null, ship_name: name, maker: known?.maker || null,
@@ -1323,7 +1325,7 @@ document.addEventListener('click', async (e) => {
         }));
         let { error: fErr } = await sb.from('fleet').insert(rows);
         if (fErr && /price/i.test(fErr.message)) { rows.forEach((r) => delete r.price); ({ error: fErr } = await sb.from('fleet').insert(rows)); }
-        if (fErr) toast(fErr.message, true); else toast(`${name} ajouté à ta flotte 🚀`);
+        if (fErr) toast(fErr.message, true); else toast(`🚀 ${qty > 1 ? `${qty} × ` : ''}${name} ajouté${qty > 1 ? 's' : ''} à ta flotte`);
       }
     }
   }
@@ -2799,7 +2801,7 @@ const ctx = {
   fetchAll, renderAll, goalProgress, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
 };
 setCalcHooks({ prefillTask });
-[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;

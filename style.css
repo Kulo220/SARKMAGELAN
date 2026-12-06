@@ -1086,3 +1086,18 @@ article.goal:not(.complete):hover { border-color: var(--line-strong); }
 .sheet-shops { margin-top: 8px; max-width: 460px; }
 .ships-all .ship-card { cursor: pointer; }
 .eq-desc-short { margin: 4px 0 0; font-size: 0.82rem; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-align: left; }
+/* patch notes */
+.patch-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.patch { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.patch.open { border-color: var(--line-strong); }
+.patch-head { width: 100%; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; text-align: left; font: inherit; color: var(--text); background: none; border: none; padding: 12px 14px; cursor: pointer; }
+.patch-head:hover { background: rgba(57, 198, 255, 0.05); }
+.patch-title { font-weight: 700; font-size: 1.08rem; color: #fff; display: flex; align-items: center; gap: 8px; }
+.patch.open .chev { transform: rotate(90deg); }
+.patch-new { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 4px; background: var(--accent); color: #04121c; }
+.patch-body { padding: 4px 18px 14px; line-height: 1.5; max-width: 900px; }
+.patch-body h4 { color: var(--accent); margin: 14px 0 4px; font-size: 1rem; }
+.patch-body p { margin: 6px 0; }
+.patch-body ul { margin: 4px 0 8px; padding-left: 20px; }
+.patch-body li { margin: 2px 0; }
+#pn-q { min-width: 240px; }

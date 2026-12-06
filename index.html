@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612062106">
+  <link rel="stylesheet" href="style.css?v=202612062116">
 </head>
 <body>
 
@@ -53,6 +53,7 @@
         <button class="tab" data-tab="sessions"><span class="si">📅</span>Sessions<span class="tab-badge info" id="session-badge" hidden></span></button>
         <button class="tab" data-tab="calendar"><span class="si">🗓</span>Calendrier</button>
         <button class="tab" data-tab="stats"><span class="si">📊</span>Stats</button>
+        <button class="tab" data-tab="patchnotes"><span class="si">🆕</span>Patch notes<span class="tab-badge info" id="patch-badge" hidden title="Nouvelle mise à jour">!</span></button>
         <button class="tab" data-tab="notifications"><span class="si">🔔</span>Notifications<span class="tab-badge" id="notif-badge" hidden></span></button>
         <div class="side-group" data-group="orga">
           <button type="button" class="side-group-btn" aria-expanded="false"><span class="si">🏛</span>Orga<span class="chev" aria-hidden="true">▸</span></button>
@@ -548,6 +549,23 @@
         </div>
       </div>
 
+      <!-- ---------- PATCH NOTES ---------- -->
+      <div class="panel" id="tab-patchnotes" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>🆕 Patch notes de Star Citizen</h2>
+            <div class="mining-tools">
+              <input type="search" id="pn-q" placeholder="Chercher (ex : 4.10, Pyro, cargo)" aria-label="Chercher dans les patch notes">
+              <button type="button" id="pn-refresh" class="btn btn-sm btn-ghost" title="Recharger">↻</button>
+            </div>
+          </div>
+          <p class="muted small">Notes officielles de chaque mise à jour du jeu, la plus récente en premier. Le site te prévient quand une nouvelle mise à jour sort.</p>
+          <div id="pn-list" class="patch-list"></div>
+          <div class="center"><button type="button" id="pn-more" class="btn btn-ghost btn-sm" hidden>Afficher plus de mises à jour</button></div>
+          <p class="muted small">Source : comm-links de Roberts Space Industries via l'API du Star Citizen Wiki.</p>
+        </div>
+      </div>
+
       <!-- ---------- NOTIFICATIONS ---------- -->
       <div class="panel" id="tab-notifications" hidden>
         <div class="card">
@@ -945,6 +963,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612062106"></script>
+  <script type="module" src="app.js?v=202612062116"></script>
 </body>
 </html>
