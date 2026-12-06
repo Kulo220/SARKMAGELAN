@@ -1,15 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061331';
-import * as adminMod from './admin.js?v=202612061331';
-import * as sessionsMod from './sessions.js?v=202612061331';
-import * as statsMod from './stats.js?v=202612061331';
-import * as tradeMod from './trade.js?v=202612061331';
-import * as treasuryMod from './treasury.js?v=202612061331';
-import * as payoutMod from './payout.js?v=202612061331';
-import * as logsyncMod from './logsync.js?v=202612061331';
-import { openEquipment } from './equipment.js?v=202612061331';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061331';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061331';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061337';
+import * as adminMod from './admin.js?v=202612061337';
+import * as sessionsMod from './sessions.js?v=202612061337';
+import * as statsMod from './stats.js?v=202612061337';
+import * as tradeMod from './trade.js?v=202612061337';
+import * as treasuryMod from './treasury.js?v=202612061337';
+import * as payoutMod from './payout.js?v=202612061337';
+import * as logsyncMod from './logsync.js?v=202612061337';
+import { openEquipment } from './equipment.js?v=202612061337';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061337';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061337';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -773,11 +773,11 @@ function renderGoals() {
   $$('#tab-goals .goal').forEach((el) => { if (open.has(el.dataset.goal)) el.querySelector('.contrib-details')?.setAttribute('open', ''); });
 }
 
-const HISTORY_LIMIT = 300;
+let historyShown = 100;
 function renderHistory() {
   const filter = $('#history-player').value;
   const rows = state.gains.filter((g) => filter === 'all' || g.player_id === filter);
-  const shown = rows.slice(0, HISTORY_LIMIT);
+  const shown = rows.slice(0, historyShown);
   $('#history-body').innerHTML = shown.length ? shown.map((g) => `
     <tr>
       <td>${prettyDate(g.earned_on)}</td>
@@ -789,8 +789,8 @@ function renderHistory() {
       <td><button class="icon-btn" title="Supprimer" data-act="del-gain" data-id="${g.id}">✕</button></td>
     </tr>`).join('') : `<tr><td colspan="7" class="empty">Aucun gain enregistré.</td></tr>`;
   const more = $('#history-more');
-  more.hidden = rows.length <= HISTORY_LIMIT;
-  more.textContent = `${HISTORY_LIMIT} derniers gains affichés sur ${rows.length}.`;
+  more.hidden = rows.length <= historyShown;
+  $('#history-count').textContent = `${shown.length} gains affichés sur ${rows.length}`;
 }
 
 // ---------------------------------------------------------------- navigation
@@ -2192,6 +2192,7 @@ function renderActivity() {
   $('#activity-more').hidden = rows.length <= activityShown;
 }
 
+$('#history-more-btn').addEventListener('click', () => { historyShown += 100; renderHistory(); });
 $('#activity-more').addEventListener('click', () => { activityShown += 40; renderActivity(); });
 // rafraîchit les « il y a … » chaque minute
 setInterval(() => { if (state.user && !$('#tab-history').hidden) renderActivity(); }, 60000);
