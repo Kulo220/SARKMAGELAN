@@ -1,15 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061340';
-import * as adminMod from './admin.js?v=202612061340';
-import * as sessionsMod from './sessions.js?v=202612061340';
-import * as statsMod from './stats.js?v=202612061340';
-import * as tradeMod from './trade.js?v=202612061340';
-import * as treasuryMod from './treasury.js?v=202612061340';
-import * as payoutMod from './payout.js?v=202612061340';
-import * as logsyncMod from './logsync.js?v=202612061340';
-import { openEquipment } from './equipment.js?v=202612061340';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061340';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061340';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061416';
+import * as adminMod from './admin.js?v=202612061416';
+import * as sessionsMod from './sessions.js?v=202612061416';
+import * as statsMod from './stats.js?v=202612061416';
+import * as tradeMod from './trade.js?v=202612061416';
+import * as treasuryMod from './treasury.js?v=202612061416';
+import * as payoutMod from './payout.js?v=202612061416';
+import * as logsyncMod from './logsync.js?v=202612061416';
+import { openEquipment } from './equipment.js?v=202612061416';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061416';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061416';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -754,14 +754,15 @@ function renderGoalTools(active) {
   const html = types.map(([k, label, n]) => `<button type="button" data-gtype="${k}" class="${goalUI.type === k ? 'active' : ''}">${label} <small>${n}</small></button>`).join('');
   $$('[data-goal-types]').forEach((el) => { el.innerHTML = html; });
   $$('[data-goal-sort]').forEach((el) => { el.value = goalUI.sort; });
-  $$('[data-goal-owner]').forEach((el) => { el.value = goalUI.owner; });
+  $$('[data-goal-owner]').forEach((el) => { el.value = goalUI.owner; if (el.value !== goalUI.owner) el.value = 'mine'; });
 }
 
 function renderGoals() {
   const active = sortGoals(state.goals.filter((g) => !g.completed), { filter: false });
   const done = state.goals.filter((g) => g.completed);
   const emptyActive = `<p class="empty">Aucun objectif en cours. Crée-en un dans l'onglet Objectifs.</p>`;
-  const homeList = sortGoals(active);
+  // accueil : pas les objectifs perso des autres (visibles seulement sur la page Objectifs)
+  const homeList = sortGoals(active.filter((g) => !g.personal || isOwner(g)));
   $('#goals-mini').innerHTML = homeList.length ? homeList.map((g) => goalCard(g, { compact: true })).join('')
     : active.length ? '<p class="empty">Aucun objectif ne correspond à ce tri.</p>' : emptyActive;
   const open = new Set($$('#tab-goals .contrib-details[open]').map((d) => d.closest('.goal')?.dataset.goal));
@@ -827,7 +828,7 @@ function showTab(name) {
   if (name === 'fleet') renderFleet();
   if (name === 'members') renderMembers();
   if (name === 'equipment') openEquipment();
-  if (name === 'goals' && state.goalKind === 'ship') initShipCatalog();
+  if (name === 'goals' && state.goalKind === 'ship' && !$('#goal-create').hidden) initShipCatalog();
   if (name === 'sessions') sessionsMod.render();
   if (name === 'stats') statsMod.render();
   if (name === 'trade') tradeMod.open();
@@ -1744,6 +1745,7 @@ $('#sh-grid').addEventListener('click', (e) => {
     const s = goalForm.ships.find((x) => x.id === Number(gb.dataset.shGoal));
     if (!s) return;
     showTab('goals');
+    showGoalCreate(true);
     setGoalKind('ship');
     if (!s.price && s.rent) $('#ship-mode-seg button[data-mode="rent"]')?.click();
     else if (state.shipMode !== 'buy') $('#ship-mode-seg button[data-mode="buy"]')?.click();
@@ -1922,6 +1924,17 @@ $('#mg-plan').addEventListener('click', (e) => {
 });
 
 // ---- enregistrement
+// le formulaire de création n'apparaît qu'après un clic sur ＋
+function showGoalCreate(open) {
+  $('#goal-create').hidden = !open;
+  $('#goal-new-btn').setAttribute('aria-expanded', String(open));
+  $('#goal-new-btn').classList.toggle('open', open);
+  $('#goal-new-label').textContent = open ? 'Fermer' : 'Nouvel objectif';
+  if (open && state.goalKind === 'ship') initShipCatalog();
+}
+$('#goal-new-btn').addEventListener('click', () => showGoalCreate($('#goal-create').hidden));
+$('#goal-create-close').addEventListener('click', () => showGoalCreate(false));
+
 $('#goal-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kind = state.goalKind;
@@ -1967,6 +1980,7 @@ $('#goal-form').addEventListener('submit', async (e) => {
   }
   $('#goal-form').reset();
   setGoalKind(kind);
+  showGoalCreate(false);
   toast(row.personal ? 'Objectif perso créé 👤' : 'Objectif créé 🎯');
   await loadAll();
 });

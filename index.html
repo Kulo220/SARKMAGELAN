@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612061340">
+  <link rel="stylesheet" href="style.css?v=202612061416">
 </head>
 <body>
 
@@ -173,7 +173,6 @@
               <select data-goal-owner aria-label="Groupe ou perso">
               <option value="all">Groupe et perso</option>
               <option value="group">Groupe seulement</option>
-              <option value="personal">Tous les projets perso</option>
               <option value="mine">Mes projets perso</option>
               </select>
             </div>
@@ -184,9 +183,14 @@
 
       <!-- ---------- OBJECTIFS ---------- -->
       <div class="panel" id="tab-goals" hidden>
-        <div class="card">
+        <div class="goal-new-bar">
+          <button type="button" class="goal-new-btn" id="goal-new-btn" aria-expanded="false" aria-controls="goal-create" title="Créer un objectif"><span class="plus" aria-hidden="true">＋</span></button>
+          <span class="goal-new-label" id="goal-new-label">Nouvel objectif</span>
+        </div>
+        <div class="card goal-create" id="goal-create" hidden>
           <div class="card-head">
             <h2>Nouvel objectif</h2>
+            <button type="button" class="icon-btn goal-create-close" id="goal-create-close" title="Fermer">✕</button>
             <div class="seg" id="goal-kind-seg">
               <button type="button" data-kind="ship" class="active">🚀 Vaisseau</button>
               <button type="button" data-kind="mining">⛏ Minage</button>
@@ -902,6 +906,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612061340"></script>
+  <script type="module" src="app.js?v=202612061416"></script>
 </body>
 </html>

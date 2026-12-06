@@ -827,6 +827,21 @@ span.goal-star { cursor: default; }
 .sh-concept { position: absolute; top: 8px; left: 8px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 4px; background: rgba(255, 181, 71, 0.9); color: #1a1300; }
 .ship-card-media { position: relative; }
 
+/* ---------- Bouton ＋ nouvel objectif ---------- */
+.goal-new-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.goal-new-btn {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  font-size: 1.5rem; font-weight: 700; color: #04121c; background: var(--accent); border: none;
+  box-shadow: 0 0 18px rgba(57, 198, 255, 0.45); transition: transform 0.2s, box-shadow 0.2s;
+}
+.goal-new-btn:hover { box-shadow: 0 0 26px rgba(57, 198, 255, 0.7); }
+.goal-new-btn .plus { display: block; line-height: 1; transition: transform 0.2s; }
+.goal-new-btn.open { background: var(--bg-2); color: var(--accent); border: 1px solid var(--accent); }
+.goal-new-btn.open .plus { transform: rotate(45deg); }
+.goal-new-label { font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+.goal-create .card-head { position: relative; }
+.goal-create-close { order: 3; }
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
