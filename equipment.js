@@ -102,8 +102,23 @@ async function fetchPage(page) {
   return out;
 }
 
+/** Description du jeu : retire les artefacts et sépare la fiche technique (« Clé : valeur ») du texte */
+function cleanDesc(raw) {
+  const text = String(raw || '').replace(/__NEWLINE_\d+__/g, ' ').replace(/\\n/g, '\n').replace(/\r/g, '');
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const stats = [];
+  const lore = [];
+  for (const l of lines) {
+    const m = l.match(/^([^:]{2,40}?)\s*:\s*(.+)$/);
+    if (m && !/[.!?]$/.test(m[1]) && m[2].length < 90) stats.push([m[1], m[2]]); else lore.push(l);
+  }
+  return { lore: lore.join('\n'), stats };
+}
+
 function slim(i) {
+  const d = cleanDesc(pickLang(i.description));
   return {
+    desc: d.lore,
     uuid: i.uuid,
     slug: i.slug,
     name: i.name,
@@ -157,6 +172,7 @@ function card(i) {
           ${i.grade && i.grade !== 'A' || i.klass ? `<span class="chip">${i.klass ? esc(i.klass) + ' ' : ''}${i.grade ? 'Grade ' + esc(i.grade) : ''}</span>` : ''}
           ${rc ? `<span class="chip" style="color:${rc};border-color:${rc}55">${esc(i.rarity)}</span>` : ''}
         </div>
+        ${i.desc ? `<p class="eq-desc-short">${esc(i.desc)}</p>` : ''}
         ${Number.isFinite(i.price) ? `<div class="ship-card-price">${fmt(i.price)} <small>aUEC</small></div>` : ''}
       </div>
     </button>`;
@@ -230,7 +246,9 @@ async function openItem(uuid) {
   }
   const img = safeUrl(item.images?.[0]?.original_url || item.images?.[0]?.thumbnail_url);
   const gallery = (item.images || []).slice(1, 6).map((x) => safeUrl(x.thumbnail_url)).filter(Boolean);
-  const desc = pickLang(item.description);
+  const cd = cleanDesc(pickLang(item.description));
+  const desc = cd.lore;
+  const hasData = Array.isArray(item.description_data) ? item.description_data.length : item.description_data && Object.keys(item.description_data).length;
   box.innerHTML = `
     <div class="eq-detail-head">
       ${img ? `<img class="eq-hero" src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : ''}
@@ -245,7 +263,9 @@ async function openItem(uuid) {
         ${gallery.length ? `<div class="eq-gallery">${gallery.map((u) => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hero="${esc(u)}">`).join('')}</div>` : ''}
       </div>
     </div>
-    ${desc ? `<p class="eq-desc">${esc(desc).replace(/\n/g, '<br>')}</p>` : ''}
+    <h3>Description</h3>
+    ${desc ? `<p class="eq-desc">${esc(desc).replace(/\n/g, '<br>')}</p>` : '<p class="muted small">Le jeu ne donne pas de description pour cet objet.</p>'}
+    ${!hasData && cd.stats.length ? `<table class="table compact eq-stats"><tbody>${cd.stats.map(([k, v]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}
     <div class="detail-grid">
       <div><h3>Caractéristiques</h3>${statsTable(item) || '<p class="muted small">Pas de caractéristiques détaillées.</p>'}</div>
       <div><h3>Où l'acheter</h3><div id="eq-prices"><p class="muted small">Recherche des prix…</p></div></div>

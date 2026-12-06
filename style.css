@@ -1085,3 +1085,4 @@ article.goal:not(.complete):hover { border-color: var(--line-strong); }
 .sheet-prices { max-width: 460px; }
 .sheet-shops { margin-top: 8px; max-width: 460px; }
 .ships-all .ship-card { cursor: pointer; }
+.eq-desc-short { margin: 4px 0 0; font-size: 0.82rem; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-align: left; }
