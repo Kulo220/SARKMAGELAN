@@ -71,7 +71,7 @@ export function renderBadge() {
   firstLoad = false;
 }
 
-const ICON = { rental_request: '🔑', rental_accepted: '✅', rental_refused: '❌', rental_ended: '⏹', rental_share: '💰', payroll_pending: '📨', payslip: '💵', payroll_rejected: '❌', payroll_approved: '✅' };
+const ICON = { rental_request: '🔑', rental_accepted: '✅', rental_refused: '❌', rental_ended: '⏹', rental_share: '💰', payroll_pending: '📨', payslip: '💵', payroll_rejected: '❌', payroll_approved: '✅', allocation_reverted: '↩' };
 
 export function render() {
   if (!c?.state.user) return;

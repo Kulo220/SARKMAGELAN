@@ -8,6 +8,14 @@ const ui = { accounts: null, accountsAt: 0, loading: false, lastBackup: null };
 export function init(ctx) {
   document.addEventListener('input', (e) => { const box = e.target.closest('#adm-payrolls .payroll'); if (box && e.target.matches('.pay-input')) updatePayroll(box); });
   document.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-pay-del]');
+    if (del) {
+      const box = del.closest('.payroll');
+      if (box.querySelectorAll('[data-pay-line]').length <= 1) { c.toast('Il faut garder au moins un joueur (sinon refuse la fiche)', true); return; }
+      del.closest('tr').remove();
+      updatePayroll(box);
+      return;
+    }
     const ok = e.target.closest('[data-pay-ok]');
     const no = e.target.closest('[data-pay-no]');
     if (ok) reviewPayroll(Number(ok.dataset.payOk), true);
@@ -88,7 +96,7 @@ function renderPayrolls() {
       <div class="table-wrap"><table class="table compact"><thead><tr><th>Joueur</th><th>Calcul</th><th class="num">Encaissé</th><th class="num">À recevoir</th></tr></thead><tbody>
         ${(pr.data?.people || []).map((x, i) => `<tr><td><strong>${esc(x.name)}</strong>${x.member ? '' : ' <small class="muted">(invité)</small>'}</td><td class="muted small">${esc(x.explain || '')}</td>
           <td class="num">${x.collected ? fmt(x.collected) : '—'}</td>
-          <td class="num"><input type="text" inputmode="decimal" class="pay-input" data-pay-line="${i}" value="${fmt(x.total)}" data-orig="${x.total}"></td></tr>`).join('')}
+          <td class="num"><input type="text" inputmode="decimal" class="pay-input" data-pay-line="${i}" value="${fmt(x.total)}" data-orig="${x.total}"> <button type="button" class="icon-btn" data-pay-del="${i}" title="Retirer ce joueur de la fiche">✕</button></td></tr>`).join('')}
       </tbody></table></div>
       <div class="payroll-sum muted small"></div>
       <div class="payroll-transfers"></div>
@@ -104,7 +112,7 @@ function renderPayrolls() {
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 function payrollLines(box) {
   const pr = (c.state.payrolls || []).find((p) => p.id === Number(box.dataset.payroll));
-  const people = (pr?.data?.people || []).map((x, i) => {
+  const people = (pr?.data?.people || []).map((x, i) => [x, i]).filter(([, i]) => box.querySelector(`[data-pay-line="${i}"]`)).map(([x, i]) => {
     const v = c.parseAmount(box.querySelector(`[data-pay-line="${i}"]`).value || '0');
     const total = Number.isFinite(v) && v >= 0 ? Math.round(v) : x.total;
     return { ...x, total, edited: total !== Number(x.total) || !!x.edited };
@@ -158,6 +166,7 @@ export function render() {
         <td class="num">${fmt(p.balance)}</td>
         <td class="adm-actions">
           <button class="btn btn-sm btn-ghost" data-adm="balance" data-id="${p.id}" title="Corriger le solde">💰</button>
+          <button class="btn btn-sm btn-ghost" data-adm="pledge" data-id="${p.id}" title="Argent mis de côté pour les projets : ${fmt(p.pledge || 0)} aUEC">🤝</button>
           <button class="btn btn-sm btn-ghost" data-adm="password" data-id="${p.id}" title="Changer le mot de passe">🔑</button>
           ${p.id !== state.user.id ? `<button class="btn btn-sm btn-ghost" data-adm="ban" data-id="${p.id}" data-banned="${banned ? 1 : 0}" title="${banned ? 'Débloquer' : 'Bloquer'} le compte">${banned ? '✅' : '⛔'}</button>` : ''}
         </td>
@@ -248,6 +257,14 @@ async function onAction(e) {
     if (error) return toast(error.message, true);
     toast(banned ? `${name} débloqué` : `${name} bloqué ⛔`);
     await loadAccounts();
+  }
+  if (b.dataset.adm === 'pledge') {
+    const p = c.state.profiles.find((x) => x.id === id);
+    const v = await askAmount({ title: `Argent mis de côté par ${name}`, text: `Actuellement ${fmt(p?.pledge || 0)} aUEC mis de côté pour les projets (cagnotte). Mets 0 pour le supprimer.`, confirm: 'Enregistrer', allowZero: true, max: Number(p?.balance) || 0 });
+    if (v == null) return;
+    const { error } = await c.sb.from('profiles').update({ pledge: Math.min(v, Number(p?.balance) || 0) }).eq('id', id);
+    if (error) return toast(error.message, true);
+    toast(v ? `${name} met ${fmt(v)} aUEC de côté` : `Argent mis de côté par ${name} supprimé`);
   }
   if (b.dataset.adm === 'balance') {
     const cur = c.state.profiles.find((p) => p.id === id)?.balance || 0;

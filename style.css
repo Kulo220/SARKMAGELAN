@@ -1058,3 +1058,4 @@ body.side-open .sidebar { transform: none; visibility: visible; }
   .detail-head { flex-direction: column; align-items: flex-start; }
   .detail-best { align-items: flex-start; }
 }
+.pr-tasks select { width: auto; padding: 3px 6px; font-size: 0.9rem; }

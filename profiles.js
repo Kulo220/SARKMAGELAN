@@ -3,16 +3,35 @@
 // =====================================================================
 let c;
 let current = null;
+let shown = 10;
 
 export function init(ctx) {
   c = ctx;
-  c.$('#pr-select').addEventListener('change', (e) => { current = e.target.value; render(); });
+  c.$('#pr-select').addEventListener('change', (e) => { current = e.target.value; shown = 10; render(); });
+  c.$('#tab-profile').addEventListener('change', async (e) => {
+    const sel = e.target.closest('[data-task-act]');
+    if (!sel) return;
+    const { error } = await c.sb.from('gains').update({ activity: sel.value }).eq('id', Number(sel.dataset.taskAct));
+    if (error) return c.toast(error.message, true);
+    c.toast('Activité corrigée : l\'expérience passe dans le bon secteur');
+    await c.loadAll();
+  });
   document.addEventListener('click', (e) => {
     const p = e.target.closest('[data-profile]');
     if (!p || e.target.closest('button:not([data-profile]), a, input, select')) return;
     open(p.dataset.profile);
   });
   c.$('#tab-profile').addEventListener('click', async (e) => {
+    if (e.target.closest('[data-task-more]')) { shown += 20; render(); return; }
+    const del = e.target.closest('[data-task-del]');
+    if (del) {
+      if (!confirm('Supprimer cette tâche ? Son montant est retiré du solde du joueur et de son expérience (grades).')) return;
+      const { error } = await c.sb.from('gains').delete().eq('id', Number(del.dataset.taskDel));
+      if (error) return c.toast(error.message, true);
+      c.toast('Tâche supprimée');
+      await c.loadAll();
+      return;
+    }
     const b = e.target.closest('[data-copy-discord]');
     if (!b) return;
     try { await navigator.clipboard.writeText(b.dataset.copyDiscord); c.toast('Pseudo Discord copié 📋'); } catch { c.toast(b.dataset.copyDiscord); }
@@ -33,8 +52,15 @@ export function render() {
     .map((p) => `<option value="${p.id}" ${p.id === current ? 'selected' : ''}>${esc(p.pseudo)}${p.id === state.user.id ? ' (moi)' : ''}</option>`).join('');
   const p = state.profiles.find((x) => x.id === current);
   const isMe = p.id === state.user.id;
+  const canEdit = isMe || c.isOfficer();
+  const actOptions = (cur) => {
+    const opts = [...c.$('#gain-activity').options].map((o) => o.value);
+    if (cur && !opts.includes(cur)) opts.push(cur);
+    return opts.map((v) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(specById(v)?.label || v)}</option>`).join('');
+  };
   const gains = state.gains.filter((g) => g.player_id === p.id);
   const total = c.sum(gains);
+  const sorted = gains.slice().sort((a, b) => String(b.earned_on).localeCompare(String(a.earned_on)) || String(b.created_at).localeCompare(String(a.created_at)));
   const timed = gains.filter((g) => g.started_at && g.ended_at);
   const hours = timed.reduce((t, g) => t + (c.minutesBetween(c.hhmm(g.started_at), c.hhmm(g.ended_at)) || 0) / 60, 0);
   const byAct = new Map();
@@ -88,9 +114,12 @@ export function render() {
       </div>
     </div>
     <div class="card">
-      <h2>Dernières tâches</h2>
-      ${gains.length ? `<div class="table-wrap"><table class="table compact"><tbody>${gains.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 10)
-        .map((g) => `<tr><td>${prettyDate(g.earned_on)}</td><td>${esc(g.task || '—')}</td><td>${esc(specById(g.activity)?.label || g.activity || '')}</td><td class="num">${fmt(g.amount)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Aucune tâche notée.</p>'}
+      <div class="card-head"><h2>Tâches</h2>${canEdit ? '<span class="muted small">Corrige l\'activité ou supprime une tâche en cas d\'erreur : le solde et les grades se recalculent.</span>' : ''}</div>
+      ${gains.length ? `<div class="table-wrap"><table class="table compact pr-tasks"><tbody>${sorted.slice(0, shown)
+        .map((g) => `<tr><td>${prettyDate(g.earned_on)}</td><td>${esc(g.task || '—')}${g.personal ? ' <small class="muted">· perso</small>' : ''}</td>
+          <td>${canEdit ? `<select data-task-act="${g.id}" aria-label="Activité">${actOptions(g.activity)}</select>` : esc(specById(g.activity)?.label || g.activity || '')}</td>
+          <td class="num">${fmt(g.amount)}</td>${canEdit ? `<td><button type="button" class="icon-btn" data-task-del="${g.id}" title="Supprimer la tâche">✕</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
+        ${sorted.length > shown ? `<div class="center"><button type="button" class="btn btn-ghost btn-sm" data-task-more>Afficher plus (${sorted.length - shown})</button></div>` : ''}` : '<p class="empty">Aucune tâche notée.</p>'}
     </div>`;
   const ed = $('#pr-edit');
   if (ed) ed.onclick = () => c.$('#me-btn').click();

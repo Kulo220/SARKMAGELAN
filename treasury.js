@@ -50,7 +50,7 @@ export function render() {
   const goals = eligibleGoals();
   const members = state.profiles.length;
   const recent = (state.allocations || []).filter((a) => a.status !== 'pending').sort((a, b) => (b.decided_at || '').localeCompare(a.decided_at || '')).slice(0, 5);
-  const label = { approved: '✅ Accordé', rejected: '❌ Refusé', canceled: '↩ Annulé', failed: '⚠ Pas assez d\'argent' };
+  const label = { approved: '✅ Accordé', rejected: '❌ Refusé', canceled: '↩ Annulé', failed: '⚠ Pas assez d\'argent', reverted: '↩ Annulé par un admin' };
   box.innerHTML = `
     <div class="card-head">
       <h2>🏦 Cagnotte de l'orga</h2>
@@ -96,7 +96,7 @@ export function render() {
     <p class="muted small" id="tr-alloc-hint"></p>
     ${recent.length ? `<details class="ls-tx"><summary>Derniers votes</summary><ul class="ls-list">${recent.map((a) => {
       const g = state.goals.find((x) => x.id === a.goal_id);
-      return `<li><span>${label[a.status] || a.status} · <strong>${fmt(a.amount)}</strong> pour ${esc(g?.title || 'projet supprimé')}</span><small class="muted">${a.decided_at ? timeAgo(a.decided_at) : ''}</small></li>`;
+      return `<li><span>${label[a.status] || a.status} · <strong>${fmt(a.amount)}</strong> pour ${esc(g?.title || 'projet supprimé')}</span><span><small class="muted">${a.decided_at ? timeAgo(a.decided_at) : ''}</small>${a.status === 'approved' && c.isAdmin() ? ` <button type="button" class="link small" data-revert="${a.id}" title="L'argent revient dans la cagnotte et à chaque joueur">↩ Annuler</button>` : ''}</span></li>`;
     }).join('')}</ul></details>` : ''}`;
   if (keep.goal && goals.some((x) => String(x.g.id) === keep.goal)) $('#tr-alloc-goal').value = keep.goal;
   if (keep.amount) $('#tr-alloc-amount').value = keep.amount;
@@ -161,6 +161,15 @@ async function onClick(e) {
     const { data, error } = await sb.rpc('vote_allocation', { p_id: Number(vb.dataset.id), p_vote: yes });
     if (error) return toast(error.message, true);
     toast(data === 'approved' ? 'Vote unanime : l\'argent est affecté au projet 🎉' : data === 'rejected' ? 'Proposition refusée' : data === 'failed' ? 'Pas assez d\'argent dans la cagnotte : proposition annulée' : 'Vote enregistré');
+    await c.loadAll();
+    return;
+  }
+  const rv = e.target.closest('[data-revert]');
+  if (rv) {
+    if (!confirm('Annuler cette affectation déjà accordée ? L\'argent sort du projet et revient dans la cagnotte et sur le compte de chaque joueur concerné.')) return;
+    const { error } = await sb.rpc('revert_allocation', { p_id: Number(rv.dataset.revert) });
+    if (error) return toast(/revert_allocation/i.test(error.message) ? 'Lance le script SQL « base complète » pour pouvoir annuler une affectation.' : error.message, true);
+    toast('Affectation annulée, l\'argent est revenu ↩');
     await c.loadAll();
     return;
   }
