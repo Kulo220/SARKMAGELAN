@@ -1,17 +1,17 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061804';
-import * as adminMod from './admin.js?v=202612061804';
-import * as sessionsMod from './sessions.js?v=202612061804';
-import * as statsMod from './stats.js?v=202612061804';
-import * as tradeMod from './trade.js?v=202612061804';
-import * as notifyMod from './notify.js?v=202612061804';
-import * as profilesMod from './profiles.js?v=202612061804';
-import * as treasuryMod from './treasury.js?v=202612061804';
-import * as payoutMod from './payout.js?v=202612061804';
-import * as logsyncMod from './logsync.js?v=202612061804';
-import { openEquipment } from './equipment.js?v=202612061804';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061804';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061804';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062052';
+import * as adminMod from './admin.js?v=202612062052';
+import * as sessionsMod from './sessions.js?v=202612062052';
+import * as statsMod from './stats.js?v=202612062052';
+import * as tradeMod from './trade.js?v=202612062052';
+import * as notifyMod from './notify.js?v=202612062052';
+import * as profilesMod from './profiles.js?v=202612062052';
+import * as treasuryMod from './treasury.js?v=202612062052';
+import * as payoutMod from './payout.js?v=202612062052';
+import * as logsyncMod from './logsync.js?v=202612062052';
+import { openEquipment } from './equipment.js?v=202612062052';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062052';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062052';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -487,7 +487,7 @@ function totalsByPlayer(gains) {
   return [...map.entries()].map(([id, total]) => ({ id, total })).sort((a, b) => b.total - a.total);
 }
 
-function gainsForPeriod(period) {
+function gainsForPeriod(period, { withPersonal = false } = {}) {
   const today = localDate();
   const start = {
     today,
@@ -495,7 +495,7 @@ function gainsForPeriod(period) {
     month: today.slice(0, 8) + '01',
     all: currentSeasonStart(),
   }[period];
-  return groupGains().filter((g) => g.earned_on >= start && g.earned_on <= today);
+  return (withPersonal ? state.gains : groupGains()).filter((g) => g.earned_on >= start && g.earned_on <= today);
 }
 
 /** Saison en cours (wipe) : date de début AAAA-MM-JJ */
@@ -625,8 +625,10 @@ function renderStats() {
 }
 
 function renderLeaderboard() {
-  const gains = gainsForPeriod(state.period);
+  // le classement compte tout ce que chacun a gagné, projets perso compris
+  const gains = gainsForPeriod(state.period, { withPersonal: true });
   const ranking = totalsByPlayer(gains);
+  const persoOf = (id) => gains.filter((g) => g.player_id === id && g.personal).reduce((t, g) => t + Number(g.amount), 0);
   const total = sum(gains);
   const max = ranking[0]?.total || 1;
   const el = $('#leaderboard');
@@ -639,7 +641,8 @@ function renderLeaderboard() {
       <span class="lb-rank">${i + 1}</span>
       <div>
         <div class="lb-name"><span>${who(r.id, false)}</span><span class="lb-share">${Math.round((r.total / total) * 100)} %</span></div>
-        <div class="lb-bar"><span style="width:${(r.total / max) * 100}%"></span></div>
+        <div class="lb-bar" title="Groupe : ${fmt(r.total - persoOf(r.id))} · Perso : ${fmt(persoOf(r.id))}"><span style="width:${((r.total - persoOf(r.id)) / max) * 100}%"></span><span class="lb-perso" style="width:${(persoOf(r.id) / max) * 100}%"></span></div>
+        ${persoOf(r.id) ? `<div class="lb-split muted">dont ${fmt(persoOf(r.id))} en perso</div>` : ''}
       </div>
       <span class="lb-amount">${fmt(r.total)}</span>
     </li>`).join('');

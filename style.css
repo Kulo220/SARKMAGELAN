@@ -1059,3 +1059,8 @@ body.side-open .sidebar { transform: none; visibility: visible; }
   .detail-best { align-items: flex-start; }
 }
 .pr-tasks select { width: auto; padding: 3px 6px; font-size: 0.9rem; }
+
+/* classement : part perso */
+.lb-bar { display: flex; }
+.lb-bar .lb-perso { background: linear-gradient(90deg, #8a6cff, #b59cff) !important; box-shadow: none !important; }
+.lb-split { font-size: 0.75rem; margin-top: 2px; }
