@@ -18,6 +18,20 @@ export function init(ctx) {
 
 const cash = () => (c.state.treasury || []).reduce((t, r) => t + (r.kind === 'deposit' ? Number(r.amount) : -Number(r.amount)), 0);
 const pledges = () => c.state.profiles.reduce((t, p) => t + (Number(p.pledge) || 0), 0);
+/** Ce qui appartient encore à chaque déposant (comme la fonction treasury_shares de la base) */
+function shares() {
+  const net = new Map();
+  for (const r of c.state.treasury || []) {
+    if (!r.player_id) continue;
+    net.set(r.player_id, (net.get(r.player_id) || 0) + (r.kind === 'deposit' ? Number(r.amount) : -Number(r.amount)));
+  }
+  const tot = [...net.values()].reduce((t, v) => t + Math.max(0, v), 0);
+  const cs = Math.max(0, cash());
+  const out = new Map();
+  for (const [id, v] of net) out.set(id, tot > 0 ? Math.min(Math.max(0, v), Math.floor((Math.max(0, v) * cs) / tot)) : 0);
+  return out;
+}
+const myShare = () => shares().get(c.state.user?.id) || 0;
 export const available = () => Math.max(0, cash()) + pledges();
 const pending = () => (c.state.allocations || []).filter((a) => a.status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at));
 const votesOf = (id) => (c.state.allocVotes || []).filter((v) => v.allocation_id === id);
@@ -54,12 +68,15 @@ export function render() {
   box.innerHTML = `
     <div class="card-head">
       <h2>🏦 Cagnotte de l'orga</h2>
-      <button type="button" class="btn btn-sm" data-tr="deposit">💰 Déposer de mon argent</button>
+      <div class="am-actions">
+        ${myShare() > 0 ? '<button type="button" class="btn btn-sm btn-ghost" data-tr="withdraw">↩ Retirer mon argent</button>' : ''}
+        <button type="button" class="btn btn-sm" data-tr="deposit">💰 Déposer de mon argent</button>
+      </div>
     </div>
     <div class="treasury-top">
       <div class="treasury-total"><small>Cagnotte disponible</small><strong>${fmt(cs + pl)} aUEC</strong></div>
       <div class="treasury-split">
-        <span>🏦 Déposé dans le compte de l'orga <b>${fmt(cs)}</b></span>
+        <span>🏦 Déposé dans le compte de l'orga <b>${fmt(cs)}</b>${myShare() > 0 ? ` <small class="muted">· dont ${fmt(myShare())} à toi</small>` : ''}</span>
         <span>🤝 Mis de côté pour les projets par les joueurs <b>${fmt(pl)}</b></span>
         <small class="muted">Utilisable uniquement pour les projets de groupe, après un vote où tout le monde dit oui. Jamais pour un projet perso.</small>
       </div>
@@ -151,6 +168,17 @@ async function onClick(e) {
     const { error } = await sb.rpc('treasury_deposit', { p_amount: v, p_note: null });
     if (error) return toast(/treasury/i.test(error.message) && /function|exist/i.test(error.message) ? 'Lance le script SQL « base complète » pour activer la cagnotte.' : error.message, true);
     toast(`${fmt(v)} aUEC déposés dans la cagnotte 🏦`);
+    await c.loadAll();
+    return;
+  }
+  if (e.target.closest('[data-tr="withdraw"]')) {
+    const mine = myShare();
+    if (!mine) return toast('Tu n\'as pas d\'argent à toi dans la cagnotte.', true);
+    const v = await askAmount({ title: 'Retirer mon argent de la cagnotte', text: `Tu peux retirer uniquement l'argent que tu as déposé et qui n'a pas encore servi à un projet : ${fmt(mine)} aUEC. Il revient sur ton compte ; le trésorier te le rend en jeu.`, confirm: 'Retirer', max: mine, slider: mine });
+    if (!v) return;
+    const { error } = await sb.rpc('treasury_withdraw', { p_amount: v, p_note: null });
+    if (error) return toast(/treasury_withdraw/i.test(error.message) ? 'Lance le script SQL « base complète » pour pouvoir retirer ton argent.' : error.message, true);
+    toast(`${fmt(v)} aUEC retirés de la cagnotte ↩`);
     await c.loadAll();
     return;
   }

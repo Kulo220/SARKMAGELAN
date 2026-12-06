@@ -1,17 +1,17 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062100';
-import * as adminMod from './admin.js?v=202612062100';
-import * as sessionsMod from './sessions.js?v=202612062100';
-import * as statsMod from './stats.js?v=202612062100';
-import * as tradeMod from './trade.js?v=202612062100';
-import * as notifyMod from './notify.js?v=202612062100';
-import * as profilesMod from './profiles.js?v=202612062100';
-import * as treasuryMod from './treasury.js?v=202612062100';
-import * as payoutMod from './payout.js?v=202612062100';
-import * as logsyncMod from './logsync.js?v=202612062100';
-import { openEquipment } from './equipment.js?v=202612062100';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062100';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062100';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062103';
+import * as adminMod from './admin.js?v=202612062103';
+import * as sessionsMod from './sessions.js?v=202612062103';
+import * as statsMod from './stats.js?v=202612062103';
+import * as tradeMod from './trade.js?v=202612062103';
+import * as notifyMod from './notify.js?v=202612062103';
+import * as profilesMod from './profiles.js?v=202612062103';
+import * as treasuryMod from './treasury.js?v=202612062103';
+import * as payoutMod from './payout.js?v=202612062103';
+import * as logsyncMod from './logsync.js?v=202612062103';
+import { openEquipment } from './equipment.js?v=202612062103';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062103';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062103';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -2414,6 +2414,7 @@ function activityLine(a) {
       return { icon: '🎯', text: `${who} a ajouté ${what} comme nouveau projet${k ? ` <span class="muted">(${k}${a.amount && d.goal_kind !== 'missions' ? ` · objectif ${fmt(a.amount)} aUEC` : ''})</span>` : ''}` };
     }
     case 'goal_completed': return { icon: '🎉', text: `Le projet ${what} est atteint ! <span class="muted">(validé par ${who})</span>` };
+    case 'treasury_withdraw': return { icon: '↩', text: `${who} a retiré <strong class="act-money">${fmt(a.amount)} aUEC</strong> de la cagnotte (son propre argent)` };
     case 'treasury_deposit': return { icon: '🏦', text: `${who} a déposé <strong class="act-money">${fmt(a.amount)} aUEC</strong> dans la cagnotte de l'orga` };
     case 'allocation_proposed': return { icon: '🗳', text: `${who} propose d'affecter <strong class="act-money">${fmt(a.amount)} aUEC</strong> de la cagnotte au projet ${what} : à vous de voter sur l'accueil` };
     case 'allocation_approved': return { icon: '🏦', text: `Vote unanime : <strong class="act-money">${fmt(a.amount)} aUEC</strong> de la cagnotte vont au projet ${what}` };
