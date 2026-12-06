@@ -1,17 +1,17 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062052';
-import * as adminMod from './admin.js?v=202612062052';
-import * as sessionsMod from './sessions.js?v=202612062052';
-import * as statsMod from './stats.js?v=202612062052';
-import * as tradeMod from './trade.js?v=202612062052';
-import * as notifyMod from './notify.js?v=202612062052';
-import * as profilesMod from './profiles.js?v=202612062052';
-import * as treasuryMod from './treasury.js?v=202612062052';
-import * as payoutMod from './payout.js?v=202612062052';
-import * as logsyncMod from './logsync.js?v=202612062052';
-import { openEquipment } from './equipment.js?v=202612062052';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062052';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062052';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062055';
+import * as adminMod from './admin.js?v=202612062055';
+import * as sessionsMod from './sessions.js?v=202612062055';
+import * as statsMod from './stats.js?v=202612062055';
+import * as tradeMod from './trade.js?v=202612062055';
+import * as notifyMod from './notify.js?v=202612062055';
+import * as profilesMod from './profiles.js?v=202612062055';
+import * as treasuryMod from './treasury.js?v=202612062055';
+import * as payoutMod from './payout.js?v=202612062055';
+import * as logsyncMod from './logsync.js?v=202612062055';
+import { openEquipment } from './equipment.js?v=202612062055';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062055';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062055';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -615,6 +615,18 @@ function renderStats() {
   $('#stat-today').textContent = fmt(sum(today));
   $('#stat-count').textContent = today.length;
   $('#stat-all').textContent = fmt(sum(groupGains()));
+  // projets perso
+  const perso = state.gains.filter((g) => g.personal);
+  $('#stat-perso-today').textContent = fmt(sum(perso.filter((g) => g.earned_on === localDate())));
+  $('#stat-perso-all').textContent = fmt(sum(perso));
+  const pGoals = state.goals.filter((g) => g.personal && !g.completed);
+  const mine = pGoals.filter((g) => g.created_by === state.user?.id).length;
+  $('#stat-perso-goals').textContent = pGoals.length;
+  $('#stat-perso-goals-sub').textContent = pGoals.length ? `dont ${mine} à toi` : '';
+  // temps de jeu : durée de toutes les tâches avec heure de début et de fin
+  const mins = state.gains.reduce((t, g) => t + (g.started_at && g.ended_at ? minutesBetween(hhmm(g.started_at), hhmm(g.ended_at)) || 0 : 0), 0);
+  $('#stat-minutes').textContent = fmt(mins);
+  $('#stat-minutes-sub').textContent = mins >= 60 ? `minutes · soit ${fmt(Math.floor(mins / 60))} h ${String(mins % 60).padStart(2, '0')}` : 'minutes';
   if (ranking.length) {
     $('#stat-top').textContent = '🏆 ' + pseudo(ranking[0].id);
     $('#stat-top-amount').textContent = fmt(ranking[0].total) + ' aUEC';

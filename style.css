@@ -1064,3 +1064,5 @@ body.side-open .sidebar { transform: none; visibility: visible; }
 .lb-bar { display: flex; }
 .lb-bar .lb-perso { background: linear-gradient(90deg, #8a6cff, #b59cff) !important; box-shadow: none !important; }
 .lb-split { font-size: 0.75rem; margin-top: 2px; }
+.stat.perso .stat-value { color: #b59cff; }
+.stat.time .stat-value { color: var(--ok); }
