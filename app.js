@@ -1,15 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612060046';
-import * as adminMod from './admin.js?v=202612060046';
-import * as sessionsMod from './sessions.js?v=202612060046';
-import * as statsMod from './stats.js?v=202612060046';
-import * as tradeMod from './trade.js?v=202612060046';
-import * as treasuryMod from './treasury.js?v=202612060046';
-import * as payoutMod from './payout.js?v=202612060046';
-import * as logsyncMod from './logsync.js?v=202612060046';
-import { openEquipment } from './equipment.js?v=202612060046';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612060046';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612060046';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061205';
+import * as adminMod from './admin.js?v=202612061205';
+import * as sessionsMod from './sessions.js?v=202612061205';
+import * as statsMod from './stats.js?v=202612061205';
+import * as tradeMod from './trade.js?v=202612061205';
+import * as treasuryMod from './treasury.js?v=202612061205';
+import * as payoutMod from './payout.js?v=202612061205';
+import * as logsyncMod from './logsync.js?v=202612061205';
+import { openEquipment } from './equipment.js?v=202612061205';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061205';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061205';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -580,6 +580,7 @@ function renderSelects() {
     (othersPerso.length ? `<optgroup label="🎁 Faire un don à… (objectif perso d'un autre joueur)">${othersPerso.map((g) => `<option value="${g.id}">🎁 ${esc(pseudo(g.created_by))} — ${esc(g.title)}</option>`).join('')}</optgroup>` : '');
   goalSel.value = ['personal', 'pot'].includes(prevGoal) || [...active, ...minePerso, ...othersPerso].some((g) => String(g.id) === prevGoal) ? prevGoal : 'personal';
   updateMissionsField();
+  syncGoalActivity();
 
   // filtre historique
   const histSel = $('#history-player');
@@ -897,11 +898,19 @@ function activityForGoal(g) {
   if (/minage|mining/.test(t)) return 'Minage';
   return 'Missions';
 }
-$('#gain-goal').addEventListener('change', () => {
-  updateMissionsField();
+/** Un objectif de missions / minage impose l'activité (pour que les grades montent dans le bon secteur) */
+function syncGoalActivity() {
   const v = $('#gain-goal').value;
   const act = activityForGoal(/^\d+$/.test(v) ? goalById(Number(v)) : null);
-  if (act) $('#gain-activity').value = act;
+  const sel = $('#gain-activity');
+  const forced = act && goalById(Number(v))?.kind !== 'ship' && goalById(Number(v))?.kind !== 'money' ? act : null;
+  if (forced) sel.value = forced;
+  sel.disabled = !!forced;
+  sel.title = forced ? 'Activité fixée par l\'objectif choisi' : '';
+}
+$('#gain-goal').addEventListener('change', () => {
+  updateMissionsField();
+  syncGoalActivity();
 });
 
 function updateGainHint() {
@@ -943,7 +952,7 @@ $('#gain-form').addEventListener('submit', async (e) => {
     task,
     started_at: start,
     ended_at: end,
-    activity: $('#gain-activity').value,
+    activity: activityForGoal(targetGoal) && !['ship', 'money'].includes(targetGoal?.kind) ? activityForGoal(targetGoal) : $('#gain-activity').value,
     goal_id: /^\d+$/.test(goalVal) && !donationTo ? Number(goalVal) : null,
     earned_on: $('#gain-date').value || localDate(),
     note: $('#gain-note').value.trim() || null,
