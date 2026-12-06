@@ -318,9 +318,18 @@ export function render() {
       ${s.running ? `<button type="button" class="btn btn-sm btn-ghost" data-ls="stop">⏸ Arrêter</button><button type="button" class="btn btn-sm btn-ghost" data-ls="pick">Changer de fichier</button>`
         : s.needsPermission ? '<button type="button" class="btn btn-primary btn-sm" data-ls="resume">▶ Reprendre la synchro</button><button type="button" class="btn btn-sm btn-ghost" data-ls="pick">Autre fichier</button>'
         : '<button type="button" class="btn btn-primary btn-sm" data-ls="pick">📂 Choisir mon Game.log</button>'}
-      <span class="muted small">${s.running ? `Lu ${s.lastRead ? timeAgo(new Date(s.lastRead).toISOString()) : '…'}${s.gameHandle ? ` · en jeu : ${esc(s.gameHandle)}` : ''}` : 'Dossier habituel : <code>C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\Game.log</code>'}</span>
+      <span class="muted small">${s.running ? `Lu ${s.lastRead ? timeAgo(new Date(s.lastRead).toISOString()) : '…'}${s.gameHandle ? ` · en jeu : ${esc(s.gameHandle)}` : ''}` : 'Le jeu est dans <code>Program Files</code> ? Le navigateur refuse ce dossier : lance d\'abord le petit programme ci-dessous.'}</span>
     </div>
     ${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}
+    ${s.running ? '' : `<details class="ls-help" ${load('helped', false) ? '' : 'open'}><summary>« Impossible d'ouvrir ce fichier… fichiers système » ?</summary>
+      <p class="small">Chrome, Edge et Opera interdisent aux sites de lire <code>C:\\Program Files</code>, où le jeu est installé par défaut. Solution en 3 étapes :</p>
+      <ol class="small">
+        <li><a href="sark-synchro-jeu.bat" download data-ls-helped>📥 Télécharge <b>sark-synchro-jeu.bat</b></a> et lance-le (double-clic). Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».</li>
+        <li>Laisse sa fenêtre ouverte pendant que tu joues : elle recopie le journal toutes les 3 secondes dans <code>Documents\\SARK MAGELAN\\Game.log</code>, sans rien modifier dans le jeu.</li>
+        <li>Ici, clique sur « 📂 Choisir mon Game.log » et prends <b>Documents → SARK MAGELAN → Game.log</b>. Le site s'en souviendra pour les prochaines fois.</li>
+      </ol>
+      <p class="muted small">Si ton jeu est installé ailleurs (ex : <code>D:\\StarCitizen</code>), tu peux choisir directement son Game.log, sans le programme.</p>
+    </details>`}
     <div class="ls-opts">
       <label class="check"><input type="checkbox" data-ls-opt="balance" ${st.balance ? 'checked' : ''}> Mettre mon solde à jour (achats et ventes)</label>
       <label class="check"><input type="checkbox" data-ls-opt="sells" ${st.sells ? 'checked' : ''}> Compter mes ventes comme gains perso <small class="muted">(revente de cargo : bénéfice seulement)</small></label>
@@ -340,6 +349,7 @@ export function render() {
 }
 
 function onClick(e) {
+  if (e.target.closest('[data-ls-helped]')) save('helped', true);
   const a = e.target.closest('[data-ls]');
   if (a) {
     if (a.dataset.ls === 'pick') pick();

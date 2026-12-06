@@ -901,6 +901,10 @@ span.goal-star { cursor: default; }
 .ls-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin: 16px 0 8px; }
 .ls-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ls-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 10px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--line); }
+.ls-help { margin: 10px 0; padding: 8px 12px; border-radius: 8px; background: rgba(255, 181, 71, 0.06); border: 1px solid rgba(255, 181, 71, 0.3); }
+.ls-help summary { cursor: pointer; font-weight: 700; color: var(--accent-2); }
+.ls-help ol { margin: 6px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.ls-help a { color: var(--accent); }
 .ls-tx { margin-top: 12px; }
 .ls-tx summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .ls-tx .ls-list { margin-top: 8px; }
