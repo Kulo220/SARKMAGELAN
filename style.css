@@ -842,6 +842,57 @@ span.goal-star { cursor: default; }
 .goal-create .card-head { position: relative; }
 .goal-create-close { order: 3; }
 
+/* ---------- Présence, cloche, notifications ---------- */
+.ingame-btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 14px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.ingame-btn:hover { border-color: var(--accent); color: var(--text); }
+.ingame-btn.on { color: var(--ok); border-color: rgba(61, 220, 151, 0.55); background: rgba(61, 220, 151, 0.08); }
+.ig-dot { width: 8px; height: 8px; border-radius: 50%; background: #3a4a5c; display: inline-block; flex: none; }
+.ingame-btn.on .ig-dot, .ig-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.owner-chip .ig-dot { margin-right: 5px; vertical-align: middle; }
+.bell-btn { position: relative; font-size: 1.15rem; background: none; border: none; cursor: pointer; padding: 4px 6px; line-height: 1; }
+.bell-btn .tab-badge { position: absolute; top: -4px; right: -6px; margin: 0; }
+.notif-list { display: flex; flex-direction: column; gap: 8px; }
+.notif { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 9px; background: var(--bg-2); border: 1px solid var(--line); }
+.notif.unread { border-color: var(--line-strong); box-shadow: inset 3px 0 0 var(--accent); }
+.notif-icon { font-size: 1.4rem; text-align: center; }
+.notif-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.notif-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.notif-msg { font-style: italic; }
+.notif-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.payslip summary { cursor: pointer; color: var(--accent); font-weight: 700; }
+.payslip table { margin-top: 6px; max-width: 460px; }
+.payslip-total td { font-weight: 700; color: var(--accent-2); font-size: 1.05rem; }
+/* locations entre membres */
+.fleet-rent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rent-ask.off { opacity: 0.55; }
+.rent-mode { margin-bottom: 10px; }
+/* fiches de paie (admin) */
+.payroll-admin { border-color: rgba(255, 181, 71, 0.4); }
+.payroll { background: var(--bg-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+.pay-input { width: 130px; text-align: right; padding: 5px 8px; }
+.pay-input.edited { border-color: var(--accent-2); color: var(--accent-2); }
+.pay-note { flex: 1 1 220px; }
+/* profils */
+.member-card[data-profile] { cursor: pointer; }
+.member-card[data-profile]:hover { border-color: var(--accent); }
+.owner-chip[data-profile] { cursor: pointer; }
+.pr-card > .card-head select { width: auto; min-width: 200px; }
+.pr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 16px; }
+.pr-avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-family: 'Orbitron', sans-serif; font-size: 1.8rem; color: #04121c; background: linear-gradient(135deg, var(--accent), #1a8fd0); box-shadow: 0 0 20px rgba(57, 198, 255, 0.4); }
+.pr-id { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 220px; }
+.pr-id h2 { margin: 0; color: #fff; text-transform: none; letter-spacing: 0; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pr-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.discord-tag { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.88rem; font-weight: 700; color: #c9d2ff; background: rgba(88, 101, 242, 0.18); border: 1px solid rgba(88, 101, 242, 0.55); border-radius: 12px; padding: 2px 10px; cursor: pointer; }
+.discord-tag:hover { background: rgba(88, 101, 242, 0.3); }
+.pr-stats { margin-bottom: 16px; }
+.pr-level { margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+.pr-level-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pr-acts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pr-acts li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.pr-fleet { max-height: none; }
+.pr-fleet li { justify-content: space-between; }
+@media (max-width: 640px) { .ig-text { display: none; } .ingame-btn { padding: 5px 7px; } }
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }

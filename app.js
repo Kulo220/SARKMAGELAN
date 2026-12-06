@@ -1,15 +1,17 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061416';
-import * as adminMod from './admin.js?v=202612061416';
-import * as sessionsMod from './sessions.js?v=202612061416';
-import * as statsMod from './stats.js?v=202612061416';
-import * as tradeMod from './trade.js?v=202612061416';
-import * as treasuryMod from './treasury.js?v=202612061416';
-import * as payoutMod from './payout.js?v=202612061416';
-import * as logsyncMod from './logsync.js?v=202612061416';
-import { openEquipment } from './equipment.js?v=202612061416';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061416';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061416';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061732';
+import * as adminMod from './admin.js?v=202612061732';
+import * as sessionsMod from './sessions.js?v=202612061732';
+import * as statsMod from './stats.js?v=202612061732';
+import * as tradeMod from './trade.js?v=202612061732';
+import * as notifyMod from './notify.js?v=202612061732';
+import * as profilesMod from './profiles.js?v=202612061732';
+import * as treasuryMod from './treasury.js?v=202612061732';
+import * as payoutMod from './payout.js?v=202612061732';
+import * as logsyncMod from './logsync.js?v=202612061732';
+import { openEquipment } from './equipment.js?v=202612061732';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061732';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061732';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -194,6 +196,7 @@ const DB_UPDATE_MSG = 'La base doit être mise à jour pour le profil (script SQ
 function openProfile() {
   const p = me();
   $('#pf-pseudo').value = p.pseudo || '';
+  $('#pf-discord').value = p.discord || '';
   $('#pf-balance').value = p.balance ? fmt(p.balance) : '';
   $('#pf-pledge').value = p.pledge ? fmt(p.pledge) : '';
   $('#pw-user').value = state.user?.email || '';
@@ -278,9 +281,14 @@ $('#profile-form').addEventListener('submit', async (e) => {
   btn.disabled = true;
   const specialty = $('#pf-spec').value || null;
   const secondary = $$('#pf-secondary input:checked').map((i) => i.value).filter((v) => v !== specialty);
-  const { error } = await sb.from('profiles')
-    .update({ pseudo: name, balance, pledge, specialty, secondary, updated_at: new Date().toISOString() })
+  const discord = $('#pf-discord').value.trim().slice(0, 40) || null;
+  let { error } = await sb.from('profiles')
+    .update({ pseudo: name, balance, pledge, specialty, secondary, discord, updated_at: new Date().toISOString() })
     .eq('id', state.user.id);
+  if (error && /discord/i.test(error.message)) {
+    ({ error } = await sb.from('profiles').update({ pseudo: name, balance, pledge, specialty, secondary, updated_at: new Date().toISOString() }).eq('id', state.user.id));
+    if (!error) toast('Pseudo Discord non enregistré : lance le script SQL « base complète ».', true);
+  }
   btn.disabled = false;
   if (error) {
     if (/specialty|secondary/i.test(error.message)) return toast('La base doit être mise à jour pour les grades (script SQL dans le chat).', true);
@@ -373,7 +381,7 @@ async function fetchAll(table, orderCol) {
 async function loadAll() {
   const opt = (table, order, flag) => fetchAll(table, order).then((r) => { state[flag] = false; return r; })
     .catch(() => { state[flag] = true; return []; });
-  const [profiles, goals, gains, fleet, activity, contribs, events, rsvps, seasons, treasury, allocations, allocVotes] = await Promise.all([
+  const [profiles, goals, gains, fleet, activity, contribs, events, rsvps, seasons, treasury, allocations, allocVotes, notifications, rentals, payrolls] = await Promise.all([
     fetchAll('profiles', 'pseudo'),
     fetchAll('goals', 'created_at'),
     fetchAll('gains', 'earned_on'),
@@ -394,6 +402,9 @@ async function loadAll() {
     opt('treasury', 'created_at', 'treasuryMissing'),
     opt('allocations', 'created_at', 'allocationsMissing'),
     opt('allocation_votes', 'created_at', 'votesMissing'),
+    opt('notifications', 'created_at', 'notificationsMissing'),
+    opt('rental_requests', 'created_at', 'rentalsMissing'),
+    opt('payrolls', 'created_at', 'payrollsMissing'),
   ]);
   state.profiles = profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   state.goals = goals;
@@ -407,6 +418,9 @@ async function loadAll() {
   state.treasury = treasury;
   state.allocations = allocations;
   state.allocVotes = allocVotes;
+  state.notifications = notifications;
+  state.rentals = rentals;
+  state.payrolls = payrolls;
   lastFullLoad = Date.now();
   renderAll();
   fixMissingImages();
@@ -418,6 +432,7 @@ const TABLE_KEY = {
   gains: 'gains', goals: 'goals', profiles: 'profiles', fleet: 'fleet', goal_contributions: 'contribs',
   events: 'events', event_rsvps: 'rsvps', seasons: 'seasons', activity: 'activity',
   treasury: 'treasury', allocations: 'allocations', allocation_votes: 'allocVotes',
+  notifications: 'notifications', rental_requests: 'rentals', payrolls: 'payrolls',
 };
 const rowKey = (table, r) => (table === 'event_rsvps' ? `${r.event_id}:${r.player_id}` : table === 'allocation_votes' ? `${r.allocation_id}:${r.player_id}` : r.id);
 function resortState(key) {
@@ -548,6 +563,9 @@ function renderAll() {
   renderCalendar();
   renderDonInbox();
   treasuryMod.render();
+  notifyMod.renderBadge();
+  if (!$('#tab-notifications').hidden) notifyMod.render();
+  if (!$('#tab-profile').hidden) profilesMod.render();
   if (chat.loaded) renderChat();
   $('#admin-tab').hidden = !isOfficer();
   sessionsMod.renderBadges();
@@ -834,6 +852,8 @@ function showTab(name) {
   if (name === 'trade') tradeMod.open();
   if (name === 'payout') payoutMod.render();
   if (name === 'ships') openShipsTab();
+  if (name === 'notifications') notifyMod.render();
+  if (name === 'profile') profilesMod.render();
   if (name === 'admin') adminMod.open();
   if (name === 'calendar') { renderCalendar(); logsyncMod.render(); }
   window.scrollTo({ top: 0 });
@@ -978,9 +998,11 @@ $('#gain-form').addEventListener('submit', async (e) => {
     note: $('#gain-note').value.trim() || null,
   };
   if (personal) row.personal = true;
-  const shipId = Number($('#gain-ship').value) || null;
+  const shipVal = $('#gain-ship').value;
+  const shipId = /^\d+$/.test(shipVal) ? Number(shipVal) : null;
   if (shipId) row.fleet_id = shipId;
-  try { localStorage.setItem('gain-ship', shipId ? String(shipId) : ''); } catch { /* indisponible */ }
+  if (/^r\d+$/.test(shipVal)) row.rental_id = Number(shipVal.slice(1));
+  try { localStorage.setItem('gain-ship', shipVal || ''); } catch { /* indisponible */ }
   if (targetGoal && isCount(targetGoal)) {
     const n = parseInt($('#gain-missions').value, 10);
     if (!(n >= 1 && n <= 999)) { btn.disabled = false; return toast('Nombre de missions invalide (1 à 999)', true); }
@@ -2317,7 +2339,7 @@ function renderMembers() {
           const total = state.gains.filter((x) => x.player_id === p.id).reduce((t, x) => t + Number(x.amount), 0);
           const ships = (state.fleet || []).filter((r) => r.owner_id === p.id).length;
           return `
-          <article class="member-card ${p.id === state.user.id ? 'me' : ''}">
+          <article class="member-card ${p.id === state.user.id ? 'me' : ''}" data-profile="${p.id}" role="button" tabindex="0" title="Voir le profil">
             <div class="member-head">
               <strong class="member-name">${esc(p.pseudo)}</strong>
               ${g ? `<span class="member-level" style="--gc:${g.spec.color}">Niv. ${g.n}</span>` : ''}
@@ -2384,8 +2406,9 @@ function roiBlock(r, { mine = false } = {}) {
 function renderGainShips() {
   const sel = $('#gain-ship');
   const mine = activeFleet().filter((r) => r.owner_id === state.user?.id).sort((a, b) => a.ship_name.localeCompare(b.ship_name, 'fr') || a.id - b.id);
-  $('#gain-ship-wrap').hidden = !mine.length;
-  if (!mine.length) { sel.innerHTML = ''; return; }
+  const rented = notifyMod.myActiveRentals();
+  $('#gain-ship-wrap').hidden = !mine.length && !rented.length;
+  if (!mine.length && !rented.length) { sel.innerHTML = ''; return; }
   const cur = sel.value || (() => { try { return localStorage.getItem('gain-ship') || ''; } catch { return ''; } })();
   const total = {}; const seen = {};
   mine.forEach((r) => { total[r.ship_name] = (total[r.ship_name] || 0) + 1; });
@@ -2394,8 +2417,8 @@ function renderGainShips() {
     seen[r.ship_name] = (seen[r.ship_name] || 0) + 1;
     const nb = total[r.ship_name] > 1 ? ` n°${seen[r.ship_name]}` : '';
     return `<option value="${r.id}">${esc(r.ship_name)}${nb}${r.rental_end ? ' (loué)' : ''}${x.pct != null ? ` · ${fmtPct(x.pct)} rentabilisé` : ''}</option>`;
-  }).join('');
-  sel.value = mine.some((r) => String(r.id) === cur) ? cur : '';
+  }).join('') + rented.map((r) => `<option value="r${r.id}">🔑 ${esc(r.ship_name)} de ${esc(pseudo(r.owner_id))}${r.mode === 'share' ? ` (${r.share_pct} % pour lui)` : ''}</option>`).join('');
+  sel.value = mine.some((r) => String(r.id) === cur) || rented.some((r) => `r${r.id}` === cur) ? cur : '';
 }
 /** Rentabilité sur la page Flotte : seulement quand on affiche « Ma flotte » */
 function renderFleetRoi() {
@@ -2428,6 +2451,22 @@ function fleetModels(rows) {
     m.owners.set(r.owner_id, (m.owners.get(r.owner_id) || 0) + 1);
   }
   return [...map.values()];
+}
+
+/** Locations entre membres sur une carte de la flotte : en cours, ou bouton pour demander */
+function fleetRentLines(m) {
+  const rows = activeFleet().filter((r) => (r.ship_id ? `id:${r.ship_id}` : `n:${r.ship_name.toLowerCase()}`) === m.key && !r.rental_end);
+  const out = [];
+  const asked = new Set();
+  for (const r of rows) {
+    const act = notifyMod.activeRentalOf(r.id);
+    if (act) { out.push(`<div class="rental-chip">🔑 ${esc(pseudo(r.owner_id))} le loue à ${esc(pseudo(act.renter_id))} · reste <b>${timeLeft(act.ends_at)}</b></div>`); continue; }
+    if (r.owner_id === state.user.id || asked.has(r.owner_id)) continue;
+    asked.add(r.owner_id);
+    const both = notifyMod.inGame(me()) && notifyMod.inGame(state.profiles.find((p) => p.id === r.owner_id));
+    out.push(`<button type="button" class="btn btn-sm btn-ghost rent-ask ${both ? '' : 'off'}" data-rent-ask="${r.id}" title="${both ? 'Demander à louer ce vaisseau' : 'Possible seulement quand vous êtes tous les deux en jeu (bouton 🎮)'}">🔑 Louer à ${esc(pseudo(r.owner_id))}</button>`);
+  }
+  return out.length ? `<div class="fleet-rent">${out.join('')}</div>` : '';
 }
 
 function renderFleet() {
@@ -2482,7 +2521,8 @@ function renderFleet() {
         <div class="ship-card-roles">${m.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
         ${m.scu ? `<div class="muted small">📦 ${fmt(m.scu)} SCU</div>` : ''}
         ${m.rentals.map((r) => `<div class="rental-chip">🔑 ${m.rentals.length < m.count || m.count > 1 ? `${esc(pseudo(r.owner_id))} : ` : ''}loué, reste <b>${timeLeft(r.rental_end)}</b> <span class="muted">(jusqu'au ${dt(r.rental_end)})</span></div>`).join('')}
-        <div class="fleet-owners">${[...m.owners.entries()].map(([id, n]) => `<span class="owner-chip ${id === state.user.id ? 'me' : ''}">${who(id, false)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>
+        <div class="fleet-owners">${[...m.owners.entries()].map(([id, n]) => `<span class="owner-chip ${id === state.user.id ? 'me' : ''}" data-profile="${id}">${notifyMod.inGame(state.profiles.find((p) => p.id === id)) ? '<span class="ig-dot on" title="En jeu"></span>' : ''}${who(id, false)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>
+        ${fleetRentLines(m)}
       </div>
     </article>`).join('')
     : `<p class="empty">${all.length ? 'Aucun vaisseau ne correspond à ces filtres.' : 'La flotte est vide. Ajoute tes vaisseaux depuis ton profil (clic sur ton pseudo).'}</p>`;
@@ -2614,10 +2654,10 @@ const ctx = {
   sb, state, $, $$, esc, fmt, fmtShort, toast, pseudo, who, gradeBadge, specById, SPECIALTIES, LEVELS, levelFor,
   loadAll, parseAmount, localDate, me, isOfficer, isAdmin, ROLE_LABEL, timeAgo, prettyDate, toEmail, askText, askAmount,
   showTab, groupGains, sum, minutesBetween, hhmm, fmtDuration, prefillTask, currentSeason, safeUrl, LOGIN_DOMAIN,
-  fetchAll, renderAll, goalProgress,
+  fetchAll, renderAll, goalProgress, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
 };
 setCalcHooks({ prefillTask });
-[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;

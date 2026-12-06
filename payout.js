@@ -178,7 +178,8 @@ function renderResult() {
       </div>
     </div>
     <div class="am-actions left po-actions">
-      <button type="button" class="btn btn-sm btn-primary" data-chat>💬 Envoyer le récap dans le chat</button>
+      <button type="button" class="btn btn-sm btn-primary" data-submit>📨 Envoyer à un admin pour validation</button>
+      <button type="button" class="btn btn-sm" data-chat>💬 Envoyer le récap dans le chat</button>
       <button type="button" class="btn btn-sm" data-copy>📋 Copier le récap</button>
       ${r.people.some((x) => x.member === c.state.user.id) ? '<button type="button" class="btn btn-sm btn-ghost" data-mine>📝 Noter ma part comme tâche</button>' : ''}
     </div>`;
@@ -246,6 +247,19 @@ async function onClick(e) {
     const { error } = await c.sb.from('chat_messages').insert({ author_id: c.state.user.id, body });
     if (error) return toast(error.message, true);
     toast('Récap envoyé dans le chat 💬');
+    return;
+  }
+  if (e.target.closest('[data-submit]')) {
+    if (!r.people.length) return toast('Ajoute au moins un participant', true);
+    const data = {
+      title: p.title || null, revenue: Math.round(r.revenue), spent: Math.round(r.spent), profit: Math.round(r.profit), mode: p.mode,
+      people: r.people.map((x) => ({ member: x.member || null, name: x.name, total: x.total, refund: Math.round(x.refund), share: Math.round(x.share), pct: Math.round(x.sharePct * 1000) / 10, explain: explain(x, r), collected: Math.round(x.collected) })),
+      transfers: r.transfers,
+    };
+    const { error } = await c.sb.rpc('submit_payroll', { p_title: p.title || null, p_revenue: Math.round(r.revenue), p_data: data });
+    if (error) return toast(/submit_payroll/i.test(error.message) ? 'Lance le script SQL « base complète » pour activer la validation des payes.' : error.message, true);
+    toast('Fiche envoyée : un admin va la valider 📨');
+    await c.loadAll();
     return;
   }
   if (e.target.closest('[data-mine]')) {

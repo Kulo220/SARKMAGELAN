@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612061416">
+  <link rel="stylesheet" href="style.css?v=202612061732">
 </head>
 <body>
 
@@ -38,6 +38,8 @@
       <button type="button" class="menu-btn" id="menu-btn" aria-controls="sidebar" aria-expanded="false" title="Menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-btn-text">Menu</span></button>
       <div class="brand"><img class="logo-sm-img" src="logo.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
       <div class="user">
+        <button type="button" id="ingame-btn" class="ingame-btn" title="Indiquer que je suis connecté en jeu"><span class="ig-dot"></span><span class="ig-text">Hors jeu</span></button>
+        <button type="button" id="bell-btn" class="bell-btn" title="Notifications">🔔<span class="tab-badge" id="bell-count" hidden></span></button>
         <button id="me-btn" class="link me-btn" title="Mon profil"></button>
         <button id="logout-btn" class="btn btn-ghost btn-sm" title="Déconnexion"><span class="lo-icon" aria-hidden="true">⏻</span><span class="lo-text">Déconnexion</span></button>
       </div>
@@ -51,10 +53,12 @@
         <button class="tab" data-tab="sessions"><span class="si">📅</span>Sessions<span class="tab-badge info" id="session-badge" hidden></span></button>
         <button class="tab" data-tab="calendar"><span class="si">🗓</span>Calendrier</button>
         <button class="tab" data-tab="stats"><span class="si">📊</span>Stats</button>
+        <button class="tab" data-tab="notifications"><span class="si">🔔</span>Notifications<span class="tab-badge" id="notif-badge" hidden></span></button>
         <div class="side-group" data-group="orga">
           <button type="button" class="side-group-btn" aria-expanded="false"><span class="si">🏛</span>Orga<span class="chev" aria-hidden="true">▸</span></button>
           <div class="side-sub" hidden>
             <button class="tab" data-tab="members"><span class="si">👥</span>Membres</button>
+            <button class="tab" data-tab="profile"><span class="si">🪪</span>Profils</button>
             <button class="tab" data-tab="fleet"><span class="si">🚀</span>Flotte</button>
             <button class="tab" data-tab="history"><span class="si">📜</span>Historique</button>
           </div>
@@ -540,6 +544,28 @@
         </div>
       </div>
 
+      <!-- ---------- NOTIFICATIONS ---------- -->
+      <div class="panel" id="tab-notifications" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>🔔 Notifications</h2>
+            <div class="am-actions"><button type="button" class="btn btn-sm btn-ghost" data-notif-perm>Activer sur ce navigateur</button><button type="button" class="btn btn-sm btn-ghost" data-notif-clear>Tout supprimer</button></div>
+          </div>
+          <div id="notif-list" class="notif-list"></div>
+        </div>
+      </div>
+
+      <!-- ---------- PROFILS ---------- -->
+      <div class="panel" id="tab-profile" hidden>
+        <div class="card pr-card">
+          <div class="card-head">
+            <h2>🪪 Profil d'un membre</h2>
+            <select id="pr-select" aria-label="Choisir un membre"></select>
+          </div>
+          <div id="pr-body"></div>
+        </div>
+      </div>
+
       <!-- ---------- VAISSEAUX ---------- -->
       <div class="panel" id="tab-ships" hidden>
         <div class="card">
@@ -607,6 +633,10 @@
 
       <!-- ---------- ADMIN ---------- -->
       <div class="panel" id="tab-admin" hidden>
+        <div class="card payroll-admin" id="adm-payrolls-card" hidden>
+          <div class="card-head"><h2>📨 Fiches de paie à valider</h2><span class="muted small">Tu peux corriger le montant d'un joueur avant de valider.</span></div>
+          <div id="adm-payrolls"></div>
+        </div>
         <div class="card">
           <div class="card-head">
             <h2>Membres et comptes</h2>
@@ -776,9 +806,14 @@
       <h2 id="profile-title">Mon profil</h2>
 
       <form id="profile-form">
-        <label>Pseudo
-          <input type="text" id="pf-pseudo" maxlength="32" required>
-        </label>
+        <div class="row">
+          <label>Pseudo
+            <input type="text" id="pf-pseudo" maxlength="32" required>
+          </label>
+          <label>Pseudo Discord <small class="muted">(visible par les membres)</small>
+            <input type="text" id="pf-discord" maxlength="40" placeholder="ex : nova#1234 ou nova_sc">
+          </label>
+        </div>
         <div class="row">
           <label>Argent de mon personnage (aUEC)
             <input type="text" id="pf-balance" inputmode="decimal" placeholder="ex : 1M, 850k">
@@ -906,6 +941,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612061416"></script>
+  <script type="module" src="app.js?v=202612061732"></script>
 </body>
 </html>

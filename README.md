@@ -28,6 +28,8 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | `trade.js` | Routes commerciales (prix UEX Corp) |
 | `payout.js` | Calculateur de paye d'une session |
 | `treasury.js` | Cagnotte de l'orga (dépôts, votes à l'unanimité) |
+| `notify.js` | Notifications, statut en jeu, locations de vaisseaux entre membres |
+| `profiles.js` | Page Profils (profil de chaque membre) |
 | `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave) |
 | `mining.js` | Minage et salvage (données UEX Corp) |
 | `ships.js` | Catalogue des vaisseaux (UEX Corp) |

@@ -6,6 +6,13 @@ let c; // contexte partagé (voir app.js)
 const ui = { accounts: null, accountsAt: 0, loading: false, lastBackup: null };
 
 export function init(ctx) {
+  document.addEventListener('input', (e) => { const box = e.target.closest('#adm-payrolls .payroll'); if (box && e.target.matches('.pay-input')) updatePayroll(box); });
+  document.addEventListener('click', (e) => {
+    const ok = e.target.closest('[data-pay-ok]');
+    const no = e.target.closest('[data-pay-no]');
+    if (ok) reviewPayroll(Number(ok.dataset.payOk), true);
+    if (no) reviewPayroll(Number(no.dataset.payNo), false);
+  });
   c = ctx;
   const { $ } = c;
   $('#adm-gen').addEventListener('click', () => { $('#adm-pass').value = genPassword(); });
@@ -50,9 +57,86 @@ async function loadLastBackup() {
 
 const loginOf = (email) => (email || '').replace(new RegExp(`@${(c.LOGIN_DOMAIN || 'sark.local').replace('.', '\\.')}$`, 'i'), '');
 
+// ---------------------------------------------------------------- fiches de paie
+/** Qui donne combien à qui, d'après ce que chacun a encaissé et ce qu'il doit recevoir */
+function transfersFor(people) {
+  const bal = people.map((x) => ({ name: x.name, v: (Number(x.collected) || 0) - (Number(x.total) || 0) }));
+  if (!people.some((x) => Number(x.collected) > 0)) return [];
+  const give = bal.filter((b) => b.v > 0.5).sort((a, b) => b.v - a.v);
+  const get = bal.filter((b) => b.v < -0.5).sort((a, b) => a.v - b.v);
+  const out = [];
+  let i = 0; let j = 0;
+  while (i < give.length && j < get.length) {
+    const amt = Math.min(give[i].v, -get[j].v);
+    if (amt >= 1) out.push({ from: give[i].name, to: get[j].name, amount: Math.round(amt) });
+    give[i].v -= amt; get[j].v += amt;
+    if (give[i].v < 0.5) i++;
+    if (get[j].v > -0.5) j++;
+  }
+  return out;
+}
+function renderPayrolls() {
+  const { $, esc, fmt, state, who, isAdmin, timeAgo } = c;
+  const card = $('#adm-payrolls-card');
+  const list = (state.payrolls || []).filter((p) => p.status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at));
+  card.hidden = !isAdmin() || state.payrollsMissing;
+  if (card.hidden) return;
+  const done = (state.payrolls || []).filter((p) => p.status !== 'pending').sort((a, b) => (b.reviewed_at || '').localeCompare(a.reviewed_at || '')).slice(0, 5);
+  $('#adm-payrolls').innerHTML = (list.length ? list.map((pr) => `
+    <div class="payroll" data-payroll="${pr.id}">
+      <div class="alloc-head"><span><strong>${esc(pr.title || 'Session')}</strong> · vente <b>${fmt(pr.revenue)} aUEC</b></span><span class="muted small">envoyée par ${who(pr.created_by, false)} · ${timeAgo(pr.created_at)}</span></div>
+      <div class="table-wrap"><table class="table compact"><thead><tr><th>Joueur</th><th>Calcul</th><th class="num">Encaissé</th><th class="num">À recevoir</th></tr></thead><tbody>
+        ${(pr.data?.people || []).map((x, i) => `<tr><td><strong>${esc(x.name)}</strong>${x.member ? '' : ' <small class="muted">(invité)</small>'}</td><td class="muted small">${esc(x.explain || '')}</td>
+          <td class="num">${x.collected ? fmt(x.collected) : '—'}</td>
+          <td class="num"><input type="text" inputmode="decimal" class="pay-input" data-pay-line="${i}" value="${fmt(x.total)}" data-orig="${x.total}"></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="payroll-sum muted small"></div>
+      <div class="payroll-transfers"></div>
+      <div class="alloc-actions">
+        <input type="text" class="pay-note" maxlength="150" placeholder="Note pour les joueurs (optionnel)">
+        <button type="button" class="btn btn-sm btn-primary" data-pay-ok="${pr.id}">✅ Valider et envoyer les fiches</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-pay-no="${pr.id}">❌ Refuser</button>
+      </div>
+    </div>`).join('') : '<p class="empty">Aucune fiche en attente.</p>')
+    + (done.length ? `<details class="ls-tx"><summary>Dernières fiches traitées</summary><ul class="ls-list">${done.map((p) => `<li><span>${p.status === 'approved' ? '✅' : '❌'} ${esc(p.title || 'Session')} · ${fmt(p.revenue)}</span><small class="muted">${p.reviewed_at ? timeAgo(p.reviewed_at) : ''}</small></li>`).join('')}</ul></details>` : '');
+  $$('#adm-payrolls .payroll').forEach(updatePayroll);
+}
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+function payrollLines(box) {
+  const pr = (c.state.payrolls || []).find((p) => p.id === Number(box.dataset.payroll));
+  const people = (pr?.data?.people || []).map((x, i) => {
+    const v = c.parseAmount(box.querySelector(`[data-pay-line="${i}"]`).value || '0');
+    const total = Number.isFinite(v) && v >= 0 ? Math.round(v) : x.total;
+    return { ...x, total, edited: total !== Number(x.total) || !!x.edited };
+  });
+  return { pr, people };
+}
+function updatePayroll(box) {
+  const { fmt, esc } = c;
+  const { pr, people } = payrollLines(box);
+  if (!pr) return;
+  const sum = people.reduce((t, x) => t + x.total, 0);
+  box.querySelector('.payroll-sum').innerHTML = `Total réparti : <b>${fmt(sum)}</b> / ${fmt(pr.revenue)} aUEC${sum !== pr.revenue ? ` <span class="bad-text">(écart ${sum > pr.revenue ? '+' : ''}${fmt(sum - pr.revenue)})</span>` : ''}`;
+  box.querySelector('.payroll-transfers').innerHTML = transfersFor(people).map((t) => `<div class="small">💸 ${esc(t.from)} donne <b>${fmt(t.amount)}</b> à ${esc(t.to)}</div>`).join('');
+  box.querySelectorAll('.pay-input').forEach((inp) => inp.classList.toggle('edited', c.parseAmount(inp.value || '0') !== Number(inp.dataset.orig)));
+}
+async function reviewPayroll(id, approve) {
+  const { sb, toast } = c;
+  const box = document.querySelector(`[data-payroll="${id}"]`);
+  const { pr, people } = payrollLines(box);
+  const note = box.querySelector('.pay-note').value.trim() || null;
+  if (!approve && !confirm('Refuser cette fiche de paie ?')) return;
+  const data = { ...pr.data, people, transfers: transfersFor(people) };
+  const { error } = await sb.rpc('review_payroll', { p_id: id, p_approve: approve, p_data: approve ? data : null, p_note: note });
+  if (error) return toast(error.message, true);
+  toast(approve ? 'Fiches de paie envoyées à chaque joueur 💵' : 'Fiche refusée');
+  await c.loadAll();
+}
+
 export function render() {
   if (!c) return;
   const { $, esc, fmt, state, who, ROLE_LABEL, isAdmin, timeAgo } = c;
+  renderPayrolls();
   const meRole = c.me().role || 'member';
   $('#adm-me').textContent = `Tu es ${ROLE_LABEL[meRole] || meRole}${isAdmin() ? ' : tu peux aussi changer les rôles.' : '.'}`;
 
@@ -196,8 +280,9 @@ const BACKUP_TABLES = [
   ['profiles', 'pseudo'], ['goals', 'id'], ['gains', 'id'], ['goal_contributions', 'id'], ['fleet', 'id'],
   ['events', 'id'], ['event_rsvps', 'updated_at'], ['seasons', 'id'], ['activity', 'id'],
   ['treasury', 'id'], ['allocations', 'id'], ['allocation_votes', 'created_at'],
+  ['rental_requests', 'id'], ['payrolls', 'id'],
 ];
-const IDENTITY = new Set(['goals', 'gains', 'goal_contributions', 'fleet', 'events', 'seasons', 'activity', 'treasury', 'allocations']);
+const IDENTITY = new Set(['goals', 'gains', 'goal_contributions', 'fleet', 'events', 'seasons', 'activity', 'treasury', 'allocations', 'rental_requests', 'payrolls']);
 
 async function exportData(format) {
   const { toast } = c;

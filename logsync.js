@@ -142,6 +142,7 @@ async function poll() {
     }
     s.lastRead = Date.now();
     s.error = '';
+    c.keepInGame?.();
   } catch (e) {
     s.error = e.name === 'NotFoundError' ? 'Fichier introuvable (le jeu l\'a peut-être remplacé) : choisis-le à nouveau.' : e.message;
     if (e.name === 'NotAllowedError') { s.needsPermission = true; stop(); }
