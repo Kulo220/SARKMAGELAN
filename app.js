@@ -1,15 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061337';
-import * as adminMod from './admin.js?v=202612061337';
-import * as sessionsMod from './sessions.js?v=202612061337';
-import * as statsMod from './stats.js?v=202612061337';
-import * as tradeMod from './trade.js?v=202612061337';
-import * as treasuryMod from './treasury.js?v=202612061337';
-import * as payoutMod from './payout.js?v=202612061337';
-import * as logsyncMod from './logsync.js?v=202612061337';
-import { openEquipment } from './equipment.js?v=202612061337';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061337';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061337';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061340';
+import * as adminMod from './admin.js?v=202612061340';
+import * as sessionsMod from './sessions.js?v=202612061340';
+import * as statsMod from './stats.js?v=202612061340';
+import * as tradeMod from './trade.js?v=202612061340';
+import * as treasuryMod from './treasury.js?v=202612061340';
+import * as payoutMod from './payout.js?v=202612061340';
+import * as logsyncMod from './logsync.js?v=202612061340';
+import { openEquipment } from './equipment.js?v=202612061340';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061340';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061340';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -832,6 +832,7 @@ function showTab(name) {
   if (name === 'stats') statsMod.render();
   if (name === 'trade') tradeMod.open();
   if (name === 'payout') payoutMod.render();
+  if (name === 'ships') openShipsTab();
   if (name === 'admin') adminMod.open();
   if (name === 'calendar') { renderCalendar(); logsyncMod.render(); }
   window.scrollTo({ top: 0 });
@@ -1665,6 +1666,93 @@ let catalogTimer;
 }));
 ['sf-maker', 'sf-role', 'sf-sort', 'sf-scu', 'sf-buyable'].forEach((id) => $('#' + id).addEventListener('change', () => { goalForm.shown = 48; renderCatalog(); }));
 $('#sf-more').addEventListener('click', () => { goalForm.shown += 48; renderCatalog(); });
+
+// ---------------------------------------------------------------- onglet Outils → Vaisseaux (tous les vaisseaux)
+const shipsTab = { shown: 48, ready: false };
+const orgFleetCount = (id) => activeFleet().filter((r) => r.ship_id === id).length;
+async function openShipsTab() {
+  if (shipsTab.ready) { renderShipsTab(); return; }
+  $('#sh-grid').innerHTML = '<p class="empty">Chargement des vaisseaux…</p>';
+  try {
+    goalForm.ships = goalForm.ships || await loadShips();
+    const { makers, roles } = shipFacets(goalForm.ships);
+    $('#sh-maker').innerHTML = `<option value="">Tous les fabricants</option>` + makers.map((m) => `<option>${esc(m)}</option>`).join('');
+    $('#sh-role').innerHTML = `<option value="">Tous les rôles</option>` + roles.map((r) => `<option>${esc(r)}</option>`).join('');
+    shipsTab.ready = true;
+    renderShipsTab();
+  } catch (e) {
+    console.error(e);
+    $('#sh-grid').innerHTML = `<p class="empty">Impossible de charger la liste des vaisseaux (${esc(e.message)}).</p>`;
+  }
+}
+function renderShipsTab() {
+  if (!goalForm.ships) return;
+  const avail = $('#sh-avail').value;
+  const sort = $('#sh-sort').value;
+  let list = filterShips(goalForm.ships, {
+    q: $('#sh-q').value, maker: $('#sh-maker').value, role: $('#sh-role').value, scu: $('#sh-scu').value,
+    sort: sort === 'rent-asc' ? 'name' : sort, mode: 'buy',
+  });
+  if (avail === 'buy') list = list.filter((s) => s.price);
+  if (avail === 'rent') list = list.filter((s) => s.rent);
+  if (avail === 'owned') list = list.filter((s) => orgFleetCount(s.id));
+  if (avail === 'concept') list = list.filter((s) => s.concept);
+  if (sort === 'rent-asc') list = list.slice().sort((a, b) => (a.rent || Infinity) - (b.rent || Infinity) || a.full.localeCompare(b.full, 'fr'));
+  const shown = list.slice(0, shipsTab.shown);
+  $('#sh-count').textContent = `${list.length} vaisseau${list.length > 1 ? 'x' : ''}`;
+  $('#sh-grid').innerHTML = shown.length ? shown.map((s) => {
+    const url = shipImage(s);
+    const mine = myFleetCount(s.id);
+    const org = orgFleetCount(s.id);
+    return `
+      <div class="ship-card" data-ship="${s.id}">
+        <div class="ship-card-media">
+          <div class="ship-card-img">${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ship-img="${s.id}">` : '<span>🚀</span>'}</div>
+          <button type="button" class="card-fleet-btn ${mine ? 'owned' : ''}" data-sh-fleet="${s.id}" title="Ajouter à ma flotte">${mine ? `✓ ×${mine} · ＋` : '＋ Ma flotte'}</button>
+          ${s.concept ? '<span class="sh-concept">Concept</span>' : ''}
+        </div>
+        <div class="ship-card-body">
+          <div class="ship-card-maker">${esc(s.maker)}</div>
+          <div class="ship-card-name">${esc(s.name)}</div>
+          <div class="ship-card-roles">${s.roles.slice(0, 3).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>
+          <div class="ship-card-scu">📦 ${s.scu ? `${fmt(s.scu)} SCU` : 'pas de soute'}${s.crew ? ` · 👥 ${esc(String(s.crew))}` : ''}</div>
+          <div class="sh-prices">
+            <div>🛒 ${s.price ? `<b>${fmt(s.price)}</b> <small>aUEC</small>${s.where ? `<br><small class="muted">${esc(s.where)}${s.shops > 1 ? ` · +${s.shops - 1}` : ''}</small>` : ''}` : '<small class="muted">pas en vente en jeu</small>'}</div>
+            <div>🔑 ${s.rent ? `<b>${fmt(s.rent)}</b> <small>/ jour</small>${s.rentWhere ? `<br><small class="muted">${esc(s.rentWhere)}</small>` : ''}` : '<small class="muted">pas en location</small>'}</div>
+          </div>
+          ${org ? `<div class="sh-org">🏛 ${org} dans la flotte de l'orga</div>` : ''}
+          ${s.price || s.rent ? `<button type="button" class="btn btn-sm btn-ghost sh-goal" data-sh-goal="${s.id}">🎯 En faire un objectif</button>` : ''}
+        </div>
+      </div>`;
+  }).join('') : '<p class="empty">Aucun vaisseau ne correspond à ces filtres.</p>';
+  $('#sh-more').hidden = list.length <= shipsTab.shown;
+  shown.filter((s) => !shipImage(s)).forEach(queueShipImage);
+}
+let shTimer;
+$('#sh-q').addEventListener('input', () => { clearTimeout(shTimer); shTimer = setTimeout(() => { shipsTab.shown = 48; renderShipsTab(); }, 200); });
+['sh-maker', 'sh-role', 'sh-scu', 'sh-avail', 'sh-sort'].forEach((id) => $('#' + id).addEventListener('change', () => { shipsTab.shown = 48; renderShipsTab(); }));
+$('#sh-more').addEventListener('click', () => { shipsTab.shown += 48; renderShipsTab(); });
+$('#sh-grid').addEventListener('click', (e) => {
+  const fb = e.target.closest('[data-sh-fleet]');
+  if (fb) {
+    const ship = goalForm.ships.find((x) => x.id === Number(fb.dataset.shFleet));
+    if (ship) addShipToFleet(ship, fb).then(renderShipsTab);
+    return;
+  }
+  const gb = e.target.closest('[data-sh-goal]');
+  if (gb) {
+    const s = goalForm.ships.find((x) => x.id === Number(gb.dataset.shGoal));
+    if (!s) return;
+    showTab('goals');
+    setGoalKind('ship');
+    if (!s.price && s.rent) $('#ship-mode-seg button[data-mode="rent"]')?.click();
+    else if (state.shipMode !== 'buy') $('#ship-mode-seg button[data-mode="buy"]')?.click();
+    initShipCatalog().then(() => {
+      $(`#ship-catalog [data-ship="${s.id}"]`) ? $(`#ship-catalog [data-ship="${s.id}"]`).click() : (() => { $('#sf-q').value = s.name; renderCatalog(); $(`#ship-catalog [data-ship="${s.id}"]`)?.click(); })();
+      $('#goal-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+});
 
 $('#ship-catalog').addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-ship]')) { e.preventDefault(); e.target.click(); }

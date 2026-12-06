@@ -817,6 +817,16 @@ span.goal-star { cursor: default; }
 .alloc-form .btn { margin-bottom: 2px; }
 @media (max-width: 760px) { .alloc-form { grid-template-columns: 1fr; } }
 
+/* ---------- Outils → Vaisseaux ---------- */
+.ships-filters #sh-q { flex: 2 1 260px; }
+.ships-all { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.sh-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.88rem; margin-top: 2px; }
+.sh-prices b { color: #fff; font-variant-numeric: tabular-nums; }
+.sh-org { font-size: 0.82rem; color: var(--ok); }
+.sh-goal { margin-top: 6px; width: 100%; }
+.sh-concept { position: absolute; top: 8px; left: 8px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 4px; background: rgba(255, 181, 71, 0.9); color: #1a1300; }
+.ship-card-media { position: relative; }
+
 /* ---------- Synchronisation avec le jeu ---------- */
 .logsync .ls-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .ls-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }

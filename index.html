@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612061337">
+  <link rel="stylesheet" href="style.css?v=202612061340">
 </head>
 <body>
 
@@ -62,6 +62,7 @@
         <div class="side-group" data-group="tools">
           <button type="button" class="side-group-btn" aria-expanded="false"><span class="si">🧰</span>Outils<span class="chev" aria-hidden="true">▸</span></button>
           <div class="side-sub" hidden>
+            <button class="tab" data-tab="ships"><span class="si">🚀</span>Vaisseaux</button>
             <button class="tab" data-tab="mining"><span class="si">⛏</span>Minage</button>
             <button class="tab" data-tab="salvage"><span class="si">♻</span>Salvage</button>
             <button class="tab" data-tab="trade"><span class="si">📦</span>Commerce</button>
@@ -535,6 +536,47 @@
         </div>
       </div>
 
+      <!-- ---------- VAISSEAUX ---------- -->
+      <div class="panel" id="tab-ships" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>🚀 Tous les vaisseaux</h2>
+            <span class="muted small" id="sh-count"></span>
+          </div>
+          <div class="filters ships-filters">
+            <input type="search" id="sh-q" placeholder="Rechercher un vaisseau (ex : Cutlass, Prospector)" aria-label="Rechercher">
+            <select id="sh-maker" aria-label="Fabricant"><option value="">Tous les fabricants</option></select>
+            <select id="sh-role" aria-label="Rôle"><option value="">Tous les rôles</option></select>
+            <select id="sh-scu" aria-label="Taille du cargo">
+              <option value="0">Cargo : toutes tailles</option>
+              <option value="1">Avec soute</option>
+              <option value="1-31">Petit (1 à 31 SCU)</option>
+              <option value="32-99">Moyen (32 à 99 SCU)</option>
+              <option value="100-399">Grand (100 à 399 SCU)</option>
+              <option value="400">Très grand (400 SCU et +)</option>
+            </select>
+            <select id="sh-avail" aria-label="Disponibilité">
+              <option value="all">Tous les vaisseaux</option>
+              <option value="buy">Achetables en jeu</option>
+              <option value="rent">Louables en jeu</option>
+              <option value="owned">Dans la flotte de l'orga</option>
+              <option value="concept">Concepts (pas encore en jeu)</option>
+            </select>
+            <select id="sh-sort" aria-label="Trier">
+              <option value="name">Nom (A → Z)</option>
+              <option value="price-asc">Prix d'achat croissant</option>
+              <option value="price-desc">Prix d'achat décroissant</option>
+              <option value="rent-asc">Location la moins chère</option>
+              <option value="scu-desc">Cargo : le plus grand</option>
+              <option value="scu-asc">Cargo : le plus petit</option>
+            </select>
+          </div>
+          <div id="sh-grid" class="ship-catalog ships-all"></div>
+          <div class="center"><button type="button" id="sh-more" class="btn btn-ghost btn-sm" hidden>Afficher plus</button></div>
+          <p class="muted small">Prix en jeu : données UEX Corp (envoyées par les joueurs).</p>
+        </div>
+      </div>
+
       <!-- ---------- PAYE ---------- -->
       <div class="panel" id="tab-payout" hidden>
         <div class="card">
@@ -860,6 +902,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612061337"></script>
+  <script type="module" src="app.js?v=202612061340"></script>
 </body>
 </html>

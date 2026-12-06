@@ -10,7 +10,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 - **Calendrier** : semaine en kanban (tâches et sessions) et **synchronisation avec le jeu** (lecture du `Game.log` : achats et ventes → solde et gains, missions terminées → à noter en un clic)
 - **Stats** : gains par semaine, rendement aUEC/heure par activité, par joueur, heures de jeu, jours actifs, archives des saisons
 - **Orga** : membres et grades (spécialité + niveau), flotte commune, historique
-- **Outils** : minage et salvage (avec calculateur de vente), routes commerciales, calculateur de paye, équipement
+- **Outils** : tous les vaisseaux, minage et salvage (avec calculateur de vente), routes commerciales, calculateur de paye, équipement
 - **Admin** (officiers et admins) : comptes (création, mot de passe, blocage, rôle, solde), sauvegardes JSON / SQL, clôture de saison au wipe
 - **Chat** de l'orga avec les grades, vidé automatiquement après 7 jours
 - **Temps réel** : les changements des autres membres s'affichent sans recharger la page
