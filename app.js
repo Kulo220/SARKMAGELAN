@@ -1,17 +1,17 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062055';
-import * as adminMod from './admin.js?v=202612062055';
-import * as sessionsMod from './sessions.js?v=202612062055';
-import * as statsMod from './stats.js?v=202612062055';
-import * as tradeMod from './trade.js?v=202612062055';
-import * as notifyMod from './notify.js?v=202612062055';
-import * as profilesMod from './profiles.js?v=202612062055';
-import * as treasuryMod from './treasury.js?v=202612062055';
-import * as payoutMod from './payout.js?v=202612062055';
-import * as logsyncMod from './logsync.js?v=202612062055';
-import { openEquipment } from './equipment.js?v=202612062055';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062055';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062055';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062100';
+import * as adminMod from './admin.js?v=202612062100';
+import * as sessionsMod from './sessions.js?v=202612062100';
+import * as statsMod from './stats.js?v=202612062100';
+import * as tradeMod from './trade.js?v=202612062100';
+import * as notifyMod from './notify.js?v=202612062100';
+import * as profilesMod from './profiles.js?v=202612062100';
+import * as treasuryMod from './treasury.js?v=202612062100';
+import * as payoutMod from './payout.js?v=202612062100';
+import * as logsyncMod from './logsync.js?v=202612062100';
+import { openEquipment } from './equipment.js?v=202612062100';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062100';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062100';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -692,6 +692,7 @@ function goalCard(goal, { compact = false } = {}) {
   if (!compact && !goal.personal) {
     actions = `
     <div class="goal-actions">
+      ${goal.completed || isCount(goal) || goal.kind === 'salvage' ? '' : `<button class="btn btn-sm" data-act="group-add" data-id="${goal.id}">＋ Mon argent</button>`}
       <button class="btn btn-sm" data-act="toggle" data-id="${goal.id}">${goal.completed ? 'Réactiver' : goal.kind === 'ship' ? '✓ Acheté / terminé' : '✓ Terminé'}</button>
       <button class="btn btn-sm btn-ghost" data-act="del-goal" data-id="${goal.id}">Supprimer</button>
     </div>`;
@@ -1211,6 +1212,22 @@ document.addEventListener('click', async (e) => {
     return toast('Seul le joueur qui a créé cet objectif perso peut le valider ou le supprimer', true);
   }
 
+  if (act === 'group-add') {
+    const g = goalById(id);
+    const { collected } = goalProgress(g);
+    const left = Math.max(0, g.target - collected);
+    const bal = Number(me().balance) || 0;
+    if (!bal) return toast('Indique d\'abord l\'argent de ton personnage dans ton profil (clic sur ton pseudo).', true);
+    const amount = await askAmount({
+      title: `Mettre de mon argent dans « ${g.title} »`,
+      text: `L'argent est retiré de ton compte (${fmt(bal)} aUEC) et fait avancer l'objectif tout de suite. Reste à trouver : ${fmt(left)} aUEC. Pense à donner l'argent en jeu à celui qui fera l'achat.`,
+      confirm: 'Mettre cet argent', max: Math.min(bal, left || bal), slider: Math.min(bal, left || bal),
+    });
+    if (!amount) return;
+    const { error } = await sb.from('goal_contributions').insert({ goal_id: id, from_id: state.user.id, amount, kind: 'group', status: 'confirmed' });
+    if (error) return toast(/objectifs personnels|kind_check/i.test(error.message) ? 'Lance le script SQL « base complète » pour pouvoir financer les objectifs de groupe.' : error.message, true);
+    toast(`+${fmt(amount)} aUEC pour « ${g.title} » 💰`);
+  }
   if (act === 'own-add' || act === 'donate') {
     const g = goalById(id);
     const { pending, collected } = goalProgress(g);
@@ -1770,6 +1787,91 @@ let shTimer;
 $('#sh-q').addEventListener('input', () => { clearTimeout(shTimer); shTimer = setTimeout(() => { shipsTab.shown = 48; renderShipsTab(); }, 200); });
 ['sh-maker', 'sh-role', 'sh-scu', 'sh-avail', 'sh-sort'].forEach((id) => $('#' + id).addEventListener('change', () => { shipsTab.shown = 48; renderShipsTab(); }));
 $('#sh-more').addEventListener('click', () => { shipsTab.shown += 48; renderShipsTab(); });
+// ---- fiche descriptive d'un vaisseau (clic sur une carte de Outils → Vaisseaux)
+const wikiDetails = new Map();
+async function wikiShip(name) {
+  if (wikiDetails.has(name)) return wikiDetails.get(name);
+  try {
+    const res = await fetch(`${SC_API}?${new URLSearchParams({ 'filter[name]': name })}`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const list = (await res.json()).data || [];
+    const n = name.toLowerCase();
+    const v = list.find((x) => (x.name || '').toLowerCase() === n) || list.find((x) => n.includes((x.name || '').toLowerCase()) || (x.name || '').toLowerCase().includes(n)) || list[0] || null;
+    wikiDetails.set(name, v);
+    return v;
+  } catch { return null; }
+}
+const tr = (o) => (o && typeof o === 'object' ? o.fr_FR || o.en_EN || Object.values(o)[0] || '' : o || '');
+const STATUS_FR = { 'flight-ready': 'Jouable en jeu', 'in-concept': 'Concept', 'in-production': 'En production' };
+const SIZE_FR = { Vehicle: 'Véhicule', Snub: 'Très petit', Small: 'Petit', Medium: 'Moyen', Large: 'Grand', Capital: 'Capital' };
+async function openShipSheet(s) {
+  let m = document.getElementById('ship-sheet');
+  if (!m) { m = document.createElement('div'); m.id = 'ship-sheet'; m.className = 'modal'; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-sheet-close]')) m.hidden = true; }); }
+  const img = shipImage(s);
+  const base = (v) => {
+    const spec = [];
+    const add = (label, val) => { if (val !== undefined && val !== null && val !== '' && val !== 0 && val !== '0') spec.push(`<div class="spec"><span>${label}</span><b>${val}</b></div>`); };
+    add('Fabricant', esc(s.maker));
+    add('Rôles', esc(s.roles.join(', ')));
+    if (v) {
+      add('Rôle précis', esc(tr(v.foci?.[0]) || v.role || ''));
+      add('Taille', esc(SIZE_FR[tr(v.size)] || tr(v.size)));
+      add('Statut', esc(STATUS_FR[tr(v.production_status)] || tr(v.production_status)));
+      add('Équipage', v.crew ? (v.crew.max && v.crew.max !== v.crew.min ? `${v.crew.min} à ${v.crew.max}` : v.crew.min) : '');
+      const m1 = (x) => Number(x).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+      add('Dimensions', v.sizes?.length ? `${m1(v.sizes.length)} × ${m1(v.sizes.beam)} × ${m1(v.sizes.height)} m (L × l × h)` : '');
+      add('Masse', v.mass_total || v.mass ? `${fmt(Math.round((v.mass_total || v.mass) / 1000))} t` : '');
+      add('Vitesse', v.speed?.scm ? `${fmt(v.speed.scm)} m/s (max ${fmt(v.speed.max)} m/s)` : '');
+      add('Coque', v.health ? `${fmt(v.health)} PV` : '');
+      add('Bouclier', v.shield?.hp ? `${fmt(v.shield.hp)} PV` : '');
+      add('Saut quantique', v.quantum?.quantum_speed ? `${fmt(Math.round(v.quantum.quantum_speed / 1000))} km/s` : '');
+      add('Minerai', v.ore_capacity ? `${fmt(v.ore_capacity)} SCU` : '');
+      add('Prix en boutique RSI', v.msrp ? `${fmt(v.msrp)} $` : '');
+    }
+    add('Cargo', s.scu ? `${fmt(s.scu)} SCU` : (v?.cargo_capacity ? `${fmt(v.cargo_capacity)} SCU` : 'pas de soute'));
+    const shops = (v?.uex_prices?.purchase || []).filter((x) => Number(x.price_buy) > 0).sort((a, b) => a.price_buy - b.price_buy).slice(0, 6);
+    const desc = tr(v?.game_description) || tr(v?.description);
+    const owners = activeFleet().filter((r) => r.ship_id === s.id);
+    return `
+      <div class="modal-card ship-sheet" role="dialog" aria-modal="true" aria-label="Fiche ${esc(s.full)}">
+        <button type="button" class="modal-close" data-sheet-close title="Fermer">✕</button>
+        <div class="sheet-img">${img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : '<span>🚀</span>'}${s.concept ? '<span class="sh-concept">Concept</span>' : ''}</div>
+        <div class="sheet-head"><div class="ship-card-maker">${esc(s.maker)}</div><h2>${esc(s.name)}</h2>
+          <div class="ship-card-roles">${s.roles.map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div></div>
+        ${desc ? `<p class="sheet-desc">${esc(desc)}</p>` : v === undefined ? '<p class="muted small">Chargement de la description…</p>' : '<p class="muted small">Pas de description disponible.</p>'}
+        <div class="sheet-specs">${spec.join('')}</div>
+        <h3 class="ls-title">Prix en jeu</h3>
+        <div class="sh-prices sheet-prices">
+          <div>🛒 ${s.price ? `<b>${fmt(s.price)}</b> aUEC<br><small class="muted">${esc(s.where || '')}</small>` : '<small class="muted">pas en vente en jeu</small>'}</div>
+          <div>🔑 ${s.rent ? `<b>${fmt(s.rent)}</b> / jour<br><small class="muted">${esc(s.rentWhere || '')}</small>` : '<small class="muted">pas en location</small>'}</div>
+        </div>
+        ${shops.length > 1 ? `<ul class="ls-list sheet-shops">${shops.map((x) => `<li><span>${esc(x.terminal_name || x.terminal || x.city_name || x.space_station_name || 'Terminal')}</span><b>${fmt(x.price_buy)} aUEC</b></li>`).join('')}</ul>` : ''}
+        ${owners.length ? `<p class="sh-org">🏛 Dans la flotte de : ${[...new Set(owners.map((r) => r.owner_id))].map((id) => esc(pseudo(id))).join(', ')}</p>` : ''}
+        <div class="modal-actions">
+          ${v?.web_url ? `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(v.web_url) || '#')}" target="_blank" rel="noopener">Fiche complète (wiki)</a>` : ''}
+          <button type="button" class="btn btn-sm" data-sh-fleet="${s.id}">＋ Ma flotte</button>
+          ${s.price || s.rent ? `<button type="button" class="btn btn-sm btn-primary" data-sh-goal="${s.id}">🎯 En faire un objectif</button>` : ''}
+        </div>
+      </div>`;
+  };
+  m.innerHTML = base(wikiDetails.has(s.name) ? wikiDetails.get(s.name) : undefined);
+  m.hidden = false;
+  if (!wikiDetails.has(s.name)) {
+    const v = await wikiShip(s.name);
+    if (!m.hidden) m.innerHTML = base(v || null);
+  }
+}
+document.addEventListener('click', (e) => {
+  const sheet = e.target.closest('#ship-sheet');
+  if (!sheet) return;
+  const fb = e.target.closest('[data-sh-fleet]');
+  const gb = e.target.closest('[data-sh-goal]');
+  if (!fb && !gb) return;
+  sheet.hidden = true;
+  const card = $(`#sh-grid [${fb ? 'data-sh-fleet' : 'data-sh-goal'}="${(fb || gb).dataset[fb ? 'shFleet' : 'shGoal']}"]`);
+  if (card) card.click();
+});
+
 $('#sh-grid').addEventListener('click', (e) => {
   const fb = e.target.closest('[data-sh-fleet]');
   if (fb) {
@@ -1778,6 +1880,12 @@ $('#sh-grid').addEventListener('click', (e) => {
     return;
   }
   const gb = e.target.closest('[data-sh-goal]');
+  if (!gb) {
+    const card = e.target.closest('.ship-card[data-ship]');
+    const ship = card && goalForm.ships.find((x) => x.id === Number(card.dataset.ship));
+    if (ship) openShipSheet(ship);
+    return;
+  }
   if (gb) {
     const s = goalForm.ships.find((x) => x.id === Number(gb.dataset.shGoal));
     if (!s) return;
@@ -1961,6 +2069,22 @@ $('#mg-plan').addEventListener('click', (e) => {
 });
 
 // ---- enregistrement
+// clic sur la carte d'un objectif : mettre de son argent (groupe), ajouter à son objectif perso, ou faire un don
+document.addEventListener('click', (e) => {
+  const card = e.target.closest('article.goal[data-goal]');
+  if (!card || e.target.closest('button, a, input, select, textarea, label, .don-list, .chip')) return;
+  const g = goalById(Number(card.dataset.goal));
+  if (!g || g.completed || isCount(g) || g.kind === 'salvage') return;
+  const act = !g.personal ? 'group-add' : isOwner(g) ? 'own-add' : 'donate';
+  const b = document.createElement('button');
+  b.dataset.act = act;
+  b.dataset.id = String(g.id);
+  b.hidden = true;
+  card.appendChild(b);
+  b.click();
+  b.remove();
+});
+
 // le formulaire de création n'apparaît qu'après un clic sur ＋
 function showGoalCreate(open) {
   $('#goal-create').hidden = !open;
@@ -2310,6 +2434,7 @@ function activityLine(a) {
     case 'fleet_added': return { icon: '🚀', text: `${who} a ajouté ${what} à sa flotte` };
     case 'gain_deleted': return { icon: '🗑', text: `${who} a supprimé la contribution de ${money} de <strong>${esc(pseudo(a.by_id))}</strong>${a.title ? ` (${what})` : ''}` };
     case 'contribution_deleted': return { icon: '🗑', text: `${who} a supprimé ${d.kind === 'own' ? 'l\'argent perso' : 'le don'} de ${money} de <strong>${esc(pseudo(a.by_id))}</strong> pour ${what}` };
+    case 'group_contribution': return { icon: '💰', text: `${who} a mis ${money} de son compte dans le projet ${what}` };
     case 'own_contribution': return { icon: '💰', text: `${who} a mis ${money} de côté pour son objectif perso ${what}` };
     case 'donation_sent': return { icon: '🎁', text: `${who} a fait un don de ${money} à ${esc(pseudo(a.by_id))} pour ${what} <span class="muted">(en attente)</span>` };
     case 'donation_confirmed': return { icon: '🤝', text: `${who} a bien reçu le don de ${money} de <strong>${esc(pseudo(a.by_id))}</strong> pour ${what}` };
