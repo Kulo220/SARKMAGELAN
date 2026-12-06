@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612061205">
+  <link rel="stylesheet" href="style.css?v=202612061331">
 </head>
 <body>
 
@@ -35,38 +35,43 @@
   <!-- ===================== APPLICATION ===================== -->
   <section id="app-view" hidden>
     <header class="topbar">
+      <button type="button" class="menu-btn" id="menu-btn" aria-controls="sidebar" aria-expanded="false" title="Menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-btn-text">Menu</span></button>
       <div class="brand"><img class="logo-sm-img" src="logo.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
-      <nav class="tabs" id="main-nav">
-        <button class="tab active" data-tab="today">Accueil<span class="tab-badge" id="don-badge" hidden></span><span class="tab-badge info" id="vote-badge" hidden title="Votes de la cagnotte en attente"></span></button>
-        <button class="tab" data-tab="goals">Objectifs</button>
-        <button class="tab" data-tab="sessions">Sessions<span class="tab-badge info" id="session-badge" hidden></span></button>
-        <button class="tab" data-tab="calendar">Calendrier</button>
-        <button class="tab" data-tab="stats">Stats</button>
-        <div class="tab-group">
-          <button type="button" class="tab-group-btn" data-menu="orga" aria-expanded="false">Orga ▾</button>
-          <div class="tab-menu" id="menu-orga" hidden>
-            <button class="tab" data-tab="members">👥 Membres</button>
-            <button class="tab" data-tab="fleet">🚀 Flotte</button>
-            <button class="tab" data-tab="history">📜 Historique</button>
-          </div>
-        </div>
-        <div class="tab-group">
-          <button type="button" class="tab-group-btn" data-menu="tools" aria-expanded="false">Outils ▾</button>
-          <div class="tab-menu" id="menu-tools" hidden>
-            <button class="tab" data-tab="mining">⛏ Minage</button>
-            <button class="tab" data-tab="salvage">♻ Salvage</button>
-            <button class="tab" data-tab="trade">📦 Commerce</button>
-            <button class="tab" data-tab="payout">💰 Paye</button>
-            <button class="tab" data-tab="equipment">🛡 Équipement</button>
-          </div>
-        </div>
-        <button class="tab" data-tab="admin" id="admin-tab" hidden>⚙ Admin</button>
-      </nav>
       <div class="user">
         <button id="me-btn" class="link me-btn" title="Mon profil"></button>
         <button id="logout-btn" class="btn btn-ghost btn-sm" title="Déconnexion"><span class="lo-icon" aria-hidden="true">⏻</span><span class="lo-text">Déconnexion</span></button>
       </div>
     </header>
+
+    <div class="side-backdrop" id="side-backdrop" hidden></div>
+    <aside class="sidebar" id="sidebar" aria-label="Menu principal">
+      <nav class="side-nav" id="main-nav">
+        <button class="tab active" data-tab="today"><span class="si">🏠</span>Accueil<span class="tab-badge" id="don-badge" hidden></span><span class="tab-badge info" id="vote-badge" hidden title="Votes de la cagnotte en attente"></span></button>
+        <button class="tab" data-tab="goals"><span class="si">🎯</span>Objectifs</button>
+        <button class="tab" data-tab="sessions"><span class="si">📅</span>Sessions<span class="tab-badge info" id="session-badge" hidden></span></button>
+        <button class="tab" data-tab="calendar"><span class="si">🗓</span>Calendrier</button>
+        <button class="tab" data-tab="stats"><span class="si">📊</span>Stats</button>
+        <div class="side-group" data-group="orga">
+          <button type="button" class="side-group-btn" aria-expanded="false"><span class="si">🏛</span>Orga<span class="chev" aria-hidden="true">▸</span></button>
+          <div class="side-sub" hidden>
+            <button class="tab" data-tab="members"><span class="si">👥</span>Membres</button>
+            <button class="tab" data-tab="fleet"><span class="si">🚀</span>Flotte</button>
+            <button class="tab" data-tab="history"><span class="si">📜</span>Historique</button>
+          </div>
+        </div>
+        <div class="side-group" data-group="tools">
+          <button type="button" class="side-group-btn" aria-expanded="false"><span class="si">🧰</span>Outils<span class="chev" aria-hidden="true">▸</span></button>
+          <div class="side-sub" hidden>
+            <button class="tab" data-tab="mining"><span class="si">⛏</span>Minage</button>
+            <button class="tab" data-tab="salvage"><span class="si">♻</span>Salvage</button>
+            <button class="tab" data-tab="trade"><span class="si">📦</span>Commerce</button>
+            <button class="tab" data-tab="payout"><span class="si">💰</span>Paye</button>
+            <button class="tab" data-tab="equipment"><span class="si">🛡</span>Équipement</button>
+          </div>
+        </div>
+        <button class="tab" data-tab="admin" id="admin-tab" hidden><span class="si">⚙</span>Admin</button>
+      </nav>
+    </aside>
 
     <main>
       <!-- ---------- AUJOURD'HUI ---------- -->
@@ -855,6 +860,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612061205"></script>
+  <script type="module" src="app.js?v=202612061331"></script>
 </body>
 </html>

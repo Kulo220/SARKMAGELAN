@@ -1,15 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061205';
-import * as adminMod from './admin.js?v=202612061205';
-import * as sessionsMod from './sessions.js?v=202612061205';
-import * as statsMod from './stats.js?v=202612061205';
-import * as tradeMod from './trade.js?v=202612061205';
-import * as treasuryMod from './treasury.js?v=202612061205';
-import * as payoutMod from './payout.js?v=202612061205';
-import * as logsyncMod from './logsync.js?v=202612061205';
-import { openEquipment } from './equipment.js?v=202612061205';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061205';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061205';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612061331';
+import * as adminMod from './admin.js?v=202612061331';
+import * as sessionsMod from './sessions.js?v=202612061331';
+import * as statsMod from './stats.js?v=202612061331';
+import * as tradeMod from './trade.js?v=202612061331';
+import * as treasuryMod from './treasury.js?v=202612061331';
+import * as payoutMod from './payout.js?v=202612061331';
+import * as logsyncMod from './logsync.js?v=202612061331';
+import { openEquipment } from './equipment.js?v=202612061331';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612061331';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612061331';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -130,6 +130,7 @@ function showLogin() {
 
 async function enter(user) {
   state.user = user;
+  requestAnimationFrame(() => document.documentElement.style.setProperty('--top-h', `${$('.topbar').offsetHeight}px`));
   $('#login-view').hidden = true;
   $('#app-view').hidden = false;
   resetEndTime();
@@ -793,11 +794,31 @@ function renderHistory() {
 }
 
 // ---------------------------------------------------------------- navigation
-function closeMenus() { $$('.tab-menu').forEach((m) => { m.hidden = true; }); $$('.tab-group-btn').forEach((b) => b.setAttribute('aria-expanded', 'false')); }
+// menu latéral : groupes dépliants (Menu → Orga → Membres), tiroir sur mobile
+const DRAWER_MQ = window.matchMedia('(max-width: 1100px)');
+const sideOpenGroups = new Set((() => { try { return JSON.parse(localStorage.getItem('side-groups')) || []; } catch { return []; } })());
+function setGroup(g, open) {
+  g.querySelector('.side-sub').hidden = !open;
+  g.querySelector('.side-group-btn').setAttribute('aria-expanded', String(open));
+  g.classList.toggle('open', open);
+  if (open) sideOpenGroups.add(g.dataset.group); else sideOpenGroups.delete(g.dataset.group);
+  try { localStorage.setItem('side-groups', JSON.stringify([...sideOpenGroups])); } catch { /* indisponible */ }
+}
+function setSidebar(open) {
+  document.body.classList.toggle('side-open', open);
+  $('#menu-btn').setAttribute('aria-expanded', String(open));
+  $('#side-backdrop').hidden = !(open && DRAWER_MQ.matches);
+  if (!DRAWER_MQ.matches) { try { localStorage.setItem('side-collapsed', open ? '0' : '1'); } catch { /* indisponible */ } }
+}
+function closeMenus() { if (DRAWER_MQ.matches) setSidebar(false); }
 function showTab(name) {
   if (!$('#tab-' + name)) name = 'today';
   $$('.tab').forEach((x) => x.classList.toggle('active', x.dataset.tab === name));
-  $$('.tab-group').forEach((g) => g.classList.toggle('active', !!g.querySelector(`.tab[data-tab="${name}"]`)));
+  $$('.side-group').forEach((g) => {
+    const has = !!g.querySelector(`.tab[data-tab="${name}"]`);
+    g.classList.toggle('active', has);
+    if (has) setGroup(g, true);
+  });
   $$('.panel').forEach((p) => (p.hidden = p.id !== 'tab-' + name));
   closeMenus();
   try { localStorage.setItem('last-tab', name); } catch { /* indisponible */ }
@@ -816,22 +837,19 @@ function showTab(name) {
   window.scrollTo({ top: 0 });
 }
 $$('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
-$$('.tab-group-btn').forEach((b) => b.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const menu = $('#menu-' + b.dataset.menu);
-  const open = menu.hidden;
-  closeMenus();
-  if (!open) return;
-  const r = b.getBoundingClientRect();
-  menu.hidden = false;
-  menu.style.top = `${r.bottom + 6}px`;
-  menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
-  b.setAttribute('aria-expanded', 'true');
-}));
-document.addEventListener('click', (e) => { if (!e.target.closest('.tab-menu')) closeMenus(); });
+$$('.side-group').forEach((g) => {
+  setGroup(g, sideOpenGroups.has(g.dataset.group));
+  g.querySelector('.side-group-btn').addEventListener('click', () => setGroup(g, g.querySelector('.side-sub').hidden));
+});
+$('#menu-btn').addEventListener('click', () => setSidebar(!document.body.classList.contains('side-open')));
+$('#side-backdrop').addEventListener('click', () => setSidebar(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
-window.addEventListener('resize', closeMenus);
-window.addEventListener('scroll', closeMenus, { passive: true });
+// ordinateur : menu ouvert par défaut (sauf si replié) ; mobile : fermé
+const topH = () => document.documentElement.style.setProperty('--top-h', `${$('.topbar').offsetHeight}px`);
+window.addEventListener('resize', topH);
+const initSidebar = () => { topH(); let collapsed = '0'; try { collapsed = localStorage.getItem('side-collapsed') || '0'; } catch { /* indisponible */ } setSidebar(!DRAWER_MQ.matches && collapsed !== '1'); };
+initSidebar();
+DRAWER_MQ.addEventListener('change', initSidebar);
 
 $$('#period-seg button').forEach((b) => b.addEventListener('click', () => {
   state.period = b.dataset.period;
