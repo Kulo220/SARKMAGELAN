@@ -30,6 +30,7 @@ const s = {
   leftover: '', pendingShop: new Map(), lastRead: 0, error: '', gameHandle: '',
   queue: Promise.resolve(),
   found: [], waiting: false, live: false, lastScan: 0, // appli Windows
+  unsel: new Set(), // missions décochées (exclues du run groupé)
 };
 
 // ---------------------------------------------------------------- stockage local
@@ -438,8 +439,15 @@ export function render() {
     </div>` : ''}
     ${pending.length ? `
       <h3 class="ls-title">Missions terminées à enregistrer (${pending.length})</h3>
+      ${pending.length > 1 ? (() => {
+        const n = pending.filter((p) => !s.unsel.has(p.id)).length;
+        return `<div class="ls-run">
+          <span>📦 Tu as touché une seule paie pour plusieurs missions ? Coche-les et note-les ensemble.</span>
+          <button type="button" class="btn btn-primary btn-sm" data-ls-run ${n < 2 ? 'disabled' : ''}>📦 Noter le run de ${n} mission${n > 1 ? 's' : ''}</button>
+        </div>`;
+      })() : ''}
       <ul class="ls-list">${pending.map((p) => `
-        <li><span>✅ <strong>${esc(p.name)}</strong> <small class="muted">· ${timeAgo(p.at)} · ${esc(c.specById(p.activity)?.label || p.activity)}</small></span>
+        <li><span>${pending.length > 1 ? `<input type="checkbox" class="ls-sel" data-ls-sel="${esc(p.id)}" ${s.unsel.has(p.id) ? '' : 'checked'} aria-label="Inclure dans le run">` : '✅'} <strong>${esc(p.name)}</strong> <small class="muted">· ${timeAgo(p.at)} · ${esc(c.specById(p.activity)?.label || p.activity)}</small></span>
           <span><button type="button" class="btn btn-sm" data-ls-save="${esc(p.id)}">📝 Noter la récompense</button>
           <button type="button" class="icon-btn" data-ls-skip="${esc(p.id)}" title="Ignorer">✕</button></span></li>`).join('')}</ul>` : ''}
     ${tx.length ? `
@@ -478,6 +486,40 @@ function renderDesktop() {
     ${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}`;
 }
 
+/** plusieurs missions payées en une fois : une seule tâche « Run de N missions » */
+function saveRun() {
+  const pending = load('pending', []);
+  const run = pending.filter((p) => !s.unsel.has(p.id));
+  if (run.length < 2) return;
+  const times = run.map((p) => new Date(p.at).getTime());
+  const starts = run.map((p) => (p.started ? new Date(p.started).getTime() : null)).filter(Boolean);
+  const first = Math.min(...starts, ...times);
+  const end = new Date(Math.max(...times));
+  // activité la plus fréquente parmi les missions du run
+  const count = {};
+  for (const p of run) count[p.activity] = (count[p.activity] || 0) + 1;
+  const activity = Object.entries(count).sort((a, b) => b[1] - a[1])[0][0];
+  // nom : « Run de 4 missions » (+ le type de mission s'il est commun à toutes)
+  const base = (n) => n.replace(/\s*[:\-–].*$/, '').trim();
+  const same = run.every((p) => base(p.name) === base(run[0].name)) ? ` · ${base(run[0].name)}` : '';
+  const names = [...new Set(run.map((p) => p.name))].join(', ');
+  save('pending', pending.filter((p) => s.unsel.has(p.id)));
+  s.unsel.clear();
+  c.prefillTask({
+    task: `Run de ${run.length} missions${same}`.slice(0, 80),
+    activity,
+    note: `Synchro jeu : ${names}`.slice(0, 140),
+    missions: run.length,
+  });
+  c.$('#gain-date').value = c.localDate(end);
+  c.$('#gain-end').value = end.toTimeString().slice(0, 5);
+  c.$('#gain-end').dataset.auto = '';
+  c.$('#gain-start').value = new Date(first).toTimeString().slice(0, 5);
+  c.$('#gain-amount').focus();
+  c.toast(`📦 Run de ${run.length} missions prêt : entre le montant total touché`);
+  render();
+}
+
 function onClick(e) {
   if (e.target.closest('[data-ls-helped]')) save('helped', true);
   const a = e.target.closest('[data-ls]');
@@ -490,6 +532,9 @@ function onClick(e) {
     if (a.dataset.ls === 'folder' && s.handle?.desktop) DESK.gameLog.showInFolder(s.handle.path);
     return;
   }
+  const sel = e.target.closest('[data-ls-sel]');
+  if (sel) { if (sel.checked) s.unsel.delete(sel.dataset.lsSel); else s.unsel.add(sel.dataset.lsSel); render(); return; }
+  if (e.target.closest('[data-ls-run]')) { saveRun(); return; }
   const sv = e.target.closest('[data-ls-save]');
   const sk = e.target.closest('[data-ls-skip]');
   if (!sv && !sk) return;
