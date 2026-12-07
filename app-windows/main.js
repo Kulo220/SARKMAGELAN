@@ -10,7 +10,7 @@
 //   - mise à jour automatique de l'appli elle-même (GitHub Releases)
 // =====================================================================
 const {
-  app, BrowserWindow, Menu, Tray, Notification, ipcMain, dialog, shell, session, nativeImage, screen, clipboard,
+  app, BrowserWindow, Menu, Tray, Notification, ipcMain, dialog, shell, session, nativeImage, screen, clipboard, net,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -54,6 +54,9 @@ let quitting = false;
 let shownOnce = false;
 let unread = 0;
 let updateReady = null;
+let downloading = null; // % de la mise à jour en cours de téléchargement
+let manualUpdate = null; // { version, url } si la mise à jour auto échoue : téléchargement à la main
+let lastUpdateError = '';
 let autoUpdater = null;
 const liveNotifs = new Set(); // garde les notifications en mémoire pour que le clic fonctionne
 
@@ -82,6 +85,8 @@ function openOutside(url) {
 async function ready() {
   loadSettings();
   Menu.setApplicationMenu(null);
+  // repartir d'un cache vide à chaque lancement : toujours la dernière version du site
+  await session.defaultSession.clearCache().catch(() => {});
 
   const ALLOWED = new Set(['notifications', 'clipboard-sanitized-write', 'fullscreen']);
   const ses = session.defaultSession;
@@ -285,6 +290,9 @@ function prefs() {
     closeToTray: settings.closeToTray,
     openAtLogin: app.getLoginItemSettings(loginOpts()).openAtLogin,
     update: updateReady,
+    downloading,
+    manual: manualUpdate,
+    updateError: lastUpdateError,
   };
 }
 function sendState() {
@@ -439,6 +447,7 @@ function registerIpc() {
   handle('desk:retry', () => loadSite());
   handle('desk:update-check', () => checkUpdates(false));
   handle('desk:update-install', () => installUpdate());
+  handle('desk:update-download', () => { if (manualUpdate?.url) shell.openExternal(manualUpdate.url); });
   handle('log:find', () => findLogs());
   handle('log:choose', () => chooseLog());
   handle('log:stat', (p) => statLog(p));
@@ -458,8 +467,11 @@ function setupUpdates() {
   try { ({ autoUpdater } = require('electron-updater')); } catch (e) { console.error('electron-updater', e); return; }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('error', (e) => console.warn('mise à jour', e?.message || e));
+  autoUpdater.on('error', (e) => { lastUpdateError = String(e?.message || e).split('\n')[0].slice(0, 200); downloading = null; sendState(); });
+  autoUpdater.on('update-available', () => { downloading = 0; lastUpdateError = ''; sendState(); });
+  autoUpdater.on('download-progress', (pr) => { downloading = Math.floor(pr.percent || 0); sendState(); });
   autoUpdater.on('update-downloaded', (info) => {
+    downloading = null;
     updateReady = info.version;
     updateTray();
     sendState();
@@ -476,11 +488,29 @@ async function checkUpdates(fromTray) {
     const r = await autoUpdater.checkForUpdates();
     const v = r?.updateInfo?.version;
     const isNew = !!v && newer(v, app.getVersion());
-    tell(isNew ? `Version ${v} trouvée : téléchargement en cours…` : `Tu as déjà la dernière version (${app.getVersion()}).`);
-    return { ok: true, version: v || app.getVersion(), available: isNew };
+    manualUpdate = null;
+    tell(isNew ? `Version ${v} trouvée : téléchargement en cours…` : `L'appli est à jour (${app.getVersion()}). Les nouveautés du site arrivent sans mise à jour.`);
+    return { ok: true, version: v || app.getVersion(), available: isNew, downloading };
   } catch (e) {
-    tell(`Vérification impossible : ${e.message}`);
-    return { ok: false, error: e.message };
+    lastUpdateError = String(e?.message || e).split('\n')[0].slice(0, 200);
+    // plan B : on demande directement à GitHub s'il y a une version plus récente
+    try {
+      const res = await net.fetch('https://api.github.com/repos/Kulo220/SARKMAGELAN/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+      const j = await res.json();
+      const v = String(j.tag_name || '').replace(/^v/i, '');
+      const exe = (j.assets || []).find((a) => /\.exe$/i.test(a.name));
+      if (v && exe && newer(v, app.getVersion())) {
+        manualUpdate = { version: v, url: exe.browser_download_url };
+        sendState();
+        tell(`Version ${v} disponible : ouvre « Mon appli » pour la télécharger.`);
+        return { ok: true, version: v, available: true, manual: true };
+      }
+      tell(`L'appli est à jour (${app.getVersion()}).`);
+      return { ok: true, version: app.getVersion(), available: false };
+    } catch {
+      tell(`Vérification impossible : ${lastUpdateError}`);
+      return { ok: false, error: lastUpdateError };
+    }
   }
 }
 function installUpdate() {

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('sarkDesktop', {
   retry: () => call('desk:retry'),
   checkUpdate: () => call('desk:update-check'),
   installUpdate: () => call('desk:update-install'),
+  downloadUpdate: () => call('desk:update-download'),
   onGoto: (cb) => { ipcRenderer.on('desk:goto', (_e, tab) => cb(String(tab))); },
   onState: (cb) => { ipcRenderer.on('desk:state', (_e, st) => cb(st)); },
   gameLog: {

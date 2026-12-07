@@ -1168,3 +1168,7 @@ html.desktop .side-backdrop { inset: calc(var(--top-h) + var(--desk-tb)) 0 0 0; 
 html.desktop .login-view { min-height: calc(100vh - var(--desk-tb)); }
 html.desktop .modal { top: var(--desk-tb); }
 html.desktop .login-app, html.desktop [data-notif-perm] { display: none; }
+/* bandeau « le site a été mis à jour » */
+.site-update { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 49; display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 16px; border-radius: 10px; background: #0d1a2a; border: 1px solid var(--accent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font-weight: 600; animation: siteUpd 0.3s ease-out; }
+@keyframes siteUpd { from { opacity: 0; transform: translate(-50%, 12px); } }
+.dtb-update:disabled { opacity: 0.85; cursor: default; }

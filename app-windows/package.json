@@ -1,7 +1,7 @@
 {
   "name": "sark-magelan",
   "productName": "SARK MAGELAN",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Application Windows de l'orga SARK MAGELAN (Star Citizen)",
   "author": "SARK MAGELAN",
   "license": "UNLICENSED",
@@ -34,7 +34,14 @@
       "package.json"
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico",
       "artifactName": "SARK-MAGELAN-Setup.${ext}"
     },
@@ -55,11 +62,18 @@
       "installerSidebar": "build/installerSidebar.bmp",
       "uninstallerSidebar": "build/installerSidebar.bmp",
       "language": "1036",
-      "installerLanguages": ["fr_FR"],
+      "installerLanguages": [
+        "fr_FR"
+      ],
       "artifactName": "SARK-MAGELAN-Setup.${ext}"
     },
     "publish": [
-      { "provider": "github", "owner": "Kulo220", "repo": "SARKMAGELAN", "releaseType": "release" }
+      {
+        "provider": "github",
+        "owner": "Kulo220",
+        "repo": "SARKMAGELAN",
+        "releaseType": "release"
+      }
     ]
   }
 }

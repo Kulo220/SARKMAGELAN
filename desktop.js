@@ -14,8 +14,35 @@ let deskState = null;
 let updMsg = '';
 let checking = false;
 
+// version du site chargée (le ?v= de ce fichier, le même que celui de app.js)
+const SITE_V = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch { return ''; } })();
+let lastSiteCheck = 0;
+
+/** Le site a-t-il été mis à jour depuis le chargement de la page ? (site et appli) */
+async function checkSite() {
+  if (!SITE_V || Date.now() - lastSiteCheck < 60000) return;
+  lastSiteCheck = Date.now();
+  try {
+    const res = await fetch(`index.html?check=${Date.now()}`, { cache: 'no-store' });
+    const v = (await res.text()).match(/app\.js\?v=(\d+)/)?.[1];
+    if (!v || v === SITE_V) return;
+    let b = document.getElementById('site-update');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'site-update';
+      b.className = 'site-update';
+      b.innerHTML = '<span>🆕 Le site a été mis à jour</span><button type="button" class="btn btn-primary btn-sm">↻ Actualiser</button>';
+      b.querySelector('button').addEventListener('click', () => location.reload());
+      document.body.appendChild(b);
+    }
+  } catch { /* hors ligne */ }
+}
+
 export function init(ctx) {
   c = ctx;
+  setInterval(checkSite, 3 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkSite(); });
+  window.addEventListener('focus', checkSite);
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-app-install]')) { e.preventDefault(); open(); }
   });
@@ -25,7 +52,7 @@ export function init(ctx) {
   desk.onGoto((tab) => c.showTab(tab));
   desk.onState((st) => { deskState = st; renderUpdate(); if (isOpen()) render(); });
   desk.info().then((st) => { deskState = st; renderUpdate(); }).catch(() => {});
-  c.$('#desk-update').addEventListener('click', () => desk.installUpdate());
+  c.$('#desk-update').addEventListener('click', () => { if (deskState?.update) desk.installUpdate(); else if (deskState?.manual) open(); });
   c.$('#desk-status').addEventListener('click', () => { if (c.state.user) c.showTab('calendar'); });
 }
 
@@ -33,8 +60,12 @@ export function init(ctx) {
 function renderUpdate() {
   const b = c.$('#desk-update');
   if (!b) return;
-  b.hidden = !deskState?.update;
-  b.textContent = deskState?.update ? `⬆ Version ${deskState.update} prête · redémarrer` : '';
+  const st = deskState || {};
+  b.hidden = !st.update && st.downloading == null && !st.manual;
+  b.textContent = st.update ? `⬆ Version ${st.update} prête · redémarrer`
+    : st.downloading != null ? `⬇ Mise à jour ${st.downloading} %`
+    : st.manual ? `⬆ Version ${st.manual.version} disponible` : '';
+  b.disabled = !st.update && !st.manual;
 }
 
 async function fetchRelease() {
@@ -121,6 +152,8 @@ function renderDesk() {
   const st = deskState || {};
   const upd = st.update
     ? `<p class="good">⬆ La version ${esc(st.update)} est téléchargée.</p><button type="button" class="btn btn-primary btn-sm" data-app-act="install">Redémarrer et installer</button>`
+    : st.downloading != null ? `<span class="good">⬇ Téléchargement de la nouvelle version : ${st.downloading} %</span>`
+    : st.manual ? `<span>La version ${esc(st.manual.version)} est disponible, mais l'installation automatique a échoué.</span><button type="button" class="btn btn-primary btn-sm" data-app-act="download">⬇ La télécharger</button>`
     : `<button type="button" class="btn btn-sm btn-ghost" data-app-act="check" ${checking ? 'disabled' : ''}>${checking ? 'Recherche…' : '🔄 Rechercher une mise à jour'}</button>${updMsg ? ` <span class="muted small">${esc(updMsg)}</span>` : ''}`;
   return `
     <div class="app-hero">
@@ -129,7 +162,8 @@ function renderDesk() {
     </div>
     <h3>Mise à jour</h3>
     <div class="app-row">${upd}</div>
-    <p class="muted small">Le site se met à jour tout seul. L'appli elle-même vérifie les nouvelles versions toutes les 4 heures et s'installe à la fermeture.</p>
+    ${st.updateError && !st.update ? `<p class="muted small">Dernière erreur : ${esc(st.updateError)}</p>` : ''}
+    <p class="muted small">Les nouveautés du <strong>site</strong> n'ont pas besoin de mise à jour de l'appli : un bandeau « Le site a été mis à jour » te propose d'actualiser. L'appli elle-même vérifie ses nouvelles versions toutes les 4 heures et les installe à la fermeture.</p>
     <h3>Réglages</h3>
     <label class="check"><input type="checkbox" data-app-pref="closeToTray" ${st.closeToTray ? 'checked' : ''}> <span>Garder l'appli ouverte près de l'horloge quand je ferme la fenêtre <small class="muted">(la synchro du jeu continue)</small></span></label>
     <label class="check"><input type="checkbox" data-app-pref="openAtLogin" ${st.openAtLogin ? 'checked' : ''}> <span>Lancer l'appli au démarrage de Windows <small class="muted">(discrètement, près de l'horloge)</small></span></label>
@@ -148,12 +182,14 @@ async function onClick(e) {
   if (!a || !desk) return;
   const act = a.dataset.appAct;
   if (act === 'install') desk.installUpdate();
+  if (act === 'download') desk.downloadUpdate?.();
   if (act === 'sync') { close(); c.showTab('calendar'); }
   if (act === 'check') {
     checking = true; updMsg = ''; render();
     try {
       const r = await desk.checkUpdate();
-      updMsg = !r?.ok ? `Vérification impossible : ${r?.error || 'erreur'}` : r.ready ? 'Mise à jour prête.' : r.available ? `Version ${r.version} trouvée : téléchargement en cours…` : `Tu as la dernière version (${r.version}).`;
+      updMsg = !r?.ok ? `Vérification impossible : ${r?.error || 'erreur'}` : r.ready ? 'Mise à jour prête.' : r.manual ? '' : r.available ? `Version ${r.version} trouvée : téléchargement en cours…` : `L'appli est à jour (version ${r.version}).`;
+      lastSiteCheck = 0; checkSite(); // et le site, tant qu'à faire
     } catch (err) { updMsg = err.message; }
     checking = false;
     render();
