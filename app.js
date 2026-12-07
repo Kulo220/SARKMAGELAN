@@ -1,18 +1,19 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612062116';
-import * as adminMod from './admin.js?v=202612062116';
-import * as sessionsMod from './sessions.js?v=202612062116';
-import * as statsMod from './stats.js?v=202612062116';
-import * as tradeMod from './trade.js?v=202612062116';
-import * as patchMod from './patchnotes.js?v=202612062116';
-import * as notifyMod from './notify.js?v=202612062116';
-import * as profilesMod from './profiles.js?v=202612062116';
-import * as treasuryMod from './treasury.js?v=202612062116';
-import * as payoutMod from './payout.js?v=202612062116';
-import * as logsyncMod from './logsync.js?v=202612062116';
-import { openEquipment } from './equipment.js?v=202612062116';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612062116';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612062116';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612071819';
+import * as adminMod from './admin.js?v=202612071819';
+import * as sessionsMod from './sessions.js?v=202612071819';
+import * as statsMod from './stats.js?v=202612071819';
+import * as tradeMod from './trade.js?v=202612071819';
+import * as desktopMod from './desktop.js?v=202612071819';
+import * as patchMod from './patchnotes.js?v=202612071819';
+import * as notifyMod from './notify.js?v=202612071819';
+import * as profilesMod from './profiles.js?v=202612071819';
+import * as treasuryMod from './treasury.js?v=202612071819';
+import * as payoutMod from './payout.js?v=202612071819';
+import * as logsyncMod from './logsync.js?v=202612071819';
+import { openEquipment } from './equipment.js?v=202612071819';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612071819';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612071819';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -2798,10 +2799,10 @@ const ctx = {
   sb, state, $, $$, esc, fmt, fmtShort, toast, pseudo, who, gradeBadge, specById, SPECIALTIES, LEVELS, levelFor,
   loadAll, parseAmount, localDate, me, isOfficer, isAdmin, ROLE_LABEL, timeAgo, prettyDate, toEmail, askText, askAmount,
   showTab, groupGains, sum, minutesBetween, hhmm, fmtDuration, prefillTask, currentSeason, safeUrl, LOGIN_DOMAIN,
-  fetchAll, renderAll, goalProgress, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
+  fetchAll, renderAll, goalProgress, desk: desktopMod.desk, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
 };
 setCalcHooks({ prefillTask });
-[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod, desktopMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;

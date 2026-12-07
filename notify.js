@@ -59,6 +59,7 @@ export function renderBadge() {
   if (!c?.state.user) return;
   const n = unread();
   for (const id of ['#notif-badge', '#bell-count']) { const el = c.$(id); el.hidden = !n; el.textContent = n > 99 ? '99+' : n; }
+  c.desk?.setBadge(n).catch(() => {}); // pastille sur l'icône de l'appli Windows
   renderPresence();
   // nouvelles notifications : petit message (et notification du navigateur si autorisée)
   for (const x of c.state.notifications || []) {
@@ -66,6 +67,8 @@ export function renderBadge() {
     seen.add(x.id);
     if (firstLoad || x.read_at) continue;
     c.toast(`🔔 ${x.title}`);
+    // appli Windows : vraie notification Windows dès que la fenêtre n'est pas au premier plan
+    if (c.desk) { if (document.hidden || !document.hasFocus()) c.desk.notify(x.title, x.body || '', 'notifications').catch(() => {}); continue; }
     try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(x.title, { body: x.body || '', icon: 'logo.svg' }); } catch { /* indisponible */ }
   }
   firstLoad = false;

@@ -1,0 +1,65 @@
+{
+  "name": "sark-magelan",
+  "productName": "SARK MAGELAN",
+  "version": "1.0.0",
+  "description": "Application Windows de l'orga SARK MAGELAN (Star Citizen)",
+  "author": "SARK MAGELAN",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "fr.sarkmagelan.app",
+    "productName": "SARK MAGELAN",
+    "copyright": "SARK MAGELAN",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "SARK-MAGELAN-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "SARK MAGELAN",
+      "uninstallDisplayName": "SARK MAGELAN",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "language": "1036",
+      "installerLanguages": ["fr_FR"],
+      "artifactName": "SARK-MAGELAN-Setup.${ext}"
+    },
+    "publish": [
+      { "provider": "github", "owner": "Kulo220", "repo": "SARKMAGELAN", "releaseType": "release" }
+    ]
+  }
+}

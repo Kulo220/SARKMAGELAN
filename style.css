@@ -327,7 +327,7 @@ input.locked { background: rgba(255, 255, 255, 0.03); color: var(--accent-2); fo
 .me-btn::before { content: '👤'; font-size: 0.95rem; }
 .me-btn:hover { border-color: var(--line); background: rgba(57, 198, 255, 0.06); }
 body.modal-open { overflow: hidden; }
-.modal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(2, 5, 10, 0.72); backdrop-filter: blur(4px); overflow-y: auto; }
+.modal { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; padding: 20px; background: rgba(2, 5, 10, 0.72); backdrop-filter: blur(4px); overflow-y: auto; }
 .modal-card {
   position: relative; width: 100%; max-width: 560px; margin: auto; padding: 24px;
   background: var(--bg-2); border: 1px solid var(--line-strong); border-radius: 14px;
@@ -1101,3 +1101,68 @@ article.goal:not(.complete):hover { border-color: var(--line-strong); }
 .patch-body ul { margin: 4px 0 8px; padding-left: 20px; }
 .patch-body li { margin: 2px 0; }
 #pn-q { min-width: 240px; }
+/* ---------- Application Windows ---------- */
+/* bouton « Installer l'appli » (menu, connexion, synchro) */
+.side-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.side-app {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; font-size: 0.97rem; font-weight: 700;
+  color: var(--accent); background: rgba(57, 198, 255, 0.07); border: 1px dashed var(--line-strong); border-radius: 8px; padding: 9px 12px; cursor: pointer;
+}
+.side-app:hover { background: rgba(57, 198, 255, 0.14); border-style: solid; }
+.login-app { margin-top: 14px; font-size: 0.95rem; color: var(--accent); }
+.ls-app { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: rgba(57, 198, 255, 0.07); border: 1px solid var(--line); font-size: 0.95rem; }
+.ls-app .link { color: var(--accent); text-decoration: underline; padding: 0; }
+.ls-found { list-style: none; margin: 6px 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ls-found li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ls-found code, .ls-path code { word-break: break-all; }
+.ls-path { margin: 4px 0 0; }
+
+/* fenêtre d'installation / réglages de l'appli */
+.app-card { max-width: 620px; }
+.app-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; padding-right: 30px; }
+.app-hero img { filter: drop-shadow(0 0 14px rgba(57, 198, 255, 0.35)); flex: none; }
+.app-hero h2 { margin: 0 0 2px; }
+.app-hero p { margin: 0; }
+.app-feats { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.app-feats li { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 9px; background: var(--bg-2); border: 1px solid var(--line); }
+.app-feats b { color: #fff; }
+.app-feats span { color: var(--muted); font-size: 0.93rem; line-height: 1.35; }
+.app-dl { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 6px 0 14px; padding: 16px; border-radius: 10px; background: radial-gradient(300px 120px at 50% 0%, rgba(57, 198, 255, 0.14), transparent 70%), rgba(57, 198, 255, 0.04); border: 1px solid var(--line-strong); text-align: center; }
+.btn-lg { font-size: 1.08rem; padding: 11px 26px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+.btn.disabled { opacity: 0.6; cursor: default; pointer-events: none; }
+.app-note { padding: 8px 12px; border-radius: 8px; background: rgba(255, 181, 71, 0.07); border: 1px solid rgba(255, 181, 71, 0.3); font-size: 0.93rem; }
+.app-steps { margin: 0 0 10px; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; line-height: 1.4; }
+.app-card h3 { margin-top: 16px; }
+.app-card .check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; white-space: normal; line-height: 1.35; }
+.app-card .check input { margin-top: 3px; flex: none; }
+.app-card a:not(.btn) { color: var(--accent); }
+.app-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.app-keys { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 0.93rem; }
+kbd { font-family: inherit; font-size: 0.82rem; font-weight: 700; color: var(--text); background: var(--bg-2); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+@media (max-width: 640px) { .app-feats { grid-template-columns: 1fr; } }
+
+/* barre de titre intégrée de l'appli (les boutons Windows sont dessinés à droite par l'appli) */
+.desk-titlebar { display: none; }
+html.desktop { --desk-tb: 34px; }
+html.desktop .desk-titlebar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000; height: var(--desk-tb);
+  display: flex; align-items: center; gap: 9px; padding: 0 12px;
+  /* place réservée aux boutons réduire / agrandir / fermer de Windows */
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 140px)) + 12px);
+  background: #070b12; border-bottom: 1px solid var(--line); -webkit-app-region: drag; user-select: none;
+}
+.dtb-name { font-family: 'Orbitron', sans-serif; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; color: #cfe9ff; white-space: nowrap; }
+.dtb-status, .dtb-update { -webkit-app-region: no-drag; font: inherit; font-size: 0.86rem; font-weight: 600; background: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dtb-status { margin-left: auto; color: var(--muted); }
+.dtb-status:empty { display: none; }
+.dtb-status.live { color: var(--ok); }
+.dtb-status:hover { border-color: var(--line); color: var(--text); }
+.dtb-update { color: #04121c; background: var(--accent-2); }
+.dtb-status:empty + .dtb-update { margin-left: auto; }
+html.desktop body { padding-top: var(--desk-tb); }
+html.desktop .topbar { top: var(--desk-tb); }
+html.desktop .sidebar { top: calc(var(--top-h) + var(--desk-tb)); }
+html.desktop .side-backdrop { inset: calc(var(--top-h) + var(--desk-tb)) 0 0 0; }
+html.desktop .login-view { min-height: calc(100vh - var(--desk-tb)); }
+html.desktop .modal { top: var(--desk-tb); }
+html.desktop .login-app, html.desktop [data-notif-perm] { display: none; }

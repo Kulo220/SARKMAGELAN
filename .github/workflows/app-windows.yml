@@ -1,0 +1,51 @@
+# Fabrique l'application Windows (installateur .exe) et la publie dans « Releases ».
+# Se lance tout seul quand le dossier app-windows change. Pour publier une nouvelle
+# version de l'appli : augmenter "version" dans app-windows/package.json.
+name: Application Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app-windows/**'
+      - '.github/workflows/app-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-windows
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app-windows
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-windows/package-lock.json
+
+      - name: Installer les outils
+        run: npm ci
+
+      - name: Fabriquer et publier l'installateur
+        run: npx electron-builder --win --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Garder une copie de l'installateur
+        uses: actions/upload-artifact@v4
+        with:
+          name: SARK-MAGELAN-Setup
+          path: |
+            app-windows/dist/*.exe
+            app-windows/dist/latest.yml
+          if-no-files-found: error

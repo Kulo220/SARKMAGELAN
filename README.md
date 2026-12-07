@@ -14,6 +14,8 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 - **Admin** (officiers et admins) : comptes (création, mot de passe, blocage, rôle, solde), sauvegardes JSON / SQL, clôture de saison au wipe
 - **Chat** de l'orga avec les grades, vidé automatiquement après 7 jours
 - **Temps réel** : les changements des autres membres s'affichent sans recharger la page
+- **Patch notes** : notes de chaque mise à jour du jeu, avec une alerte à chaque nouvelle version
+- **Application Windows** (dossier `app-windows/`) : le site dans sa propre fenêtre, synchro du jeu automatique, notifications Windows, icône près de l'horloge ; installable depuis le site (bouton « Installer l'appli Windows »)
 
 ## Structure
 
@@ -30,13 +32,17 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | `treasury.js` | Cagnotte de l'orga (dépôts, votes à l'unanimité) |
 | `notify.js` | Notifications, statut en jeu, locations de vaisseaux entre membres |
 | `profiles.js` | Page Profils (profil de chaque membre) |
-| `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave) |
+| `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave, ou l'appli Windows) |
+| `patchnotes.js` | Page Patch notes (comm-links RSI via api.star-citizen.wiki) |
+| `desktop.js` | Bouton « Installer l'appli » et réglages de l'appli Windows |
+| `app-windows/` | Application Windows (Electron) : voir son README |
 | `mining.js` | Minage et salvage (données UEX Corp) |
 | `ships.js` | Catalogue des vaisseaux (UEX Corp) |
 | `equipment.js` | Équipement (api.star-citizen.wiki) |
 | `config.js` | URL et clé publique Supabase, nom du groupe, domaine des identifiants |
 
 Site 100 % statique, hébergé sur GitHub Pages (branche `main`, dossier racine). Aucune compilation.
+L'installateur de l'appli Windows est fabriqué par GitHub Actions (`.github/workflows/app-windows.yml`) et publié dans **Releases**.
 
 ## Base de données
 

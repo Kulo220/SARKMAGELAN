@@ -8,9 +8,14 @@
 //   - les achats et ventes en boutique / terminal, avec le prix  → solde mis à jour
 //   - « Contract Complete: … » (jeu en anglais)                   → mission à enregistrer
 //  Ce qu'il ne contient plus (depuis 2026) : le solde et les récompenses de mission.
+//
+//  Dans l'appli Windows (window.sarkDesktop), le fichier est lu directement par
+//  l'appli : elle le trouve toute seule, même dans Program Files.
 // =====================================================================
 let c;
-const SUPPORTED = typeof window !== 'undefined' && 'showOpenFilePicker' in window;
+const DESK = typeof window !== 'undefined' ? window.sarkDesktop || null : null;
+const SUPPORTED = !!DESK || (typeof window !== 'undefined' && 'showOpenFilePicker' in window);
+const LIVE_MS = 5 * 60000; // journal modifié il y a moins de 5 min = le jeu tourne
 const POLL_MS = 4000;
 const RE = {
   ts: /^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z>/,
@@ -24,6 +29,7 @@ const s = {
   handle: null, file: null, offset: 0, timer: null, running: false, needsPermission: false,
   leftover: '', pendingShop: new Map(), lastRead: 0, error: '', gameHandle: '',
   queue: Promise.resolve(),
+  found: [], waiting: false, live: false, lastScan: 0, // appli Windows
 };
 
 // ---------------------------------------------------------------- stockage local
@@ -65,6 +71,7 @@ export function init(ctx) {
   const boot = setInterval(async () => {
     if (!c.state.user) { if (++tries > 120) clearInterval(boot); return; }
     clearInterval(boot);
+    if (DESK) { bootDesktop(); return; }
     if (!SUPPORTED) return;
     const h = await readHandle();
     if (!h) return;
@@ -74,8 +81,80 @@ export function init(ctx) {
   }, 500);
 }
 
+// ---------------------------------------------------------------- appli Windows
+/** « Poignée » de fichier qui passe par l'appli, avec les mêmes méthodes que celle du navigateur */
+function deskHandle(p) {
+  const name = String(p).split(/[\\/]/).pop();
+  const fail = (code) => {
+    const e = new Error(code === 'ENOENT' ? 'Fichier introuvable' : `Lecture impossible (${code || 'erreur'})`);
+    e.name = code === 'ENOENT' ? 'NotFoundError' : 'ReadError';
+    return e;
+  };
+  return {
+    desktop: true, path: p, name,
+    async getFile() {
+      const st = await DESK.gameLog.stat(p);
+      if (!st?.ok) throw fail(st?.code);
+      return {
+        name, size: st.size, lastModified: st.mtime,
+        slice: (a, b) => ({ text: async () => { const r = await DESK.gameLog.read(p, a, b); if (!r?.ok) throw fail(r?.code); return r.text; } }),
+      };
+    },
+  };
+}
+
+async function scanDesktop() {
+  s.lastScan = Date.now();
+  try { s.found = await DESK.gameLog.find(); } catch { s.found = []; }
+  return s.found;
+}
+
+async function bootDesktop() {
+  const saved = load('desk', null);
+  await scanDesktop();
+  if (saved?.enabled && saved.path) { s.handle = deskHandle(saved.path); start(false, true); return; }
+  render();
+  if (s.found.length && !load('deskHinted', false)) {
+    save('deskHinted', true);
+    c.toast('🛰 Star Citizen trouvé sur ce PC : active la synchro du jeu dans le Calendrier');
+  }
+}
+
+async function pickDesktop(path) {
+  let f = path ? s.found.find((x) => x.path === path) : null;
+  if (!f) {
+    try { f = await DESK.gameLog.choose(); } catch (e) { c.toast(`Fichier non ouvert : ${e.message}`, true); return; }
+    if (!f) return;
+  }
+  s.handle = deskHandle(f.path);
+  const importNow = confirm('Importer aussi ce qui s\'est déjà passé dans la session de jeu en cours ?\n\nOK = oui (achats, ventes et missions de cette session)\nAnnuler = non, seulement à partir de maintenant');
+  save('pos', null);
+  save('desk', { path: f.path, enabled: true });
+  start(importNow);
+}
+
+/** le fichier suivi a disparu : un autre Game.log (PTU, autre disque…) est-il en cours d'écriture ? */
+async function maybeSwitch() {
+  if (Date.now() - s.lastScan < 30000) return;
+  const list = await scanDesktop();
+  const best = list.find((x) => x.path !== s.handle?.path && Date.now() - x.mtime < 10 * 60000);
+  if (!best) return;
+  s.handle = deskHandle(best.path);
+  s.offset = 0; s.leftover = ''; s.pendingShop.clear(); s.waiting = false;
+  save('desk', { path: best.path, enabled: true });
+}
+
+/** petit voyant dans la barre de titre de l'appli */
+function deskStatus() {
+  const el = document.getElementById('desk-status');
+  if (!el || !DESK) return;
+  el.textContent = !s.running ? '' : s.live ? '🎮 Star Citizen en cours · synchro active' : s.waiting ? '🛰 Synchro du jeu : en attente du jeu' : '🛰 Synchro du jeu active';
+  el.classList.toggle('live', s.running && s.live);
+}
+
 // ---------------------------------------------------------------- lecture du fichier
-async function pick() {
+async function pick(path) {
+  if (DESK) return pickDesktop(path);
   try {
     const [h] = await window.showOpenFilePicker({
       id: 'sc-gamelog', multiple: false,
@@ -92,6 +171,7 @@ async function pick() {
 }
 
 async function resume() {
+  if (DESK) { if (!s.handle) return pick(); s.needsPermission = false; return start(false); }
   if (!s.handle) return pick();
   const perm = await s.handle.requestPermission({ mode: 'read' });
   if (perm !== 'granted') return c.toast('Autorisation refusée : le site ne peut pas lire le journal', true);
@@ -99,7 +179,7 @@ async function resume() {
   start(false);
 }
 
-async function start(fromStart) {
+async function start(fromStart, quiet = false) {
   try {
     const f = await s.handle.getFile();
     const pos = load('pos', null);
@@ -112,19 +192,29 @@ async function start(fromStart) {
     clearInterval(s.timer);
     s.timer = setInterval(poll, POLL_MS);
     await poll();
-    c.toast('🛰 Synchronisation avec le jeu activée');
+    if (!quiet) c.toast('🛰 Synchronisation avec le jeu activée');
   } catch (e) {
-    s.running = false;
-    s.error = e.message;
-    if (e.name === 'NotAllowedError') s.needsPermission = true;
+    // appli : le jeu n'a pas encore créé son journal → on attend qu'il apparaisse
+    if (DESK && e.name === 'NotFoundError') {
+      s.running = true; s.waiting = true; s.error = ''; s.offset = 0; s.leftover = '';
+      clearInterval(s.timer);
+      s.timer = setInterval(poll, POLL_MS);
+    } else {
+      s.running = false;
+      s.error = e.message;
+      if (e.name === 'NotAllowedError') s.needsPermission = true;
+    }
   }
   render();
+  deskStatus();
 }
 
 function stop() {
   clearInterval(s.timer);
   s.running = false;
+  if (DESK) save('desk', { ...load('desk', {}), enabled: false });
   render();
+  deskStatus();
 }
 
 async function poll() {
@@ -142,11 +232,19 @@ async function poll() {
     }
     s.lastRead = Date.now();
     s.error = '';
-    c.keepInGame?.();
+    s.waiting = false;
+    // « en jeu » seulement si le jeu écrit vraiment dans son journal (pas juste un vieux fichier)
+    s.live = Date.now() - f.lastModified < LIVE_MS;
+    if (s.live) c.keepInGame?.();
   } catch (e) {
-    s.error = e.name === 'NotFoundError' ? 'Fichier introuvable (le jeu l\'a peut-être remplacé) : choisis-le à nouveau.' : e.message;
-    if (e.name === 'NotAllowedError') { s.needsPermission = true; stop(); }
+    s.live = false;
+    if (DESK && e.name === 'NotFoundError') { s.waiting = true; s.error = ''; maybeSwitch(); }
+    else {
+      s.error = e.name === 'NotFoundError' ? 'Fichier introuvable (le jeu l\'a peut-être remplacé) : choisis-le à nouveau.' : e.message;
+      if (e.name === 'NotAllowedError') { s.needsPermission = true; stop(); }
+    }
   }
+  deskStatus();
   if (!c.$('#tab-calendar').hidden) render();
 }
 
@@ -305,15 +403,18 @@ export function render() {
   const pending = load('pending', []);
   const tx = load('tx', []);
   const status = !SUPPORTED ? '<span class="status-tag">Navigateur non compatible</span>'
-    : s.running ? `<span class="status-tag ok">● Active</span>`
+    : s.running && s.waiting ? '<span class="status-tag warn">● En attente du jeu</span>'
+    : s.running ? `<span class="status-tag ok">● Active${s.live ? ' · jeu détecté' : ''}</span>`
     : s.needsPermission ? '<span class="status-tag warn">En pause</span>' : '<span class="status-tag">Inactive</span>';
+  const appPromo = '<p class="ls-app">💻 <strong>Le plus simple :</strong> l\'appli Windows trouve ton Game.log toute seule, même dans Program Files, et continue pendant que tu joues. <button type="button" class="link" data-app-install>Installer l\'appli</button></p>';
   box.innerHTML = `
     <div class="card-head">
       <h2>🛰 Synchronisation avec le jeu</h2>
       ${status}
     </div>
-    ${!SUPPORTED ? '<p class="muted small">Utilise Chrome, Edge, Opera ou Brave sur ordinateur : ces navigateurs peuvent lire le fichier Game.log du jeu.</p>' : `
+    ${DESK ? renderDesktop() : !SUPPORTED ? `<p class="muted small">Utilise Chrome, Edge, Opera ou Brave sur ordinateur : ces navigateurs peuvent lire le fichier Game.log du jeu.</p>${appPromo}` : `
     <p class="muted small">Le site lit le journal du jeu (<code>Game.log</code>) pendant que tu joues : <strong>tes achats et ventes mettent ton solde à jour tout seuls</strong>, et chaque <strong>mission terminée</strong> apparaît ici pour que tu notes sa récompense en un clic (le jeu n'écrit plus le montant des récompenses dans le journal). Laisse cet onglet ouvert pendant ta session. Lecture seule : rien n'est modifié dans le jeu.</p>
+    ${s.running ? '' : appPromo}
     <div class="ls-actions">
       ${s.running ? `<button type="button" class="btn btn-sm btn-ghost" data-ls="stop">⏸ Arrêter</button><button type="button" class="btn btn-sm btn-ghost" data-ls="pick">Changer de fichier</button>`
         : s.needsPermission ? '<button type="button" class="btn btn-primary btn-sm" data-ls="resume">▶ Reprendre la synchro</button><button type="button" class="btn btn-sm btn-ghost" data-ls="pick">Autre fichier</button>'
@@ -322,19 +423,19 @@ export function render() {
     </div>
     ${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}
     ${s.running ? '' : `<details class="ls-help" ${load('helped', false) ? '' : 'open'}><summary>« Impossible d'ouvrir ce fichier… fichiers système » ?</summary>
-      <p class="small">Chrome, Edge et Opera interdisent aux sites de lire <code>C:\\Program Files</code>, où le jeu est installé par défaut. Solution en 3 étapes :</p>
+      <p class="small">Chrome, Edge et Opera interdisent aux sites de lire <code>C:\\Program Files</code>, où le jeu est installé par défaut. Solution en 3 étapes (ou installe l'appli Windows, qui n'a pas ce problème) :</p>
       <ol class="small">
         <li><a href="sark-synchro-jeu.bat" download data-ls-helped>📥 Télécharge <b>sark-synchro-jeu.bat</b></a> et lance-le (double-clic). Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».</li>
         <li>Laisse sa fenêtre ouverte pendant que tu joues : elle recopie le journal toutes les 3 secondes dans <code>Documents\\SARK MAGELAN\\Game.log</code>, sans rien modifier dans le jeu.</li>
         <li>Ici, clique sur « 📂 Choisir mon Game.log » et prends <b>Documents → SARK MAGELAN → Game.log</b>. Le site s'en souviendra pour les prochaines fois.</li>
       </ol>
       <p class="muted small">Si ton jeu est installé ailleurs (ex : <code>D:\\StarCitizen</code>), tu peux choisir directement son Game.log, sans le programme.</p>
-    </details>`}
-    <div class="ls-opts">
+    </details>`}`}
+    ${SUPPORTED ? `    <div class="ls-opts">
       <label class="check"><input type="checkbox" data-ls-opt="balance" ${st.balance ? 'checked' : ''}> Mettre mon solde à jour (achats et ventes)</label>
       <label class="check"><input type="checkbox" data-ls-opt="sells" ${st.sells ? 'checked' : ''}> Compter mes ventes comme gains perso <small class="muted">(revente de cargo : bénéfice seulement)</small></label>
       <label class="check"><input type="checkbox" data-ls-opt="contracts" ${st.contracts ? 'checked' : ''}> Proposer mes missions terminées <small class="muted">(jeu en anglais)</small></label>
-    </div>`}
+    </div>` : ''}
     ${pending.length ? `
       <h3 class="ls-title">Missions terminées à enregistrer (${pending.length})</h3>
       <ul class="ls-list">${pending.map((p) => `
@@ -348,13 +449,45 @@ export function render() {
       </details>` : ''}`;
 }
 
+/** contenu de la carte dans l'appli Windows */
+function renderDesktop() {
+  const { esc, timeAgo } = c;
+  const cur = s.handle?.desktop ? s.handle.path : '';
+  const chan = (p) => s.found.find((x) => x.path === p)?.channel || String(p).split(/[\\/]/).slice(-2, -1)[0] || '';
+  const intro = '<p class="muted small">L\'appli lit le journal du jeu (<code>Game.log</code>) toute seule, même dans <code>Program Files</code> : <strong>tes achats et ventes mettent ton solde à jour</strong>, et chaque <strong>mission terminée</strong> apparaît ici pour que tu notes sa récompense en un clic. Tu peux fermer la fenêtre pendant que tu joues : l\'appli continue près de l\'horloge. Lecture seule : rien n\'est modifié dans le jeu.</p>';
+  if (s.running) {
+    return `${intro}
+      <div class="ls-actions">
+        <button type="button" class="btn btn-sm btn-ghost" data-ls="stop">⏸ Arrêter</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-ls="pick">Changer de fichier</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-ls="folder">📁 Ouvrir le dossier</button>
+        <span class="muted small">${s.waiting ? 'En attente : lance Star Citizen, la synchro démarre toute seule.' : `Lu ${s.lastRead ? timeAgo(new Date(s.lastRead).toISOString()) : '…'}${s.live ? ' · le jeu tourne' : ' · jeu fermé'}${s.gameHandle ? ` · en jeu : ${esc(s.gameHandle)}` : ''}`}</span>
+      </div>
+      <p class="ls-path muted small">${esc(chan(cur))} · <code>${esc(cur)}</code></p>
+      ${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}`;
+  }
+  const found = s.found.slice(0, 4);
+  return `${intro}
+    ${found.length ? `<p class="small">Star Citizen trouvé sur ce PC :</p>
+      <ul class="ls-found">${found.map((f, i) => `<li>
+        <button type="button" class="btn btn-sm ${i ? 'btn-ghost' : 'btn-primary'}" data-ls="pick" data-ls-path="${esc(f.path)}">▶ Activer avec ${esc(f.channel)}</button>
+        <span class="muted small"><code>${esc(f.path)}</code>${f.mtime ? ` · utilisé ${timeAgo(new Date(f.mtime).toISOString())}` : ''}</span></li>`).join('')}</ul>
+      <div class="ls-actions"><button type="button" class="btn btn-sm btn-ghost" data-ls="choose">📂 Autre fichier…</button><button type="button" class="btn btn-sm btn-ghost" data-ls="scan">🔎 Chercher à nouveau</button></div>`
+    : `<p class="small">Star Citizen n'a pas été trouvé automatiquement. Choisis son journal : il est dans le dossier du jeu, par exemple <code>C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\Game.log</code> (lance le jeu une fois s'il n'existe pas encore).</p>
+      <div class="ls-actions"><button type="button" class="btn btn-primary btn-sm" data-ls="choose">📂 Choisir mon Game.log</button><button type="button" class="btn btn-sm btn-ghost" data-ls="scan">🔎 Chercher à nouveau</button></div>`}
+    ${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}`;
+}
+
 function onClick(e) {
   if (e.target.closest('[data-ls-helped]')) save('helped', true);
   const a = e.target.closest('[data-ls]');
   if (a) {
-    if (a.dataset.ls === 'pick') pick();
+    if (a.dataset.ls === 'pick') pick(a.dataset.lsPath);
+    if (a.dataset.ls === 'choose') pick();
     if (a.dataset.ls === 'resume') resume();
     if (a.dataset.ls === 'stop') stop();
+    if (a.dataset.ls === 'scan') scanDesktop().then(() => { render(); if (!s.found.length) c.toast('Aucun Game.log trouvé automatiquement : utilise « Choisir mon Game.log »', true); });
+    if (a.dataset.ls === 'folder' && s.handle?.desktop) DESK.gameLog.showInFolder(s.handle.path);
     return;
   }
   const sv = e.target.closest('[data-ls-save]');
