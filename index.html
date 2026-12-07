@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612071958">
+  <link rel="stylesheet" href="style.css?v=202612072056">
 </head>
 <body>
   <!-- barre de titre de l'appli Windows (cachée dans un navigateur) -->
@@ -96,6 +96,19 @@
       <div class="panel" id="tab-today">
         <div class="card don-inbox" id="don-inbox" hidden></div>
         <div class="card next-session" id="next-session" hidden></div>
+        <div class="home-view">
+          <div class="seg" id="home-view-seg" role="group" aria-label="Affichage des stats">
+            <button type="button" data-view="tiles" class="active">📊 Stats</button>
+            <button type="button" data-view="pies">🥧 Camemberts</button>
+          </div>
+        </div>
+        <div class="card home-pies" id="home-pies" hidden>
+          <div class="card-head">
+            <h2>Répartition</h2>
+            <div class="seg" id="pies-period"></div>
+          </div>
+          <div class="pie-grid" id="pie-grid"></div>
+        </div>
         <div class="stats">
           <div class="stat"><span class="stat-label">Rapporté au groupe aujourd'hui</span><span class="stat-value" id="stat-today">0</span><span class="stat-unit">aUEC</span></div>
           <div class="stat"><span class="stat-label">Meilleur du jour</span><span class="stat-value small" id="stat-top">—</span><span class="stat-unit" id="stat-top-amount"></span></div>
@@ -975,6 +988,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612071958"></script>
+  <script type="module" src="app.js?v=202612072056"></script>
 </body>
 </html>
