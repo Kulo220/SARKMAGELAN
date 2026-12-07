@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612072056">
+  <link rel="stylesheet" href="style.css?v=202612072104">
 </head>
 <body>
   <!-- barre de titre de l'appli Windows (cachée dans un navigateur) -->
@@ -62,6 +62,7 @@
         <button class="tab" data-tab="sessions"><span class="si">📅</span>Sessions<span class="tab-badge info" id="session-badge" hidden></span></button>
         <button class="tab" data-tab="calendar"><span class="si">🗓</span>Calendrier</button>
         <button class="tab" data-tab="stats"><span class="si">📊</span>Stats</button>
+        <button class="tab" data-tab="tips"><span class="si">💡</span>Bons plans</button>
         <button class="tab" data-tab="patchnotes"><span class="si">🆕</span>Patch notes<span class="tab-badge info" id="patch-badge" hidden title="Nouvelle mise à jour">!</span></button>
         <button class="tab" data-tab="notifications"><span class="si">🔔</span>Notifications<span class="tab-badge" id="notif-badge" hidden></span></button>
         <div class="side-group" data-group="orga">
@@ -575,6 +576,26 @@
       </div>
 
       <!-- ---------- PATCH NOTES ---------- -->
+      <div class="panel" id="tab-tips" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2>💡 Bons plans pour gagner de l'argent</h2>
+            <button type="button" id="tip-new-btn" class="btn btn-primary btn-sm">＋ Partager un bon plan</button>
+          </div>
+          <p class="muted small">Les méthodes des membres pour se faire de l'argent rapidement. Teste-les et vote : 👍 si ça marche, 👎 si ça ne marche plus après un patch.</p>
+          <p class="error" id="tip-missing" hidden>La base de données n'a pas encore les bons plans : un admin doit relancer le script SQL.</p>
+          <div id="tip-form-box" hidden></div>
+          <div class="tip-filters">
+            <input type="search" id="tip-q" placeholder="Chercher (ex : cargo, Cutlass, Area18)" aria-label="Chercher un bon plan">
+            <select id="tip-f-activity" aria-label="Activité"></select>
+            <select id="tip-f-sort" aria-label="Trier"></select>
+            <label class="check"><input type="checkbox" id="tip-f-mine"> Mes bons plans</label>
+            <span class="muted small" id="tip-count"></span>
+          </div>
+          <div id="tip-list" class="tip-list"></div>
+        </div>
+      </div>
+
       <div class="panel" id="tab-patchnotes" hidden>
         <div class="card">
           <div class="card-head">
@@ -988,6 +1009,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612072056"></script>
+  <script type="module" src="app.js?v=202612072104"></script>
 </body>
 </html>

@@ -297,9 +297,9 @@ const BACKUP_TABLES = [
   ['profiles', 'pseudo'], ['goals', 'id'], ['gains', 'id'], ['goal_contributions', 'id'], ['fleet', 'id'],
   ['events', 'id'], ['event_rsvps', 'updated_at'], ['seasons', 'id'], ['activity', 'id'],
   ['treasury', 'id'], ['allocations', 'id'], ['allocation_votes', 'created_at'],
-  ['rental_requests', 'id'], ['payrolls', 'id'],
+  ['rental_requests', 'id'], ['payrolls', 'id'], ['money_tips', 'id'], ['tip_votes', 'created_at'],
 ];
-const IDENTITY = new Set(['goals', 'gains', 'goal_contributions', 'fleet', 'events', 'seasons', 'activity', 'treasury', 'allocations', 'rental_requests', 'payrolls']);
+const IDENTITY = new Set(['goals', 'gains', 'goal_contributions', 'fleet', 'events', 'seasons', 'activity', 'treasury', 'allocations', 'rental_requests', 'payrolls', 'money_tips']);
 
 async function exportData(format) {
   const { toast } = c;

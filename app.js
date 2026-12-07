@@ -1,20 +1,21 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612072056';
-import * as adminMod from './admin.js?v=202612072056';
-import * as sessionsMod from './sessions.js?v=202612072056';
-import * as statsMod from './stats.js?v=202612072056';
-import * as tradeMod from './trade.js?v=202612072056';
-import * as piesMod from './piecharts.js?v=202612072056';
-import * as desktopMod from './desktop.js?v=202612072056';
-import * as patchMod from './patchnotes.js?v=202612072056';
-import * as notifyMod from './notify.js?v=202612072056';
-import * as profilesMod from './profiles.js?v=202612072056';
-import * as treasuryMod from './treasury.js?v=202612072056';
-import * as payoutMod from './payout.js?v=202612072056';
-import * as logsyncMod from './logsync.js?v=202612072056';
-import { openEquipment } from './equipment.js?v=202612072056';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612072056';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612072056';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612072104';
+import * as adminMod from './admin.js?v=202612072104';
+import * as sessionsMod from './sessions.js?v=202612072104';
+import * as statsMod from './stats.js?v=202612072104';
+import * as tradeMod from './trade.js?v=202612072104';
+import * as tipsMod from './tips.js?v=202612072104';
+import * as piesMod from './piecharts.js?v=202612072104';
+import * as desktopMod from './desktop.js?v=202612072104';
+import * as patchMod from './patchnotes.js?v=202612072104';
+import * as notifyMod from './notify.js?v=202612072104';
+import * as profilesMod from './profiles.js?v=202612072104';
+import * as treasuryMod from './treasury.js?v=202612072104';
+import * as payoutMod from './payout.js?v=202612072104';
+import * as logsyncMod from './logsync.js?v=202612072104';
+import { openEquipment } from './equipment.js?v=202612072104';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612072104';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612072104';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -384,7 +385,7 @@ async function fetchAll(table, orderCol) {
 async function loadAll() {
   const opt = (table, order, flag) => fetchAll(table, order).then((r) => { state[flag] = false; return r; })
     .catch(() => { state[flag] = true; return []; });
-  const [profiles, goals, gains, fleet, activity, contribs, events, rsvps, seasons, treasury, allocations, allocVotes, notifications, rentals, payrolls] = await Promise.all([
+  const [profiles, goals, gains, fleet, activity, contribs, events, rsvps, seasons, treasury, allocations, allocVotes, notifications, rentals, payrolls, tips, tipVotes] = await Promise.all([
     fetchAll('profiles', 'pseudo'),
     fetchAll('goals', 'created_at'),
     fetchAll('gains', 'earned_on'),
@@ -408,6 +409,8 @@ async function loadAll() {
     opt('notifications', 'created_at', 'notificationsMissing'),
     opt('rental_requests', 'created_at', 'rentalsMissing'),
     opt('payrolls', 'created_at', 'payrollsMissing'),
+    opt('money_tips', 'created_at', 'tipsMissing'),
+    opt('tip_votes', 'created_at', 'tipVotesMissing'),
   ]);
   state.profiles = profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   state.goals = goals;
@@ -424,6 +427,8 @@ async function loadAll() {
   state.notifications = notifications;
   state.rentals = rentals;
   state.payrolls = payrolls;
+  state.tips = tips;
+  state.tipVotes = tipVotes;
   lastFullLoad = Date.now();
   renderAll();
   fixMissingImages();
@@ -436,8 +441,9 @@ const TABLE_KEY = {
   events: 'events', event_rsvps: 'rsvps', seasons: 'seasons', activity: 'activity',
   treasury: 'treasury', allocations: 'allocations', allocation_votes: 'allocVotes',
   notifications: 'notifications', rental_requests: 'rentals', payrolls: 'payrolls',
+  money_tips: 'tips', tip_votes: 'tipVotes',
 };
-const rowKey = (table, r) => (table === 'event_rsvps' ? `${r.event_id}:${r.player_id}` : table === 'allocation_votes' ? `${r.allocation_id}:${r.player_id}` : r.id);
+const rowKey = (table, r) => (table === 'event_rsvps' ? `${r.event_id}:${r.player_id}` : table === 'allocation_votes' ? `${r.allocation_id}:${r.player_id}` : table === 'tip_votes' ? `${r.tip_id}:${r.user_id}` : r.id);
 function resortState(key) {
   if (key === 'profiles') state.profiles.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr'));
   if (key === 'gains') state.gains.sort((a, b) => (b.earned_on + b.created_at).localeCompare(a.earned_on + a.created_at));
@@ -569,6 +575,7 @@ function renderAll() {
   treasuryMod.render();
   notifyMod.renderBadge();
   if (!$('#tab-notifications').hidden) notifyMod.render();
+  if (!$('#tab-tips').hidden) tipsMod.render();
   if (!$('#tab-profile').hidden) profilesMod.render();
   if (chat.loaded) renderChat();
   $('#admin-tab').hidden = !isOfficer();
@@ -874,6 +881,7 @@ function showTab(name) {
   if (name === 'ships') openShipsTab();
   if (name === 'notifications') notifyMod.render();
   if (name === 'patchnotes') patchMod.open();
+  if (name === 'tips') tipsMod.render();
   if (name === 'profile') profilesMod.render();
   if (name === 'admin') adminMod.open();
   if (name === 'calendar') { renderCalendar(); logsyncMod.render(); }
@@ -2438,6 +2446,7 @@ function activityLine(a) {
         : { icon: '💰', text: `${who} ${task}rapporté ${money}${d.task ? '' : ' à la cagnotte'}${act}${by}` };
     }
     case 'fleet_added': return { icon: '🚀', text: `${who} a ajouté ${what} à sa flotte` };
+    case 'tip_added': return { icon: '💡', text: `${who} a partagé un bon plan : ${what}${a.amount ? ` (~${fmtShort(a.amount)}/h)` : ''}` };
     case 'gain_deleted': return { icon: '🗑', text: `${who} a supprimé la contribution de ${money} de <strong>${esc(pseudo(a.by_id))}</strong>${a.title ? ` (${what})` : ''}` };
     case 'contribution_deleted': return { icon: '🗑', text: `${who} a supprimé ${d.kind === 'own' ? 'l\'argent perso' : 'le don'} de ${money} de <strong>${esc(pseudo(a.by_id))}</strong> pour ${what}` };
     case 'group_contribution': return { icon: '💰', text: `${who} a mis ${money} de son compte dans le projet ${what}` };
@@ -2804,7 +2813,7 @@ const ctx = {
   fetchAll, renderAll, goalProgress, desk: desktopMod.desk, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
 };
 setCalcHooks({ prefillTask });
-[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod, desktopMod, piesMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod, desktopMod, piesMod, tipsMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;
