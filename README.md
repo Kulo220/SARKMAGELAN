@@ -35,6 +35,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave, ou l'appli Windows) |
 | `patchnotes.js` | Page Patch notes (comm-links RSI via api.star-citizen.wiki) |
 | `desktop.js` | Bouton « Installer l'appli » et réglages de l'appli Windows |
+| `appshell.js`, `app-theme.css`, `fonts/` | Interface propre à l'appli Windows (console de bord, le Pont, palette Ctrl+K) : sans effet dans un navigateur |
 | `deskapp.js` | Lien avec l'appli Windows : session de jeu, saisie rapide, overlay, boutons des notifications, rappels, gains hors ligne |
 | `tips.js` | Page Bons plans |
 | `piecharts.js` | Accueil : vue camemberts |

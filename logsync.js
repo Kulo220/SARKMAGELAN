@@ -150,7 +150,9 @@ function deskStatus() {
   const el = document.getElementById('desk-status');
   if (!el || !DESK) return;
   const live = c.deskGame ? c.deskGame() : s.live; // appli 1.1 : le processus du jeu fait foi
-  el.textContent = !s.running ? '' : live ? '🎮 Star Citizen en cours · synchro active' : s.waiting ? '🛰 Synchro du jeu : en attente du jeu' : '🛰 Synchro du jeu active';
+  // voyant court dans la barre de la console (le point de couleur dit déjà l'état)
+  el.textContent = !s.running ? '' : live ? 'En jeu, synchro active' : s.waiting ? 'En attente du jeu' : 'Synchro du jeu active';
+  el.title = !s.running ? '' : live ? 'Star Citizen est lancé et la synchro du jeu lit son journal' : s.waiting ? 'La synchro démarrera quand le jeu écrira dans son journal' : 'La synchro du jeu est active';
   el.classList.toggle('live', s.running && live);
 }
 

@@ -1,6 +1,6 @@
 # SARK MAGELAN — application Windows
 
-Application de bureau (Electron) qui affiche le site de l'orga dans sa propre fenêtre et ajoute ce qu'un navigateur ne sait pas faire :
+Application de bureau (Electron) qui affiche le site de l'orga dans sa propre fenêtre et ajoute ce qu'un navigateur ne sait pas faire, avec **sa propre interface** (« console de bord »), et ajoute ce qu'un navigateur ne sait pas faire :
 
 - **Synchro du jeu automatique** : l'appli trouve `Game.log` toute seule (dossiers d'installation courants sur tous les disques, journal du lanceur RSI), même dans `Program Files`. Plus besoin de `sark-synchro-jeu.bat`.
 - **Notifications Windows** et pastille sur l'icône de la barre des tâches.
@@ -13,6 +13,13 @@ Application de bureau (Electron) qui affiche le site de l'orga dans sa propre fe
 - **Menu de l'icône** (1.1) : solde, prochaine session, temps de jeu, raccourcis (noter un gain, overlay, RSI Launcher, bons plans).
 - **Mode hors ligne** (1.1) : sans internet, les gains (formulaire, saisie rapide, page hors ligne) sont gardés sur le PC et envoyés au retour du réseau.
 - **Lecture des récompenses à l'écran** (1.1, expérimental, désactivé par défaut) : capture juste après « Contract Complete », lecture du montant (Tesseract, hors ligne), proposé à valider. Les captures restent en mémoire.
+
+## Interface de l'appli (1.2)
+
+L'appli n'a pas le look du site : c'est une **console de bord** (coque bleu encre, panneaux d'instruments, ambre pour l'action, police Saira en plusieurs largeurs), avec une barre de commande intégrée à la fenêtre, un rail d'icônes, une page d'accueil propre à l'appli (**le Pont** : jeu en direct, session, missions à noter, compte, prochaine session, orga, dernières sessions), une palette de commandes (Ctrl+K) et un écran de démarrage.
+
+Les fonctions restent celles du site (mêmes données, mises à jour en même temps) ; seule l'interface change. Elle est définie dans le site mais ne s'applique que dans l'appli :
+`app-theme.css` (thème, toutes les règles sous `html.desktop`), `appshell.js` (barre, rail, Pont, palette), `fonts/` (Saira). Côté appli : `splash.html` (démarrage), et le même style pour la saisie rapide, l'overlay et la page hors ligne.
 
 ## Installer
 
@@ -35,6 +42,7 @@ Une modification qui ne touche que le site n'a pas besoin de nouvelle version de
 |---|---|
 | `main.js` | Fenêtre, barre de titre intégrée, zone de notification, lecture de `Game.log`, mises à jour |
 | `preload.js` | Pont limité entre le site et l'appli (`window.sarkDesktop`) |
+| `splash.html` | Écran de démarrage (mise sous tension de la console) |
 | `offline.html` | Page affichée quand le site est injoignable (réessaie toute seule, permet de noter un gain hors ligne) |
 | `quick.html`, `overlay.html`, `preload-tools.js` | Saisie rapide et overlay (petites fenêtres par-dessus le jeu) |
 | `lib/game.js` | Détection de StarCitizen.exe, recherche du RSI Launcher |

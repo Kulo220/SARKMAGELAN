@@ -31,7 +31,8 @@ const OFFLINE_FILE = path.join(__dirname, 'offline.html');
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
 const APP_ID = 'fr.sarkmagelan.app';
 const BG = '#070b12';
-const TITLEBAR_H = 34;
+const TITLEBAR_H = 44; // barre de commande de la console (1.2)
+const SYMBOL = '#d8c7a6'; // couleur des boutons réduire / agrandir / fermer
 const START_HIDDEN = process.argv.includes('--hidden'); // lancé avec Windows : directement dans la zone de notification
 const IS_WIN = process.platform === 'win32';
 const asset = (f) => path.join(__dirname, 'assets', f);
@@ -134,6 +135,7 @@ async function ready() {
   });
   registerIpc();
   createTray();
+  createSplash();
   createWindow();
   setupUpdates();
   registerShortcuts();
@@ -202,7 +204,7 @@ function createWindow() {
     icon: asset(IS_WIN ? 'icon.ico' : 'icon.png'),
     // barre de titre fondue dans le site : les boutons Windows sont dessinés par-dessus
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: BG, symbolColor: '#9fdcff', height: TITLEBAR_H },
+    titleBarOverlay: { color: BG, symbolColor: SYMBOL, height: TITLEBAR_H },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -221,8 +223,8 @@ function createWindow() {
   };
   for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, remember);
 
-  win.once('ready-to-show', () => { if (!START_HIDDEN) showWindow(); });
-  setTimeout(() => { if (!START_HIDDEN && win && !shownOnce) showWindow(); }, 6000); // au cas où la page tarde
+  win.once('ready-to-show', () => { if (!START_HIDDEN) afterSplash(showWindow); });
+  setTimeout(() => { if (!START_HIDDEN && win && !shownOnce) afterSplash(showWindow); }, 8000); // au cas où la page tarde
 
   win.on('close', (e) => {
     remember();
@@ -257,6 +259,37 @@ function createWindow() {
   wc.on('context-menu', (_e, p) => contextMenu(p));
 
   loadSite();
+}
+
+// ---------------------------------------------------------------- écran de démarrage (mise sous tension)
+let splash = null;
+let splashAt = 0;
+function createSplash() {
+  if (START_HIDDEN) return;
+  splash = new BrowserWindow({
+    width: 480, height: 320, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false,
+    show: false, center: true, skipTaskbar: false, title: 'SARK MAGELAN', icon: asset(IS_WIN ? 'icon.ico' : 'icon.png'),
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  splash.setMenu(null);
+  splash.webContents.on('will-navigate', (e) => e.preventDefault());
+  splash.loadFile(path.join(__dirname, 'splash.html'));
+  splash.once('ready-to-show', () => { splashAt = Date.now(); splash?.show(); });
+  splash.on('closed', () => { splash = null; });
+  setTimeout(() => closeSplash(), 15000); // sécurité
+}
+function closeSplash() {
+  const s = splash;
+  if (!s || s.isDestroyed()) return;
+  s.webContents.executeJavaScript("document.body.classList.add('out')").catch(() => {});
+  setTimeout(() => { if (!s.isDestroyed()) s.destroy(); }, 260);
+}
+/** la console s'affiche après au moins ~1,2 s d'écran de démarrage (le temps de la mise sous tension) */
+function afterSplash(fn) {
+  if (!splash || splash.isDestroyed()) return fn();
+  const wait = splashAt ? Math.max(0, 1200 - (Date.now() - splashAt)) : 600;
+  setTimeout(() => { fn(); closeSplash(); }, wait);
+  return undefined;
 }
 
 function showWindow() {
@@ -652,6 +685,14 @@ function registerIpc() {
   });
   handle('desk:quick-open', () => tools.openQuick());
   handle('desk:show', (tab) => goto(str(tab, 40) || 'today'));
+  // le site accorde la barre de titre à son thème (hauteur et couleurs des boutons Windows)
+  handle('desk:titlebar', (o) => {
+    if (!win || win.isDestroyed() || typeof win.setTitleBarOverlay !== 'function') return false;
+    const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
+    const height = Math.round(Math.min(56, Math.max(28, num(o?.height) || TITLEBAR_H)));
+    win.setTitleBarOverlay({ color: hex(o?.color, BG), symbolColor: hex(o?.symbolColor, SYMBOL), height });
+    return true;
+  });
   handle('desk:overlay-toggle', () => { tools.toggleOverlay(); updateTray(); sendState(); return tools.overlayVisible(); });
   handle('desk:overlay-move', () => { tools.unlockOverlay(); updateTray(); });
   handle('desk:ocr', async () => {

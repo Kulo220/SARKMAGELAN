@@ -2,48 +2,49 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; font-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
   <title>SARK MAGELAN — hors ligne</title>
   <style>
+    @font-face { font-family: 'Saira Console'; font-weight: 100 900; font-stretch: 50% 125%; src: url(assets/fonts/saira-latin-wdth-normal.woff2) format('woff2-variations'); }
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; }
     body {
-      font-family: 'Segoe UI', system-ui, sans-serif; color: #dbe7f3;
-      background: radial-gradient(900px 500px at 80% -10%, rgba(57, 198, 255, 0.12), transparent 60%),
-        radial-gradient(700px 400px at -10% 110%, rgba(255, 181, 71, 0.07), transparent 60%), #070b12;
+      font-family: 'Saira Console', 'Segoe UI', system-ui, sans-serif; color: #ebe6da;
+      background: radial-gradient(900px 600px at 100% 0%, rgba(40, 62, 110, 0.35), transparent 70%),
+        radial-gradient(700px 400px at 0% 110%, rgba(242, 169, 59, 0.07), transparent 60%), #0b1019;
       display: grid; place-items: center; padding: 50px 20px 20px;
     }
     .bar {
       position: fixed; top: 0; left: 0; right: 0; height: 34px; display: flex; align-items: center; gap: 8px;
-      padding: 0 150px 0 12px; background: #070b12; border-bottom: 1px solid rgba(110, 200, 255, 0.14);
-      -webkit-app-region: drag; user-select: none; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #cfe9ff;
+      height: 44px; padding: 0 150px 0 12px; background: #070b12; border-bottom: 1px solid #232e43;
+      -webkit-app-region: drag; user-select: none; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; font-stretch: 112%; color: #ebe6da;
     }
     .card {
-      width: min(460px, 100%); text-align: center; padding: 34px 30px 28px; border-radius: 14px;
-      background: rgba(16, 26, 41, 0.82); border: 1px solid rgba(110, 200, 255, 0.2);
+      width: min(460px, 100%); text-align: center; padding: 34px 30px 28px; border-radius: 8px;
+      background: linear-gradient(180deg, #121824, #10151f); border: 1px solid #33415d;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
     }
-    .logo { width: 92px; height: 92px; filter: drop-shadow(0 0 18px rgba(57, 198, 255, 0.35)); animation: float 4s ease-in-out infinite; }
+    .logo { width: 80px; height: 80px; }
     @keyframes float { 50% { transform: translateY(-6px); } }
-    h1 { font-size: 1.35rem; margin: 18px 0 8px; letter-spacing: 0.04em; }
-    p { color: #9fb2c6; line-height: 1.5; margin: 6px 0; }
-    .why { font-size: 0.82rem; color: #6f8399; word-break: break-word; }
+    h1 { font-size: 1.6rem; margin: 16px 0 8px; font-weight: 640; font-stretch: 86%; }
+    p { color: #bfc2cb; line-height: 1.5; margin: 6px 0; }
+    .why { font-size: 0.85rem; color: #878d9a; word-break: break-word; }
     button {
-      margin-top: 18px; font: inherit; font-weight: 700; letter-spacing: 0.04em; color: #04121c; background: #39c6ff;
-      border: none; border-radius: 8px; padding: 10px 22px; cursor: pointer;
+      margin-top: 18px; font: inherit; font-weight: 640; color: #1c1206; background: #f2a93b;
+      border: none; border-radius: 5px; padding: 10px 22px; cursor: pointer;
     }
-    button:hover { background: #6fd6ff; }
-    .count { display: block; margin-top: 12px; font-size: 0.85rem; color: #6f8399; }
-    details { margin-top: 20px; text-align: left; border-top: 1px solid rgba(110, 200, 255, 0.14); padding-top: 14px; }
-    summary { cursor: pointer; font-weight: 700; color: #cfe9ff; }
+    button:hover { background: #ffc566; }
+    .count { display: block; margin-top: 12px; font-size: 0.85rem; color: #878d9a; }
+    details { margin-top: 20px; text-align: left; border-top: 1px solid #232e43; padding-top: 14px; }
+    summary { cursor: pointer; font-weight: 600; color: #ebe6da; }
     form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     form .wide { grid-column: 1 / -1; }
-    form label { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: #9fb2c6; }
-    input, select { font: inherit; color: #fff; background: #0e1828; border: 1px solid rgba(110, 200, 255, 0.2); border-radius: 7px; padding: 7px 9px; }
+    form label { display: flex; flex-direction: column; gap: 3px; font-size: 0.85rem; color: #878d9a; }
+    input, select { font: inherit; color: #fff; background: #090d15; border: 1px solid #2a3650; border-radius: 5px; padding: 7px 9px; }
     form button { margin-top: 4px; }
     #og-msg { font-size: 0.9rem; margin: 8px 0 0; }
-    #og-msg.ok { color: #3ddc97; }
+    #og-msg.ok { color: #57d98f; }
     #og-msg.bad { color: #ff5d6c; }
   </style>
 </head>

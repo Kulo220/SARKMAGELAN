@@ -1234,4 +1234,5 @@ html.desktop .login-app, html.desktop [data-notif-perm] { display: none; }
 .app-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
 .app-sub label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; text-transform: none; letter-spacing: 0; font-size: 0.95rem; font-weight: 600; color: var(--text); }
 .app-sub select { width: auto; padding: 5px 8px; font-size: 0.92rem; }
+.app-sub label { flex: none; }
 .app-warn { color: var(--accent-2); font-size: 0.9rem; }

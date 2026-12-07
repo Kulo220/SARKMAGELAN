@@ -2,31 +2,32 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; font-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
   <title>SARK MAGELAN — overlay</title>
   <style>
+    @font-face { font-family: 'Saira Console'; font-weight: 100 900; font-stretch: 50% 125%; src: url(assets/fonts/saira-latin-wdth-normal.woff2) format('woff2-variations'); }
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
-    body { font: 13px/1.35 'Segoe UI', system-ui, sans-serif; color: #dbe7f3; user-select: none; }
-    .ov { position: absolute; inset: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(7, 12, 20, 0.72); border: 1px solid rgba(57, 198, 255, 0.28); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; gap: 4px; }
-    body.unlocked .ov { border: 2px dashed #39c6ff; cursor: move; -webkit-app-region: drag; background: rgba(7, 12, 20, 0.9); }
-    header { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #9fb2c6; }
+    body { font: 13px/1.35 'Saira Console', 'Segoe UI', system-ui, sans-serif; color: #ebe6da; user-select: none; }
+    .ov { position: absolute; inset: 4px; padding: 10px 12px 10px 14px; border-radius: 8px; background: rgba(9, 13, 21, 0.78); border: 1px solid rgba(58, 73, 102, 0.9); border-left: 3px solid #f2a93b; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; gap: 4px; }
+    body.unlocked .ov { border: 2px dashed #f2a93b; cursor: move; -webkit-app-region: drag; background: rgba(7, 12, 20, 0.9); }
+    header { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #878d9a; }
     header img { width: 16px; height: 16px; }
-    header b { color: #cfe9ff; letter-spacing: 0.12em; font-size: 11px; }
-    #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: #cfe9ff; font-weight: 600; }
-    .big { font-size: 22px; font-weight: 800; color: #3ddc97; font-variant-numeric: tabular-nums; line-height: 1.15; }
-    .big small { font-size: 12px; color: #9fb2c6; font-weight: 600; }
+    header b { color: #ebe6da; letter-spacing: 0.08em; font-size: 11px; font-stretch: 112%; }
+    #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: #ebe6da; font-weight: 560; font-stretch: 80%; font-size: 13px; }
+    .big { font-size: 30px; font-weight: 560; font-stretch: 60%; color: #f2a93b; font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .big small { font-size: 12px; color: #878d9a; font-weight: 500; font-stretch: 100%; }
     .line { display: flex; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
-    .buy { color: #ff8f9a; }
-    .sell { color: #9fe6c4; }
-    .pending { color: #ffcf80; font-weight: 600; }
-    .muted { color: #8094ab; }
+    .buy { color: #ff9d8f; }
+    .sell { color: #57d98f; }
+    .pending { color: #9ccff0; font-weight: 560; }
+    .muted { color: #878d9a; }
     .foot { margin-top: auto; font-size: 11px; color: #6f8399; display: flex; justify-content: space-between; gap: 8px; }
     .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #6f8399; margin-right: 4px; vertical-align: 1px; }
-    .dot.on { background: #3ddc97; box-shadow: 0 0 6px #3ddc97; }
-    .dot.wait { background: #ffb547; }
-    #lock { display: none; -webkit-app-region: no-drag; font: inherit; font-weight: 700; font-size: 12px; color: #04121c; background: #39c6ff; border: none; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+    .dot.on { background: #57d98f; box-shadow: 0 0 6px #57d98f; }
+    .dot.wait { background: #f2a93b; }
+    #lock { display: none; -webkit-app-region: no-drag; font: inherit; font-weight: 640; font-size: 12px; color: #1c1206; background: #f2a93b; border: none; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
     body.unlocked #lock { display: inline-block; }
     body.unlocked .foot .hint { display: none; }
   </style>

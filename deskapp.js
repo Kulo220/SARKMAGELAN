@@ -33,13 +33,24 @@ export function init(ctx) {
   c = ctx;
   if (!desk) return;
   c.deskQuickSave = saveQuick;
-  c.deskRefresh = () => render(true);
+  c.deskRefresh = () => { render(true); c.appRender?.(); };
+  // chiffres de la session en direct (le Pont de l'appli)
+  c.deskLive = () => {
+    const since = sessionStart();
+    const sync = c.logsync?.syncStatus() || {};
+    const st = since ? c.logsync?.sessionStats(since) || {} : {};
+    const earned = since ? (c.state.gains || []).filter((g) => g.player_id === uid() && new Date(g.created_at).getTime() >= since).reduce((t, g) => t + Number(g.amount), 0) : 0;
+    return {
+      running: game.running, since, earned, buys: st.buys || 0, sells: st.sells || 0, missionsDone: st.missionsDone || 0,
+      sync: sync.running ? (sync.waiting ? 'waiting' : 'active') : null,
+    };
+  };
   c.deskSessions = () => load('sessions', []);
   c.deskActive = () => focused;
   c.deskGame = () => game.running;
   desk.onFocus?.((v) => { focused = !!v; });
   desk.onState((p) => { prefs = p || prefs; });
-  desk.onGame((g) => onGame(g));
+  desk.onGame((g) => { onGame(g); c.appRender?.(); });
   desk.onQuickSubmit(async ({ id, payload }) => desk.quickResult(id, await saveQuick(payload)));
   desk.onNotifAction((a) => onAction(a));
   desk.onOffline((n) => { offlineCount = n; renderOffline(); if (n) flush(); });

@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('sarkDesktop', {
   setOverlay: (data) => call('desk:overlay', data),
   openQuick: () => call('desk:quick-open'),
   show: (tab) => call('desk:show', String(tab || '')),
+  setTitlebar: (o) => call('desk:titlebar', { height: Number(o?.height) || 0, color: String(o?.color || ''), symbolColor: String(o?.symbolColor || '') }),
   toggleOverlay: () => call('desk:overlay-toggle'),
   moveOverlay: () => call('desk:overlay-move'),
   onNotifAction: on('desk:notif-action'),
