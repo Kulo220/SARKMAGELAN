@@ -35,6 +35,9 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave, ou l'appli Windows) |
 | `patchnotes.js` | Page Patch notes (comm-links RSI via api.star-citizen.wiki) |
 | `desktop.js` | Bouton « Installer l'appli » et réglages de l'appli Windows |
+| `deskapp.js` | Lien avec l'appli Windows : session de jeu, saisie rapide, overlay, boutons des notifications, rappels, gains hors ligne |
+| `tips.js` | Page Bons plans |
+| `piecharts.js` | Accueil : vue camemberts |
 | `app-windows/` | Application Windows (Electron) : voir son README |
 | `mining.js` | Minage et salvage (données UEX Corp) |
 | `ships.js` | Catalogue des vaisseaux (UEX Corp) |

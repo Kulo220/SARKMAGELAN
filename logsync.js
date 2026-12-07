@@ -149,8 +149,9 @@ async function maybeSwitch() {
 function deskStatus() {
   const el = document.getElementById('desk-status');
   if (!el || !DESK) return;
-  el.textContent = !s.running ? '' : s.live ? '🎮 Star Citizen en cours · synchro active' : s.waiting ? '🛰 Synchro du jeu : en attente du jeu' : '🛰 Synchro du jeu active';
-  el.classList.toggle('live', s.running && s.live);
+  const live = c.deskGame ? c.deskGame() : s.live; // appli 1.1 : le processus du jeu fait foi
+  el.textContent = !s.running ? '' : live ? '🎮 Star Citizen en cours · synchro active' : s.waiting ? '🛰 Synchro du jeu : en attente du jeu' : '🛰 Synchro du jeu active';
+  el.classList.toggle('live', s.running && live);
 }
 
 // ---------------------------------------------------------------- lecture du fichier
@@ -321,12 +322,77 @@ function guessActivity(name) {
 
 function contractDone(name, at) {
   const id = `c|${at.toISOString()}|${name}`;
-  if (seen(id) || !settings().contracts) return;
+  if (seen(id)) return;
+  // historique des missions terminées (résumé de session de l'appli)
+  const done = load('done', []);
+  done.unshift({ at: at.toISOString(), name });
+  save('done', done.slice(0, 200));
+  if (!settings().contracts) return;
   const accepted = load('accepted', {})[name];
   const pending = load('pending', []);
   pending.unshift({ id, name, at: at.toISOString(), started: accepted && at.getTime() - accepted < 12 * 3600000 ? new Date(accepted).toISOString() : null, activity: guessActivity(name) });
   save('pending', pending.slice(0, 30));
-  c.toast(`✅ Mission terminée : ${name} — enregistre sa récompense dans le Calendrier`);
+  c.toast(`✅ Mission terminée : ${name} — enregistre sa récompense dans le Calendrier${DESK?.features ? ' (ou raccourci de saisie rapide)' : ''}`);
+  c.deskRefresh?.();
+  // appli : lecture du montant à l'écran (si l'option est active), seulement pour une mission qui vient de se terminer
+  if (DESK?.ocrReward && Date.now() - at.getTime() < 20000) {
+    DESK.ocrReward().then((r) => {
+      if (!r?.ok || !(r.amount > 0)) return;
+      setPendingOcr(id, r.amount);
+      c.toast(`💡 Récompense lue à l'écran : ${c.fmt(r.amount)} aUEC pour « ${name} » — à valider dans le Calendrier`);
+    }).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------- pour l'appli Windows (deskapp.js)
+export const getPending = () => load('pending', []);
+export function removePending(ids) {
+  const set = new Set(ids);
+  save('pending', load('pending', []).filter((p) => !set.has(p.id)));
+  for (const i of ids) s.unsel.delete(i);
+  if (c && !c.$('#tab-calendar').hidden) render();
+  c?.deskRefresh?.();
+}
+export function setPendingOcr(id, amount) {
+  const pending = load('pending', []);
+  const p = pending.find((x) => x.id === id);
+  if (!p) return;
+  p.ocr = Math.round(amount);
+  save('pending', pending);
+  if (!c.$('#tab-calendar').hidden) render();
+  c.deskRefresh?.();
+}
+export const syncStatus = () => ({ running: s.running, waiting: s.waiting, live: s.live });
+/** chiffres de la synchro depuis `since` (ms) : achats, ventes, missions terminées */
+export function sessionStats(since) {
+  const after = (x) => new Date(x.at).getTime() >= since;
+  const tx = load('tx', []).filter(after);
+  const buys = tx.filter((x) => x.kind === 'Buy');
+  const sells = tx.filter((x) => x.kind !== 'Buy');
+  return {
+    buys: buys.reduce((t, x) => t + x.price, 0), buysCount: buys.length,
+    sells: sells.reduce((t, x) => t + x.price, 0), sellsCount: sells.length,
+    missionsDone: load('done', []).filter(after).length,
+    pending: load('pending', []).length,
+    pendingSession: load('pending', []).filter(after).length,
+  };
+}
+/** Star Citizen vient de se lancer : la synchro démarre toute seule sur le Game.log le plus récent */
+export async function autoStartForGame(since) {
+  if (!DESK || !c?.state.user || s.running) return false;
+  const list = await scanDesktop();
+  const saved = load('desk', null);
+  const f = list[0] || (saved?.path ? { path: saved.path } : null);
+  if (!f) return false;
+  const st = await DESK.gameLog.stat(f.path).catch(() => null);
+  // journal créé au lancement du jeu : on lit toute la session ; sinon (ancien journal) à partir de maintenant
+  const fresh = !!(st?.ok && st.birth && st.birth >= since - 10 * 60000);
+  s.handle = deskHandle(f.path);
+  save('pos', null);
+  save('desk', { path: f.path, enabled: true });
+  await start(fresh, true);
+  c.toast('🛰 Star Citizen lancé : synchro du jeu activée');
+  return true;
 }
 
 // prix d'achat des marchandises en soute (pour ne compter que le bénéfice à la revente)
@@ -380,7 +446,8 @@ function transaction(tx) {
   }
   const log = load('tx', []);
   log.unshift(entry);
-  save('tx', log.slice(0, 40));
+  save('tx', log.slice(0, 200));
+  c.deskRefresh?.();
 }
 
 // envois à la base l'un après l'autre, puis rafraîchissement
@@ -447,7 +514,8 @@ export function render() {
         </div>`;
       })() : ''}
       <ul class="ls-list">${pending.map((p) => `
-        <li><span>${pending.length > 1 ? `<input type="checkbox" class="ls-sel" data-ls-sel="${esc(p.id)}" ${s.unsel.has(p.id) ? '' : 'checked'} aria-label="Inclure dans le run">` : '✅'} <strong>${esc(p.name)}</strong> <small class="muted">· ${timeAgo(p.at)} · ${esc(c.specById(p.activity)?.label || p.activity)}</small></span>
+        <li><span>${pending.length > 1 ? `<input type="checkbox" class="ls-sel" data-ls-sel="${esc(p.id)}" ${s.unsel.has(p.id) ? '' : 'checked'} aria-label="Inclure dans le run">` : '✅'} <strong>${esc(p.name)}</strong> <small class="muted">· ${timeAgo(p.at)} · ${esc(c.specById(p.activity)?.label || p.activity)}</small>
+          ${p.ocr && c.deskQuickSave ? `<span class="ls-ocr">💡 ${fmt(p.ocr)} aUEC lu à l'écran <button type="button" class="btn btn-sm btn-primary" data-ls-ocr="${esc(p.id)}">✓ Valider ce montant</button></span>` : ''}</span>
           <span><button type="button" class="btn btn-sm" data-ls-save="${esc(p.id)}">📝 Noter la récompense</button>
           <button type="button" class="icon-btn" data-ls-skip="${esc(p.id)}" title="Ignorer">✕</button></span></li>`).join('')}</ul>` : ''}
     ${tx.length ? `
@@ -455,6 +523,17 @@ export function render() {
         <ul class="ls-list">${tx.slice(0, 15).map((x) => `<li><span>${x.kind === 'Buy' ? '🛒' : '💰'} ${esc(x.item)}${!x.commodity && x.qty > 1 ? ` ×${x.qty}` : ''} <small class="muted">${x.shop ? `· ${esc(x.shop)} ` : ''}· ${timeAgo(x.at)}</small></span>
           <strong class="${x.kind === 'Buy' ? 'bad-text' : 'good'}">${x.kind === 'Buy' ? '−' : '+'}${fmt(x.price)}${x.cost ? ` <small class="muted">(bénéfice ${fmt(x.profit)})</small>` : ''}</strong></li>`).join('')}</ul>
       </details>` : ''}`;
+}
+
+/** dernières sessions de jeu détectées par l'appli */
+function sessionsHtml() {
+  const list = c.deskSessions?.() || [];
+  if (!list.length) return '';
+  const { fmt, esc } = c;
+  const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
+  return `<details class="ls-tx"><summary>Dernières sessions de jeu (${list.length})</summary>
+    <ul class="ls-list">${list.slice(0, 8).map((x) => `<li><span>🎮 ${esc(new Date(x.start).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))} · ${dur(x.minutes)} <small class="muted">· ${x.missions} mission${x.missions > 1 ? 's' : ''}${x.buys ? ` · achats −${fmt(x.buys)}` : ''}${x.sells ? ` · ventes +${fmt(x.sells)}` : ''}</small></span>
+      <strong class="good">+${fmt(x.earned)}</strong></li>`).join('')}</ul></details>`;
 }
 
 /** contenu de la carte dans l'appli Windows */
@@ -472,7 +551,8 @@ function renderDesktop() {
         <span class="muted small">${s.waiting ? 'En attente : lance Star Citizen, la synchro démarre toute seule.' : `Lu ${s.lastRead ? timeAgo(new Date(s.lastRead).toISOString()) : '…'}${s.live ? ' · le jeu tourne' : ' · jeu fermé'}${s.gameHandle ? ` · en jeu : ${esc(s.gameHandle)}` : ''}`}</span>
       </div>
       <p class="ls-path muted small">${esc(chan(cur))} · <code>${esc(cur)}</code></p>
-      ${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}`;
+      ${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}
+      ${sessionsHtml()}`;
   }
   const found = s.found.slice(0, 4);
   return `${intro}
@@ -530,6 +610,21 @@ function onClick(e) {
     if (a.dataset.ls === 'stop') stop();
     if (a.dataset.ls === 'scan') scanDesktop().then(() => { render(); if (!s.found.length) c.toast('Aucun Game.log trouvé automatiquement : utilise « Choisir mon Game.log »', true); });
     if (a.dataset.ls === 'folder' && s.handle?.desktop) DESK.gameLog.showInFolder(s.handle.path);
+    return;
+  }
+  const ocrBtn = e.target.closest('[data-ls-ocr]');
+  if (ocrBtn && c.deskQuickSave) {
+    const p = load('pending', []).find((x) => x.id === ocrBtn.dataset.lsOcr);
+    if (!p?.ocr) return;
+    ocrBtn.disabled = true;
+    const end = new Date(p.at);
+    let target = 'personal';
+    try { target = localStorage.getItem('gain-target') || 'personal'; } catch { /* indisponible */ }
+    c.deskQuickSave({
+      amount: p.ocr, task: p.name.slice(0, 80), activity: p.activity, target, missionIds: [p.id], missions: 1,
+      earned_on: c.localDate(end), ended_at: end.toTimeString().slice(0, 5),
+      started_at: p.started ? new Date(p.started).toTimeString().slice(0, 5) : null, note: 'Montant lu à l\'écran (synchro jeu)',
+    }).then((r) => { if (!r.ok) { ocrBtn.disabled = false; c.toast(r.error || 'Erreur', true); } else c.toast(r.offline ? '📴 Gardé : envoyé au retour du réseau' : `+${c.fmt(p.ocr)} aUEC notés pour « ${p.name} »`); });
     return;
   }
   const sel = e.target.closest('[data-ls-sel]');

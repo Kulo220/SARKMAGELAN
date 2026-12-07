@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>Noter un gain</title>
+  <style>
+    :root { color-scheme: dark; --line: rgba(110, 200, 255, 0.18); --accent: #39c6ff; --muted: #8094ab; --ok: #3ddc97; --bad: #ff5d6c; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font: 14px/1.4 'Segoe UI', system-ui, sans-serif; color: #dbe7f3; background: #0b1220; border: 1px solid rgba(57, 198, 255, 0.45); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #070b12; border-bottom: 1px solid var(--line); -webkit-app-region: drag; user-select: none; }
+    header img { width: 20px; height: 20px; }
+    header b { letter-spacing: 0.06em; }
+    header .who { color: var(--muted); font-size: 12px; margin-left: 2px; }
+    header button { margin-left: auto; -webkit-app-region: no-drag; background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; border-radius: 6px; padding: 2px 8px; }
+    header button:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; flex: 1; }
+    .row label, .row select { min-width: 0; width: 100%; }
+    label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    input, select { font: inherit; font-size: 14px; color: #fff; background: #0e1828; border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none; text-transform: none; letter-spacing: 0; }
+    input:focus, select:focus { border-color: var(--accent); }
+    #amount { font-size: 24px; font-weight: 700; padding: 8px 10px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .note { margin: 0; padding: 7px 10px; border-radius: 7px; font-size: 13px; }
+    .offline { background: rgba(255, 181, 71, 0.08); border: 1px solid rgba(255, 181, 71, 0.35); color: #ffcf80; }
+    .ocr { display: flex; align-items: center; gap: 8px; background: rgba(61, 220, 151, 0.07); border: 1px solid rgba(61, 220, 151, 0.35); }
+    .ocr button { margin-left: auto; }
+    .missions { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; }
+    .missions label { flex-direction: row; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 13px; color: #dbe7f3; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+    .missions label:hover { background: rgba(57, 198, 255, 0.06); }
+    .missions label.on { border-color: var(--line); background: rgba(57, 198, 255, 0.08); }
+    .missions small { color: var(--muted); }
+    .missions input { accent-color: var(--accent); margin: 0; }
+    footer { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); background: #091020; }
+    button.main { font: inherit; font-weight: 700; color: #04121c; background: var(--accent); border: none; border-radius: 8px; padding: 8px 18px; cursor: pointer; }
+    button.main:hover { background: #6fd6ff; }
+    button.main:disabled { opacity: 0.6; cursor: default; }
+    button.small { font: inherit; font-size: 12px; font-weight: 700; color: #04121c; background: var(--ok); border: none; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+    .hint { color: var(--muted); font-size: 12px; }
+    #status { margin-left: auto; font-weight: 600; font-size: 13px; text-align: right; }
+    #status.ok { color: var(--ok); }
+    #status.bad { color: var(--bad); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="assets/logo.svg" alt=""><b>Noter un gain</b><span class="who" id="who"></span>
+    <button type="button" id="close" title="Fermer (Échap)">✕</button>
+  </header>
+  <main>
+    <p class="note offline" id="offline" hidden>📴 Pas de connexion au site : le gain sera gardé et envoyé tout seul au retour du réseau.</p>
+    <label>Montant touché (aUEC)<input id="amount" inputmode="numeric" autocomplete="off" placeholder="ex : 45 000, 45k, 1,2M"></label>
+    <p class="note ocr" id="ocr" hidden><span id="ocr-text"></span><button type="button" class="small" id="ocr-use">Utiliser</button></p>
+    <div id="mission-box" hidden>
+      <label>Pour quelle mission ?</label>
+      <div class="missions" id="missions"></div>
+    </div>
+    <label>Nom de la tâche<input id="task" maxlength="80" autocomplete="off" placeholder="ex : Livraison Covalex"></label>
+    <div class="row">
+      <label>Activité<select id="activity"></select></label>
+      <label>Pour<select id="target"></select></label>
+    </div>
+  </main>
+  <footer>
+    <button type="button" class="main" id="save">Enregistrer</button>
+    <span class="hint">Entrée pour valider · Échap pour fermer</span>
+    <span id="status"></span>
+  </footer>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('fr-FR');
+    let ctx = { pending: [], activities: [], targets: [] };
+    let choice = 'free';
+    let busy = false;
+
+    /** « 45 000 », « 45k », « 1,2M », « 1.5 M » → nombre */
+    function parseAmount(str) {
+      let s = String(str || '').trim().toLowerCase().replace(/\s| | /g, '').replace(/auec|uec|¤/g, '');
+      let mult = 1;
+      if (/(k)$/.test(s)) { mult = 1e3; s = s.slice(0, -1); } else if (/(m)$/.test(s)) { mult = 1e6; s = s.slice(0, -1); }
+      if (mult > 1) s = s.replace(',', '.');
+      else if (/^\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, '');
+      else s = s.replace(',', '.');
+      const n = Number(s) * mult;
+      return Number.isFinite(n) ? Math.round(n) : NaN;
+    }
+    const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : `il y a ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+    const lastTarget = () => { try { return localStorage.getItem('quick-target') || ''; } catch { return ''; } };
+
+    function selected() {
+      if (choice === 'run') return ctx.pending;
+      const p = ctx.pending.find((x) => x.id === choice);
+      return p ? [p] : [];
+    }
+    function mostCommon(list) {
+      const n = {};
+      for (const p of list) n[p.activity] = (n[p.activity] || 0) + 1;
+      return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    }
+    function applyChoice() {
+      const sel = selected();
+      document.querySelectorAll('.missions label').forEach((l) => l.classList.toggle('on', l.dataset.v === choice));
+      if (sel.length === 1) { $('#task').value = sel[0].name.slice(0, 80); if (sel[0].activity) $('#activity').value = sel[0].activity; }
+      else if (sel.length > 1) { $('#task').value = `Run de ${sel.length} missions`; $('#activity').value = mostCommon(sel) || $('#activity').value; }
+      const ocr = sel.length === 1 && sel[0].ocr ? sel[0].ocr : null;
+      $('#ocr').hidden = !ocr;
+      if (ocr) {
+        $('#ocr-text').textContent = `💡 ${fmt(ocr)} aUEC lu à l'écran`;
+        $('#ocr-use').onclick = () => { $('#amount').value = fmt(ocr); $('#amount').focus(); };
+        if (!$('#amount').value) $('#amount').value = fmt(ocr);
+      }
+    }
+
+    function render() {
+      $('#who').textContent = ctx.pseudo ? `· ${ctx.pseudo}` : '';
+      $('#offline').hidden = !!ctx.ready && ctx.online !== false;
+      const act = $('#activity').value;
+      $('#activity').innerHTML = (ctx.activities || []).map((a) => `<option value="${esc(a.id)}">${esc(a.icon || '')} ${esc(a.label)}</option>`).join('') || '<option value="Missions">Missions</option>';
+      if (act) $('#activity').value = act;
+      const tgt = $('#target').value || lastTarget() || ctx.lastTarget || 'personal';
+      const targets = ctx.targets?.length ? ctx.targets : [{ value: 'personal', label: '👤 Gain perso' }, { value: 'pot', label: '🏦 Cagnotte du groupe' }];
+      $('#target').innerHTML = targets.map((t) => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('');
+      $('#target').value = targets.some((t) => t.value === tgt) ? tgt : targets[0].value;
+      const pend = ctx.pending || [];
+      $('#mission-box').hidden = !pend.length;
+      if (pend.length && choice !== 'free' && choice !== 'run' && !pend.some((p) => p.id === choice)) choice = pend[0].id;
+      $('#missions').innerHTML = (pend.length > 1 ? `<label data-v="run"><input type="radio" name="m" value="run" ${choice === 'run' ? 'checked' : ''}> 📦 Run des ${pend.length} missions en attente</label>` : '')
+        + pend.map((p) => `<label data-v="${esc(p.id)}"><input type="radio" name="m" value="${esc(p.id)}" ${choice === p.id ? 'checked' : ''}> ✅ ${esc(p.name)} <small>· ${ago(p.at)}</small></label>`).join('')
+        + (pend.length ? `<label data-v="free"><input type="radio" name="m" value="free" ${choice === 'free' ? 'checked' : ''}> ✏ Autre chose</label>` : '');
+      applyChoice();
+    }
+
+    function setContext(d, fresh) {
+      ctx = d || ctx;
+      if (fresh) {
+        // nouvelle ouverture : on part de la mission la plus récente
+        choice = ctx.pending?.length ? ctx.pending[0].id : 'free';
+        $('#amount').value = ''; $('#task').value = ''; $('#status').textContent = ''; $('#status').className = '';
+        busy = false; $('#save').disabled = false;
+      }
+      render();
+      setTimeout(() => $('#amount').focus(), 30);
+    }
+
+    async function save() {
+      if (busy) return;
+      const amount = parseAmount($('#amount').value);
+      const status = $('#status');
+      status.className = 'bad';
+      if (!(amount > 0)) { status.textContent = 'Montant invalide'; $('#amount').focus(); return; }
+      const task = $('#task').value.trim();
+      if (!task) { status.textContent = 'Donne un nom à la tâche'; $('#task').focus(); return; }
+      const sel = selected();
+      const now = new Date();
+      const starts = sel.map((p) => p.started || p.at).filter(Boolean).map((t) => new Date(t).getTime());
+      const payload = {
+        amount, task: task.slice(0, 80), activity: $('#activity').value, target: $('#target').value,
+        missionIds: sel.map((p) => p.id), missions: Math.max(1, sel.length),
+        earned_on: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+        started_at: starts.length ? new Date(Math.min(...starts)).toTimeString().slice(0, 5) : null,
+        ended_at: now.toTimeString().slice(0, 5),
+        note: sel.length > 1 ? `Saisie rapide : ${sel.map((p) => p.name).join(', ')}`.slice(0, 140) : 'Saisie rapide',
+      };
+      try { localStorage.setItem('quick-target', payload.target); } catch { /* indisponible */ }
+      busy = true; $('#save').disabled = true;
+      status.className = ''; status.textContent = 'Enregistrement…';
+      let r;
+      try { r = await window.sarkTool.submitQuick(payload); } catch (e) { r = { ok: false, error: e.message }; }
+      if (r?.ok) {
+        status.className = 'ok';
+        status.textContent = r.offline ? '📴 Gardé : envoyé au retour du réseau' : `✓ +${fmt(amount)} aUEC noté`;
+        setTimeout(() => window.sarkTool.close(), r.offline ? 1800 : 1100);
+      } else {
+        status.className = 'bad';
+        status.textContent = r?.error || 'Erreur';
+        busy = false; $('#save').disabled = false;
+      }
+    }
+
+    $('#missions').addEventListener('change', (e) => { if (e.target.name === 'm') { choice = e.target.value; applyChoice(); } });
+    $('#save').addEventListener('click', save);
+    $('#close').addEventListener('click', () => window.sarkTool.close());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') window.sarkTool.close();
+      if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'BUTTON') { e.preventDefault(); save(); }
+    });
+    window.sarkTool.onContext((d) => setContext(d, true));
+    window.sarkTool.quickContext().then((d) => setContext(d, true)).catch(() => {});
+  </script>
+</body>
+</html>

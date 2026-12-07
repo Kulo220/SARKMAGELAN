@@ -1,7 +1,7 @@
 {
   "name": "sark-magelan",
   "productName": "SARK MAGELAN",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Application Windows de l'orga SARK MAGELAN (Star Citizen)",
   "author": "SARK MAGELAN",
   "license": "UNLICENSED",
@@ -12,7 +12,9 @@
     "dist": "electron-builder --win --x64 --publish never"
   },
   "dependencies": {
-    "electron-updater": "6.8.11"
+    "@tesseract.js-data/eng": "1.0.0",
+    "electron-updater": "6.8.11",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "electron": "45.6.1",
@@ -29,9 +31,22 @@
     "files": [
       "main.js",
       "preload.js",
+      "preload-tools.js",
       "offline.html",
+      "quick.html",
+      "overlay.html",
+      "lib/**",
       "assets/**",
-      "package.json"
+      "package.json",
+      "!node_modules/tesseract.js-core/*.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core.js",
+      "!node_modules/tesseract.js-core/tesseract-core.wasm",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.js",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.wasm",
+      "!node_modules/tesseract.js-core/tesseract-core-relaxedsimd.js",
+      "!node_modules/tesseract.js-core/tesseract-core-relaxedsimd.wasm",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "!node_modules/tesseract.js/dist/**"
     ],
     "win": {
       "target": [
@@ -74,6 +89,7 @@
         "repo": "SARKMAGELAN",
         "releaseType": "release"
       }
-    ]
+    ],
+    "asar": false
   }
 }

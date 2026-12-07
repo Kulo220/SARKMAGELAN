@@ -1,21 +1,22 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612072104';
-import * as adminMod from './admin.js?v=202612072104';
-import * as sessionsMod from './sessions.js?v=202612072104';
-import * as statsMod from './stats.js?v=202612072104';
-import * as tradeMod from './trade.js?v=202612072104';
-import * as tipsMod from './tips.js?v=202612072104';
-import * as piesMod from './piecharts.js?v=202612072104';
-import * as desktopMod from './desktop.js?v=202612072104';
-import * as patchMod from './patchnotes.js?v=202612072104';
-import * as notifyMod from './notify.js?v=202612072104';
-import * as profilesMod from './profiles.js?v=202612072104';
-import * as treasuryMod from './treasury.js?v=202612072104';
-import * as payoutMod from './payout.js?v=202612072104';
-import * as logsyncMod from './logsync.js?v=202612072104';
-import { openEquipment } from './equipment.js?v=202612072104';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612072104';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612072104';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612072131';
+import * as adminMod from './admin.js?v=202612072131';
+import * as sessionsMod from './sessions.js?v=202612072131';
+import * as statsMod from './stats.js?v=202612072131';
+import * as tradeMod from './trade.js?v=202612072131';
+import * as deskappMod from './deskapp.js?v=202612072131';
+import * as tipsMod from './tips.js?v=202612072131';
+import * as piesMod from './piecharts.js?v=202612072131';
+import * as desktopMod from './desktop.js?v=202612072131';
+import * as patchMod from './patchnotes.js?v=202612072131';
+import * as notifyMod from './notify.js?v=202612072131';
+import * as profilesMod from './profiles.js?v=202612072131';
+import * as treasuryMod from './treasury.js?v=202612072131';
+import * as payoutMod from './payout.js?v=202612072131';
+import * as logsyncMod from './logsync.js?v=202612072131';
+import { openEquipment } from './equipment.js?v=202612072131';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612072131';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612072131';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -576,6 +577,7 @@ function renderAll() {
   notifyMod.renderBadge();
   if (!$('#tab-notifications').hidden) notifyMod.render();
   if (!$('#tab-tips').hidden) tipsMod.render();
+  deskappMod.render();
   if (!$('#tab-profile').hidden) profilesMod.render();
   if (chat.loaded) renderChat();
   $('#admin-tab').hidden = !isOfficer();
@@ -1038,6 +1040,15 @@ $('#gain-form').addEventListener('submit', async (e) => {
     row.missions = n;
   }
   let { error } = await sb.from('gains').insert(row);
+  // appli Windows sans connexion : le gain est gardé et envoyé au retour du réseau
+  if (error && !donationTo && desktopMod.desk?.offline && (!navigator.onLine || /failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(error.message || ''))) {
+    await desktopMod.desk.offline.add({ kind: 'row', row });
+    btn.disabled = false;
+    ['#gain-amount', '#gain-note', '#gain-task', '#gain-start'].forEach((sel) => { $(sel).value = ''; });
+    resetEndTime();
+    updateGainHint();
+    return toast(`📴 Pas de connexion : +${fmt(amount)} aUEC gardés, envoyés tout seuls au retour du réseau`);
+  }
   if (error && row.fleet_id && /fleet_id/i.test(error.message)) {
     delete row.fleet_id;
     ({ error } = await sb.from('gains').insert(row));
@@ -2810,10 +2821,10 @@ const ctx = {
   sb, state, $, $$, esc, fmt, fmtShort, toast, pseudo, who, gradeBadge, specById, SPECIALTIES, LEVELS, levelFor,
   loadAll, parseAmount, localDate, me, isOfficer, isAdmin, ROLE_LABEL, timeAgo, prettyDate, toEmail, askText, askAmount,
   showTab, groupGains, sum, minutesBetween, hhmm, fmtDuration, prefillTask, currentSeason, safeUrl, LOGIN_DOMAIN,
-  fetchAll, renderAll, goalProgress, desk: desktopMod.desk, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
+  fetchAll, renderAll, goalProgress, desk: desktopMod.desk, logsync: logsyncMod, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
 };
 setCalcHooks({ prefillTask });
-[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod, desktopMod, piesMod, tipsMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
+[adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod, desktopMod, piesMod, tipsMod, deskappMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage
 document.title = `${GROUP_NAME} — Tracker`;

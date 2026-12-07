@@ -68,7 +68,16 @@ export function renderBadge() {
     if (firstLoad || x.read_at) continue;
     c.toast(`🔔 ${x.title}`);
     // appli Windows : vraie notification Windows dès que la fenêtre n'est pas au premier plan
-    if (c.desk) { if (document.hidden || !document.hasFocus()) c.desk.notify(x.title, x.body || '', 'notifications').catch(() => {}); continue; }
+    if (c.desk) {
+      if (c.deskActive ? !c.deskActive() : (document.hidden || !document.hasFocus())) {
+        // boutons directement dans la notification Windows (appli 1.1+)
+        const d = x.data || {};
+        const opts = x.kind === 'rental_request' && d.rental_id ? { actions: ['✓ Accepter', '✕ Refuser'], ref: `rental:${d.rental_id}` }
+          : x.kind === 'payroll_pending' && d.payroll_id ? { actions: ['✓ Valider', 'Voir'], ref: `payroll:${d.payroll_id}` } : undefined;
+        c.desk.notify(x.title, x.body || '', 'notifications', opts).catch(() => {});
+      }
+      continue;
+    }
     try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(x.title, { body: x.body || '', icon: 'logo.svg' }); } catch { /* indisponible */ }
   }
   firstLoad = false;

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>SARK MAGELAN — overlay</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    body { font: 13px/1.35 'Segoe UI', system-ui, sans-serif; color: #dbe7f3; user-select: none; }
+    .ov { position: absolute; inset: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(7, 12, 20, 0.72); border: 1px solid rgba(57, 198, 255, 0.28); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; gap: 4px; }
+    body.unlocked .ov { border: 2px dashed #39c6ff; cursor: move; -webkit-app-region: drag; background: rgba(7, 12, 20, 0.9); }
+    header { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #9fb2c6; }
+    header img { width: 16px; height: 16px; }
+    header b { color: #cfe9ff; letter-spacing: 0.12em; font-size: 11px; }
+    #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: #cfe9ff; font-weight: 600; }
+    .big { font-size: 22px; font-weight: 800; color: #3ddc97; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .big small { font-size: 12px; color: #9fb2c6; font-weight: 600; }
+    .line { display: flex; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+    .buy { color: #ff8f9a; }
+    .sell { color: #9fe6c4; }
+    .pending { color: #ffcf80; font-weight: 600; }
+    .muted { color: #8094ab; }
+    .foot { margin-top: auto; font-size: 11px; color: #6f8399; display: flex; justify-content: space-between; gap: 8px; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #6f8399; margin-right: 4px; vertical-align: 1px; }
+    .dot.on { background: #3ddc97; box-shadow: 0 0 6px #3ddc97; }
+    .dot.wait { background: #ffb547; }
+    #lock { display: none; -webkit-app-region: no-drag; font: inherit; font-weight: 700; font-size: 12px; color: #04121c; background: #39c6ff; border: none; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+    body.unlocked #lock { display: inline-block; }
+    body.unlocked .foot .hint { display: none; }
+  </style>
+</head>
+<body>
+  <div class="ov">
+    <header><img src="assets/logo.svg" alt=""><b>SARK</b><span id="state"></span><span id="clock"></span></header>
+    <div class="big" id="earned">+0 <small>aUEC notés</small></div>
+    <div class="line" id="trade"></div>
+    <div class="line pending" id="pending"></div>
+    <div class="foot"><span id="sync"></span><span class="hint" id="hint"></span><button type="button" id="lock">🔒 Verrouiller ici</button></div>
+  </div>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('fr-FR');
+    const short = (n) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M` : Math.abs(n) >= 1e4 ? `${Math.round(n / 1e3).toLocaleString('fr-FR')} k` : fmt(n));
+    const keyLabel = (k) => String(k || '').replace('Control', 'Ctrl').replace(/\+/g, '+');
+    let data = {};
+    function clock() {
+      if (!data.since) { $('#clock').textContent = ''; return; }
+      const s = Math.max(0, Math.floor((Date.now() - data.since) / 1000));
+      const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60);
+      $('#clock').textContent = `⏱ ${h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`}`;
+    }
+    function render() {
+      $('#state').textContent = data.live ? '🎮 en jeu' : data.since ? 'session' : '';
+      $('#earned').innerHTML = `+${fmt(data.earned)} <small>aUEC notés</small>`;
+      const t = [];
+      if (data.buys) t.push(`<span class="buy">🛒 −${short(data.buys)}</span>`);
+      if (data.sells) t.push(`<span class="sell">💰 +${short(data.sells)}</span>`);
+      if (data.missionsDone) t.push(`<span class="muted">✅ ${data.missionsDone} mission${data.missionsDone > 1 ? 's' : ''}</span>`);
+      $('#trade').innerHTML = t.join('') || '<span class="muted">Aucun achat ni vente pour l\'instant</span>';
+      const p = data.pending || 0;
+      $('#pending').textContent = p ? `📜 ${p} mission${p > 1 ? 's' : ''} à noter` : (data.offline ? `📴 ${data.offline} gain${data.offline > 1 ? 's' : ''} en attente d'envoi` : '');
+      const dot = data.sync === 'active' ? 'on' : data.sync === 'waiting' ? 'wait' : '';
+      $('#sync').innerHTML = `<span class="dot ${dot}"></span>${data.sync === 'active' ? 'Synchro active' : data.sync === 'waiting' ? 'En attente du jeu' : 'Synchro arrêtée'}`;
+      $('#hint').textContent = data.quickKey ? `${keyLabel(data.quickKey)} : noter un gain` : '';
+      clock();
+    }
+    window.sarkTool.onOverlay((d) => { data = d || {}; render(); });
+    window.sarkTool.onUnlocked((v) => document.body.classList.toggle('unlocked', v));
+    $('#lock').addEventListener('click', () => window.sarkTool.overlayLock(true));
+    window.sarkTool.overlayData().then((d) => { data = d || {}; render(); }).catch(() => {});
+    setInterval(clock, 1000);
+  </script>
+</body>
+</html>

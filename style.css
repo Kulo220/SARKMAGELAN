@@ -1227,3 +1227,11 @@ html.desktop .login-app, html.desktop [data-notif-perm] { display: none; }
 .tip-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; color: var(--muted); }
 .tip-grid .tip-wide { grid-column: 1 / -1; }
 .tip-form-actions { display: flex; gap: 8px; margin-top: 12px; }
+/* appli : gains hors ligne, montant lu à l'écran */
+.offline-banner { position: fixed; left: 18px; bottom: 18px; z-index: 49; max-width: min(560px, calc(100vw - 36px)); padding: 9px 14px; border-radius: 10px; background: #1a1408; border: 1px solid rgba(255, 181, 71, 0.5); color: #ffd58f; font-weight: 600; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+.ls-ocr { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: 6px; padding: 2px 4px 2px 10px; border-radius: 7px; background: rgba(61, 220, 151, 0.08); border: 1px solid rgba(61, 220, 151, 0.35); color: var(--ok); font-weight: 600; font-size: 0.92rem; }
+.app-card select { width: auto; }
+.app-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.app-sub label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; text-transform: none; letter-spacing: 0; font-size: 0.95rem; font-weight: 600; color: var(--text); }
+.app-sub select { width: auto; padding: 5px 8px; font-size: 0.92rem; }
+.app-warn { color: var(--accent-2); font-size: 0.9rem; }

@@ -8,14 +8,20 @@
 //   - notifications Windows et pastille sur l'icône de la barre des tâches
 //   - icône près de l'horloge : l'appli continue de synchroniser pendant qu'on joue
 //   - mise à jour automatique de l'appli elle-même (GitHub Releases)
+//   - détection de Star Citizen, résumé de session, rappels de sessions
+//   - saisie rapide (raccourci global) et overlay par-dessus le jeu
+//   - notifications avec boutons, mode hors ligne, lecture des récompenses (OCR)
 // =====================================================================
 const {
-  app, BrowserWindow, Menu, Tray, Notification, ipcMain, dialog, shell, session, nativeImage, screen, clipboard, net,
+  app, BrowserWindow, Menu, Tray, Notification, ipcMain, dialog, shell, session, nativeImage, screen, clipboard, net, globalShortcut,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
+const { watchGame, findLauncher } = require('./lib/game');
+const { createTools } = require('./lib/tools');
+const { createQueue } = require('./lib/offline');
 
 const DEFAULT_URL = 'https://kulo220.github.io/SARKMAGELAN/';
 // en développement seulement, on peut pointer vers une copie locale du site
@@ -34,7 +40,19 @@ if (!app.isPackaged && process.env.SARK_USERDATA) app.setPath('userData', proces
 app.setAppUserModelId(APP_ID); // nécessaire aux notifications Windows
 
 // ---------------------------------------------------------------- réglages
-const settings = { closeToTray: true, bounds: null, maximized: false, zoom: 0, trayHint: false, logFiles: [] };
+const settings = {
+  closeToTray: true, bounds: null, maximized: false, zoom: 0, trayHint: false, logFiles: [],
+  autoSync: true, overlayAuto: true, overlayCorner: 'top-right', overlayBounds: null,
+  quickKey: 'Control+Alt+G', overlayKey: 'Control+Alt+O', reminders: true, ocr: false, launcherPath: null,
+};
+// réglages modifiables depuis le site (« Mon appli »), avec leurs valeurs possibles
+const KEYS_QUICK = ['Control+Alt+G', 'Control+Shift+G', 'Alt+G', 'F9', ''];
+const KEYS_OVERLAY = ['Control+Alt+O', 'Control+Shift+O', 'Alt+O', 'F10', ''];
+const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left', 'custom'];
+const PREFS = {
+  closeToTray: 'bool', autoSync: 'bool', overlayAuto: 'bool', reminders: 'bool', ocr: 'bool',
+  quickKey: KEYS_QUICK, overlayKey: KEYS_OVERLAY, overlayCorner: CORNERS,
+};
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function loadSettings() {
   try { Object.assign(settings, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); } catch { /* premier lancement */ }
@@ -59,6 +77,20 @@ let manualUpdate = null; // { version, url } si la mise à jour auto échoue : t
 let lastUpdateError = '';
 let autoUpdater = null;
 const liveNotifs = new Set(); // garde les notifications en mémoire pour que le clic fonctionne
+const actionNotifs = new Map(); // notifications à boutons : gardées 12 h (clic possible depuis le centre de notifications)
+let game = null; // surveillance de StarCitizen.exe
+let tools = null; // saisie rapide + overlay
+let queue = null; // gains hors ligne
+let trayInfo = {}; // solde, prochaine session… envoyés par le site
+let quickContext = { ready: false }; // missions en attente, objectifs… envoyés par le site
+let overlayData = {}; // chiffres de la session envoyés par le site
+const shortcutOk = { quick: true, overlay: true };
+const pendingQuick = new Map(); // saisies rapides en cours de traitement par le site
+let quickSeq = 0;
+const DEV_GAME = !app.isPackaged ? process.env.SARK_FAKE_GAME : null;
+const DEV_OCR = !app.isPackaged ? process.env.SARK_OCR_IMAGE : null;
+const TEST = !app.isPackaged && process.env.SARK_TEST === '1';
+if (TEST) global.__sark = { notifs: [], menus: [] };
 
 // ---------------------------------------------------------------- une seule fenêtre à la fois
 if (!app.requestSingleInstanceLock()) {
@@ -67,7 +99,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => showWindow());
   app.whenReady().then(ready);
 }
-app.on('before-quit', () => { quitting = true; saveSettings(true); });
+app.on('before-quit', () => { quitting = true; saveSettings(true); tools?.destroy(); });
+app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => app.quit());
 
 // ---------------------------------------------------------------- adresses de confiance
@@ -93,10 +126,57 @@ async function ready() {
   ses.setPermissionRequestHandler((wc, perm, cb, details) => cb(ALLOWED.has(perm) && trustedUrl(details?.requestingUrl || wc.getURL())));
   ses.setPermissionCheckHandler((_wc, perm, origin) => ALLOWED.has(perm) && trustedOrigin(origin));
 
+  queue = createQueue(path.join(app.getPath('userData'), 'offline-queue.json'));
+  tools = createTools({
+    dir: __dirname, settings, saveSettings,
+    getQuickContext: () => ({ ...quickContext, ready: siteReady(), online: net.isOnline(), offline: queue.count() }),
+    getOverlayData: () => ({ ...overlayData, quickKey: settings.quickKey, offline: queue.count(), live: !!game?.state.running, since: overlayData.since || game?.state.since || null }),
+  });
   registerIpc();
   createTray();
   createWindow();
   setupUpdates();
+  registerShortcuts();
+  game = watchGame({
+    devFlag: DEV_GAME,
+    everyMs: DEV_GAME ? 1500 : 10000,
+    onChange: (running, since) => {
+      send('desk:game', { running, since });
+      tools.onGame(running);
+      updateTray();
+    },
+  });
+  if (TEST) Object.assign(global.__sark, { openQuick: () => tools.openQuick(), toggleOverlay: () => tools.toggleOverlay(), tools, queue, game, trayTemplate: () => lastTrayTemplate });
+}
+
+const isActive = () => !!(win && !win.isDestroyed() && win.isVisible() && win.isFocused() && !win.isMinimized());
+const send = (channel, data) => { if (win && !win.isDestroyed()) win.webContents.send(channel, data); };
+const siteReady = () => !!(win && !win.isDestroyed() && isSiteUrl(win.webContents.getURL()) && quickContext.ready);
+
+// ---------------------------------------------------------------- raccourcis clavier globaux (même en jeu)
+function registerShortcuts() {
+  globalShortcut.unregisterAll();
+  shortcutOk.quick = !settings.quickKey || globalShortcut.register(settings.quickKey, () => tools.openQuick());
+  shortcutOk.overlay = !settings.overlayKey || globalShortcut.register(settings.overlayKey, () => tools.toggleOverlay());
+}
+
+// ---------------------------------------------------------------- RSI Launcher
+async function launchGame() {
+  let p = settings.launcherPath && fs.existsSync(settings.launcherPath) ? settings.launcherPath : await findLauncher();
+  if (!p) {
+    const r = await dialog.showOpenDialog(win?.isVisible() ? win : undefined, {
+      title: 'Où est le RSI Launcher ?', buttonLabel: 'Utiliser ce programme',
+      defaultPath: IS_WIN ? 'C:\\Program Files\\Roberts Space Industries' : app.getPath('home'),
+      filters: [{ name: 'RSI Launcher', extensions: IS_WIN ? ['exe'] : ['*'] }], properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths?.[0]) return { ok: false, error: 'annulé' };
+    p = r.filePaths[0];
+  }
+  settings.launcherPath = p;
+  saveSettings();
+  const err = await shell.openPath(p);
+  if (err) { notify('RSI Launcher', `Impossible de le lancer : ${err}`, null); return { ok: false, error: err }; }
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------- fenêtre
@@ -156,8 +236,11 @@ function createWindow() {
       notify('SARK MAGELAN reste ouvert', 'L\'appli continue près de l\'horloge pour garder la synchro du jeu. Clic droit sur son icône → Quitter pour la fermer.', null);
     }
   });
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; tools?.destroy(); });
   win.on('focus', () => win?.flashFrame(false));
+  // le site sait si la fenêtre est vraiment devant toi (sinon : notifications Windows)
+  const sendFocus = () => send('desk:focus', isActive());
+  for (const ev of ['focus', 'blur', 'show', 'hide', 'minimize', 'restore']) win.on(ev, sendFocus);
 
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -168,6 +251,7 @@ function createWindow() {
   });
   wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(reload, 1500); });
   wc.on('did-finish-load', () => { wc.setZoomLevel(settings.zoom || 0); sendState(); });
+  wc.on('did-start-loading', () => { quickContext = { ready: false }; });
   wc.on('zoom-changed', (_e, dir) => zoom(dir === 'in' ? 0.5 : -0.5));
   wc.on('before-input-event', (e, input) => onKey(e, input));
   wc.on('context-menu', (_e, p) => contextMenu(p));
@@ -266,21 +350,45 @@ function createTray() {
   tray.on('double-click', showWindow);
   updateTray();
 }
+let lastTrayTemplate = [];
+const money = (n) => Math.round(Number(n) || 0).toLocaleString('fr-FR');
+const duration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+function goto(tab) { showWindow(); send('desk:goto', tab); }
 function updateTray() {
   if (!tray) return;
   const atLogin = app.getLoginItemSettings(loginOpts()).openAtLogin;
+  const info = trayInfo || {};
+  const off = queue?.count() || 0;
+  const g = game?.state;
   tray.setToolTip(unread ? `SARK MAGELAN — ${unread} notification${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : 'SARK MAGELAN');
-  tray.setContextMenu(Menu.buildFromTemplate([
+  const head = [];
+  if (info.pseudo) head.push({ label: `SARK MAGELAN — ${info.pseudo}`, enabled: false });
+  if (Number.isFinite(info.balance)) head.push({ label: `💰 Solde : ${money(info.balance)} aUEC`, enabled: false });
+  if (g?.running) head.push({ label: `🎮 En jeu depuis ${duration(Date.now() - g.since)}${info.sync === 'active' ? ' · synchro active' : ''}`, enabled: false });
+  if (info.next) head.push({ label: `📅 ${info.next}`, click: () => goto('sessions') });
+  if (unread) head.push({ label: `🔔 ${unread} notification${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}`, click: () => goto('notifications') });
+  if (off) head.push({ label: `📴 ${off} gain${off > 1 ? 's' : ''} en attente d'envoi`, enabled: false });
+  const key = (k) => (k ? { accelerator: k, registerAccelerator: false } : {});
+  const template = [
+    ...head, ...(head.length ? [{ type: 'separator' }] : []),
     { label: 'Ouvrir SARK MAGELAN', click: showWindow },
-    ...(updateReady ? [{ label: `Redémarrer pour installer la version ${updateReady}`, click: installUpdate }] : []),
+    { label: '✏ Noter un gain', click: () => tools.openQuick(), ...key(settings.quickKey) },
+    { label: '🧩 Overlay en jeu', type: 'checkbox', checked: !!tools?.overlayVisible(), click: () => { tools.toggleOverlay(); updateTray(); }, ...key(settings.overlayKey) },
+    { label: tools?.overlayUnlocked() ? '🔒 Verrouiller l\'overlay ici' : '✥ Déplacer l\'overlay', click: () => { if (tools.overlayUnlocked()) tools.lockOverlay(true); else tools.unlockOverlay(); updateTray(); } },
+    { label: '🚀 Lancer le RSI Launcher', click: () => launchGame() },
+    { label: '💡 Bons plans', click: () => goto('tips') },
     { type: 'separator' },
+    ...(updateReady ? [{ label: `Redémarrer pour installer la version ${updateReady}`, click: installUpdate }, { type: 'separator' }] : []),
     { label: 'Garder l\'appli ouverte quand je ferme la fenêtre', type: 'checkbox', checked: settings.closeToTray, click: (i) => setPref('closeToTray', i.checked) },
     { label: 'Lancer au démarrage de Windows', type: 'checkbox', checked: atLogin, click: (i) => setPref('openAtLogin', i.checked) },
     { type: 'separator' },
     { label: 'Rechercher une mise à jour', click: () => checkUpdates(true) },
     { label: 'Quitter', click: () => { quitting = true; app.quit(); } },
-  ]));
+  ];
+  lastTrayTemplate = template.filter((x) => x.label).map((x) => x.label);
+  tray.setContextMenu(Menu.buildFromTemplate(template));
 }
+setInterval(() => { if (game?.state.running) updateTray(); }, 60000); // « en jeu depuis … » à jour
 
 function prefs() {
   return {
@@ -293,33 +401,65 @@ function prefs() {
     downloading,
     manual: manualUpdate,
     updateError: lastUpdateError,
+    autoSync: settings.autoSync,
+    overlayAuto: settings.overlayAuto,
+    overlayCorner: settings.overlayCorner,
+    overlayVisible: !!tools?.overlayVisible(),
+    quickKey: settings.quickKey,
+    overlayKey: settings.overlayKey,
+    keysQuick: KEYS_QUICK,
+    keysOverlay: KEYS_OVERLAY,
+    shortcutOk: { ...shortcutOk },
+    reminders: settings.reminders,
+    ocr: settings.ocr,
+    game: game ? { running: game.state.running, since: game.state.since } : { running: false, since: null },
+    offline: queue?.count() || 0,
+    focused: isActive(),
   };
 }
 function sendState() {
   if (win && !win.isDestroyed()) win.webContents.send('desk:state', prefs());
 }
 function setPref(key, value) {
-  if (key === 'closeToTray') { settings.closeToTray = !!value; saveSettings(); }
   if (key === 'openAtLogin') app.setLoginItemSettings({ openAtLogin: !!value, ...loginOpts() });
+  else if (PREFS[key] === 'bool') settings[key] = !!value;
+  else if (Array.isArray(PREFS[key]) && PREFS[key].includes(value)) settings[key] = value;
+  else return;
+  saveSettings();
+  if (key === 'quickKey' || key === 'overlayKey') registerShortcuts();
+  if (key === 'overlayCorner') { if (value !== 'custom') settings.overlayBounds = null; tools?.placeOverlay(); }
   updateTray();
   sendState();
+  tools?.sendOverlay();
 }
+const sendOffline = () => { send('desk:offline', queue.count()); updateTray(); tools?.sendOverlay(); };
 
-// ---------------------------------------------------------------- notifications Windows
-function notify(title, body, tab, onClick) {
+// ---------------------------------------------------------------- notifications Windows (avec boutons)
+function notify(title, body, tab, onClick, { actions = [], ref = null } = {}) {
+  if (TEST) global.__sark.notifs.push({ title, body, tab, actions, ref });
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body, icon: asset('icon.png') });
-  liveNotifs.add(n);
-  const forget = () => liveNotifs.delete(n);
+  const acts = (actions || []).slice(0, 3).map((text) => ({ type: 'button', text: String(text).slice(0, 40) }));
+  const n = new Notification({ title, body, icon: asset('icon.png'), ...(acts.length ? { actions: acts } : {}) });
+  if (acts.length) actionNotifs.set(n, Date.now()); else liveNotifs.add(n);
+  const forget = () => (acts.length ? actionNotifs.delete(n) : liveNotifs.delete(n));
   n.on('click', () => {
     forget();
     if (onClick) return onClick();
     showWindow();
-    if (tab) win?.webContents.send('desk:goto', tab);
+    if (tab) send('desk:goto', tab);
+    return undefined;
   });
-  n.on('close', forget);
+  if (acts.length) {
+    n.on('action', (e, legacyIndex) => {
+      const index = typeof e?.actionIndex === 'number' ? e.actionIndex : legacyIndex;
+      forget();
+      if (ref) send('desk:notif-action', { ref, index });
+    });
+  }
+  n.on('close', () => { if (!acts.length) forget(); });
   n.show();
   if (liveNotifs.size > 20) liveNotifs.delete(liveNotifs.values().next().value);
+  for (const [k, t] of actionNotifs) if (Date.now() - t > 12 * 3600 * 1000) actionNotifs.delete(k);
   if (win && !win.isFocused()) win.flashFrame(true);
 }
 function setBadge(n) {
@@ -414,7 +554,7 @@ async function statLog(p) {
   if (!allowedLog(p)) return { ok: false, code: 'EACCES' };
   try {
     const st = await fsp.stat(p);
-    return { ok: true, size: st.size, mtime: st.mtimeMs };
+    return { ok: true, size: st.size, mtime: st.mtimeMs, birth: st.birthtimeMs || 0 };
   } catch (e) { return { ok: false, code: e.code || 'ERR' }; }
 }
 async function readLog(p, start, end) {
@@ -435,14 +575,31 @@ async function readLog(p, start, end) {
 }
 
 // ---------------------------------------------------------------- échanges avec le site
+// petites validations des données envoyées par les pages
+const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const hhmm = (v) => (typeof v === 'string' && /^\d\d:\d\d$/.test(v) ? v : null);
+
 function registerIpc() {
   const handle = (channel, fn) => ipcMain.handle(channel, async (e, ...args) => {
     if (!trustedUrl(e.senderFrame?.url || '')) throw new Error('Origine refusée');
     return fn(...args);
   });
+  // petites fenêtres (saisie rapide / overlay)
+  const toolHandle = (channel, fn) => ipcMain.handle(channel, async (e, ...args) => {
+    if (!tools?.senderKind(e.senderFrame?.url || '')) throw new Error('Origine refusée');
+    return fn(...args);
+  });
+
   handle('desk:info', () => prefs());
-  handle('desk:set', (k, v) => { if (k === 'closeToTray' || k === 'openAtLogin') setPref(k, v); return prefs(); });
-  handle('desk:notify', (o) => notify(String(o?.title || 'SARK MAGELAN').slice(0, 120), String(o?.body || '').slice(0, 400), typeof o?.tab === 'string' ? o.tab.slice(0, 40) : 'notifications'));
+  handle('desk:set', (k, v) => { setPref(String(k), typeof v === 'string' ? v : !!v); return prefs(); });
+  handle('desk:notify', (o) => notify(
+    str(o?.title, 120) || 'SARK MAGELAN', str(o?.body, 400), str(o?.tab, 40) || 'notifications', null,
+    {
+      actions: Array.isArray(o?.actions) ? o.actions.filter((x) => typeof x === 'string').slice(0, 3) : [],
+      ref: typeof o?.ref === 'string' && /^[a-z]+:[\w.-]{1,60}$/.test(o.ref) ? o.ref : null,
+    },
+  ));
   handle('desk:badge', (n) => setBadge(n));
   handle('desk:retry', () => loadSite());
   handle('desk:update-check', () => checkUpdates(false));
@@ -453,6 +610,92 @@ function registerIpc() {
   handle('log:stat', (p) => statLog(p));
   handle('log:read', (p, a, b) => readLog(p, a, b));
   handle('log:show', (p) => { if (allowedLog(p)) shell.showItemInFolder(p); });
+
+  // jeu, menu de l'icône, saisie rapide, overlay
+  handle('desk:game', () => (game ? { running: game.state.running, since: game.state.since } : { running: false, since: null }));
+  handle('desk:launch-game', () => launchGame());
+  handle('desk:tray-info', (o) => {
+    trayInfo = {
+      pseudo: str(o?.pseudo, 40),
+      balance: o?.balance == null || !Number.isFinite(Number(o.balance)) ? null : Number(o.balance),
+      next: str(o?.next, 90),
+      sync: ['active', 'waiting'].includes(o?.sync) ? o.sync : null,
+    };
+    updateTray();
+  });
+  handle('desk:quick-context', (o) => {
+    if (!o || !o.ready) { quickContext = { ready: false }; return; }
+    quickContext = {
+      ready: true,
+      pseudo: str(o.pseudo, 40),
+      lastTarget: str(o.lastTarget, 20),
+      pending: (Array.isArray(o.pending) ? o.pending : []).slice(0, 30).map((p) => ({
+        id: str(p?.id, 200), name: str(p?.name, 100), at: str(p?.at, 40), started: str(p?.started, 40) || null,
+        activity: str(p?.activity, 40), ocr: num(p?.ocr) > 0 ? Math.round(num(p.ocr)) : null,
+      })),
+      activities: (Array.isArray(o.activities) ? o.activities : []).slice(0, 12).map((x) => ({ id: str(x?.id, 40), label: str(x?.label, 40), icon: str(x?.icon, 4) })),
+      targets: (Array.isArray(o.targets) ? o.targets : []).slice(0, 60).map((x) => ({ value: str(x?.value, 20), label: str(x?.label, 100) })),
+    };
+    tools.sendQuickContext();
+  });
+  handle('desk:quick-result', (id, r) => {
+    const pend = pendingQuick.get(Number(id));
+    if (pend) { pendingQuick.delete(Number(id)); pend({ ok: !!r?.ok, offline: !!r?.offline, error: str(r?.error, 200) }); }
+  });
+  handle('desk:overlay', (o) => {
+    overlayData = {
+      since: num(o?.since) || null, earned: num(o?.earned), buys: num(o?.buys), sells: num(o?.sells),
+      pending: Math.max(0, Math.floor(num(o?.pending))), missionsDone: Math.max(0, Math.floor(num(o?.missionsDone))),
+      sync: ['active', 'waiting'].includes(o?.sync) ? o.sync : null,
+    };
+    tools.sendOverlay();
+  });
+  handle('desk:quick-open', () => tools.openQuick());
+  handle('desk:show', (tab) => goto(str(tab, 40) || 'today'));
+  handle('desk:overlay-toggle', () => { tools.toggleOverlay(); updateTray(); sendState(); return tools.overlayVisible(); });
+  handle('desk:overlay-move', () => { tools.unlockOverlay(); updateTray(); });
+  handle('desk:ocr', async () => {
+    if (!settings.ocr) return { ok: false, error: 'désactivé' };
+    if (!game?.state.running && !DEV_OCR) return { ok: false, error: 'jeu non lancé' };
+    const { readReward } = require('./lib/ocr');
+    return readReward({ cacheDir: path.join(app.getPath('userData'), 'ocr'), devImage: DEV_OCR });
+  });
+  // file hors ligne
+  handle('offline:add', (entry) => { const it = queue.add(entry); sendOffline(); return { ok: true, qid: it.qid, count: queue.count() }; });
+  handle('offline:list', () => queue.list());
+  handle('offline:done', (qids) => { const n = queue.done(qids); sendOffline(); return n; });
+
+  toolHandle('tool:quick-context', () => ({ ...quickContext, ready: siteReady(), online: net.isOnline(), offline: queue.count() }));
+  toolHandle('tool:close', () => tools.hideQuick());
+  toolHandle('tool:overlay-data', () => ({ ...overlayData, quickKey: settings.quickKey, offline: queue.count(), live: !!game?.state.running, since: overlayData.since || game?.state.since || null }));
+  toolHandle('tool:overlay-lock', (locked) => { tools.lockOverlay(!!locked); updateTray(); });
+  toolHandle('tool:quick-submit', async (p) => {
+    const amount = Math.round(num(p?.amount));
+    const task = str(p?.task, 80).trim();
+    if (!(amount > 0 && amount <= 1e11) || !task) return { ok: false, error: 'Montant ou nom invalide' };
+    const payload = {
+      amount, task,
+      activity: str(p?.activity, 40), target: str(p?.target, 20) || 'personal',
+      missionIds: (Array.isArray(p?.missionIds) ? p.missionIds : []).slice(0, 30).map((x) => str(x, 200)),
+      missions: Math.min(999, Math.max(1, Math.floor(num(p?.missions)) || 1)),
+      earned_on: /^\d{4}-\d\d-\d\d$/.test(p?.earned_on || '') ? p.earned_on : null,
+      started_at: hhmm(p?.started_at), ended_at: hhmm(p?.ended_at), note: str(p?.note, 140),
+    };
+    if (!siteReady()) {
+      // site pas chargé (hors ligne) : on garde le gain, envoyé plus tard
+      queue.add({ kind: 'quick', payload });
+      sendOffline();
+      return { ok: true, offline: true };
+    }
+    const id = ++quickSeq;
+    const result = await new Promise((resolve) => {
+      pendingQuick.set(id, resolve);
+      send('desk:quick-submit', { id, payload });
+      setTimeout(() => { if (pendingQuick.delete(id)) resolve({ ok: false, error: 'Le site ne répond pas : réessaie' }); }, 20000);
+    });
+    return result;
+  });
+  if (TEST) global.__sark.fireAction = (ref, index) => send('desk:notif-action', { ref, index });
 }
 
 // ---------------------------------------------------------------- mises à jour de l'appli

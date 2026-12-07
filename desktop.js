@@ -167,13 +167,49 @@ function renderDesk() {
     <h3>Réglages</h3>
     <label class="check"><input type="checkbox" data-app-pref="closeToTray" ${st.closeToTray ? 'checked' : ''}> <span>Garder l'appli ouverte près de l'horloge quand je ferme la fenêtre <small class="muted">(la synchro du jeu continue)</small></span></label>
     <label class="check"><input type="checkbox" data-app-pref="openAtLogin" ${st.openAtLogin ? 'checked' : ''}> <span>Lancer l'appli au démarrage de Windows <small class="muted">(discrètement, près de l'horloge)</small></span></label>
-    <h3>Synchro du jeu</h3>
+    ${desk.features ? renderFeatures(st) : `<h3>Synchro du jeu</h3>
     <div class="app-row"><button type="button" class="btn btn-sm" data-app-act="sync">🛰 Ouvrir la synchro du jeu</button></div>
+    <p class="app-warn">Mets l'appli à jour (version 1.1) pour la détection du jeu, la saisie rapide, l'overlay, les notifications à boutons et le mode hors ligne.</p>`}
     <h3>Raccourcis</h3>
     <ul class="app-keys">
       <li><kbd>F5</kbd> actualiser</li><li><kbd>Ctrl</kbd>+<kbd>F5</kbd> actualiser complètement</li>
       <li><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>−</kbd> zoom (<kbd>Ctrl</kbd>+<kbd>0</kbd> normal)</li><li><kbd>F11</kbd> plein écran</li>
     </ul>`;
+}
+
+const keyLabel = (k) => (k ? k.replace('Control', 'Ctrl').split('+').join(' + ') : 'Désactivé');
+const CORNER_LABEL = { 'top-right': 'En haut à droite', 'top-left': 'En haut à gauche', 'bottom-right': 'En bas à droite', 'bottom-left': 'En bas à gauche', custom: 'Là où je l\'ai mis' };
+const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+
+/** réglages des fonctions de l'appli 1.1 (jeu, saisie rapide, overlay, OCR, hors ligne) */
+function renderFeatures(st) {
+  const opt = (list, cur, label) => list.map((v) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${label(v)}</option>`).join('');
+  const chk = (k, text) => `<label class="check"><input type="checkbox" data-app-pref="${k}" ${st[k] ? 'checked' : ''}> <span>${text}</span></label>`;
+  const corners = Object.keys(CORNER_LABEL).filter((k) => k !== 'custom' || st.overlayCorner === 'custom');
+  return `
+    <h3>🎮 Star Citizen</h3>
+    <div class="app-row"><span>${st.game?.running ? `🟢 Lancé depuis ${dur(Date.now() - st.game.since)}` : '⚫ Pas lancé'}</span>
+      <button type="button" class="btn btn-sm" data-app-act="launch">🚀 Lancer le RSI Launcher</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-app-act="sync">🛰 Synchro du jeu</button></div>
+    ${chk('autoSync', 'Activer la synchro du jeu toute seule quand Star Citizen se lance <small class="muted">(et résumé de la session à la fermeture du jeu)</small>')}
+    ${chk('reminders', 'Me rappeler mes sessions 15 min avant <small class="muted">(avec un bouton pour lancer le jeu)</small>')}
+    <h3>✏ Saisie rapide</h3>
+    <div class="app-sub"><label>Raccourci <select data-app-sel="quickKey">${opt(st.keysQuick || [], st.quickKey, keyLabel)}</select></label>
+      <button type="button" class="btn btn-sm btn-ghost" data-app-act="quick">Ouvrir</button></div>
+    ${st.shortcutOk && !st.shortcutOk.quick ? '<p class="app-warn">⚠ Ce raccourci est déjà pris par un autre programme : choisis-en un autre.</p>' : ''}
+    <p class="muted small">Marche même en jeu : une petite fenêtre s'ouvre par-dessus pour noter le montant d'une mission (jeu en « plein écran fenêtré » ou en fenêtre).</p>
+    <h3>🧩 Overlay en jeu</h3>
+    ${chk('overlayAuto', 'L\'afficher tout seul quand Star Citizen tourne')}
+    <div class="app-sub"><label>Position <select data-app-sel="overlayCorner">${opt(corners, st.overlayCorner, (v) => CORNER_LABEL[v])}</select></label>
+      <label>Raccourci <select data-app-sel="overlayKey">${opt(st.keysOverlay || [], st.overlayKey, keyLabel)}</select></label></div>
+    <div class="app-row"><button type="button" class="btn btn-sm" data-app-act="overlay">${st.overlayVisible ? 'Masquer l\'overlay' : 'Afficher l\'overlay'}</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-app-act="overlay-move">✥ Le déplacer</button></div>
+    ${st.shortcutOk && !st.shortcutOk.overlay ? '<p class="app-warn">⚠ Ce raccourci est déjà pris par un autre programme : choisis-en un autre.</p>' : ''}
+    <h3>💡 Lecture des récompenses <small class="muted">(expérimental)</small></h3>
+    ${chk('ocr', 'Lire le montant de la récompense à l\'écran à la fin d\'une mission')}
+    <p class="muted small">Juste après « Contract Complete », l'appli regarde l'écran et cherche un montant en aUEC. Il est seulement <strong>proposé</strong> : tu le valides d'un clic dans le Calendrier ou la saisie rapide. Rien n'est enregistré ni envoyé. Peut ne pas marcher selon la résolution, la langue du jeu ou les patchs.</p>
+    <h3>📴 Hors ligne</h3>
+    <p class="muted small">Sans internet, tes gains (formulaire, saisie rapide, page hors ligne) sont gardés sur ce PC et envoyés tout seuls au retour du réseau.${st.offline ? ` <strong>${st.offline} en attente.</strong>` : ''}</p>`;
 }
 
 async function onClick(e) {
@@ -184,6 +220,10 @@ async function onClick(e) {
   if (act === 'install') desk.installUpdate();
   if (act === 'download') desk.downloadUpdate?.();
   if (act === 'sync') { close(); c.showTab('calendar'); }
+  if (act === 'launch') desk.launchGame?.();
+  if (act === 'quick') desk.openQuick?.();
+  if (act === 'overlay') { await desk.toggleOverlay?.(); deskState = await desk.info(); render(); }
+  if (act === 'overlay-move') desk.moveOverlay?.();
   if (act === 'check') {
     checking = true; updMsg = ''; render();
     try {
@@ -197,6 +237,12 @@ async function onClick(e) {
 }
 
 async function onChange(e) {
+  const sel = e.target.closest('[data-app-sel]');
+  if (sel && desk) {
+    try { deskState = await desk.setPref(sel.dataset.appSel, sel.value); } catch (err) { c.toast(err.message, true); }
+    render();
+    return;
+  }
   const cb = e.target.closest('[data-app-pref]');
   if (!cb || !desk) return;
   try { deskState = await desk.setPref(cb.dataset.appPref, cb.checked); } catch (err) { c.toast(err.message, true); }

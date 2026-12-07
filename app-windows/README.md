@@ -6,6 +6,13 @@ Application de bureau (Electron) qui affiche le site de l'orga dans sa propre fe
 - **Notifications Windows** et pastille sur l'icône de la barre des tâches.
 - **Icône près de l'horloge** : fermer la fenêtre garde l'appli ouverte pour que la synchro continue (réglable), lancement possible au démarrage de Windows.
 - **Toujours à jour** : le site est chargé en ligne, donc chaque modification du site arrive aussi dans l'appli. L'appli elle-même se met à jour toute seule depuis GitHub Releases.
+- **Détection de Star Citizen** (1.1) : statut « en jeu », synchro activée toute seule au lancement du jeu, résumé de session à la fermeture (durée, missions, argent noté, achats/ventes) et historique des sessions.
+- **Saisie rapide** (1.1) : raccourci global (Ctrl+Alt+G par défaut) qui ouvre une petite fenêtre par-dessus le jeu pour noter le montant d'une mission (ou d'un run de missions).
+- **Overlay** (1.1) : mini panneau semi-transparent toujours au premier plan (chrono, argent noté, achats/ventes, missions à noter), affiché tout seul quand le jeu tourne (Ctrl+Alt+O), déplaçable.
+- **Notifications à boutons** (1.1) : accepter/refuser une location, valider une fiche de paie, voter pour la cagnotte depuis la notification Windows ; rappel 15 min avant une session avec « Lancer le jeu ».
+- **Menu de l'icône** (1.1) : solde, prochaine session, temps de jeu, raccourcis (noter un gain, overlay, RSI Launcher, bons plans).
+- **Mode hors ligne** (1.1) : sans internet, les gains (formulaire, saisie rapide, page hors ligne) sont gardés sur le PC et envoyés au retour du réseau.
+- **Lecture des récompenses à l'écran** (1.1, expérimental, désactivé par défaut) : capture juste après « Contract Complete », lecture du montant (Tesseract, hors ligne), proposé à valider. Les captures restent en mémoire.
 
 ## Installer
 
@@ -28,7 +35,12 @@ Une modification qui ne touche que le site n'a pas besoin de nouvelle version de
 |---|---|
 | `main.js` | Fenêtre, barre de titre intégrée, zone de notification, lecture de `Game.log`, mises à jour |
 | `preload.js` | Pont limité entre le site et l'appli (`window.sarkDesktop`) |
-| `offline.html` | Page affichée quand le site est injoignable (réessaie toute seule) |
+| `offline.html` | Page affichée quand le site est injoignable (réessaie toute seule, permet de noter un gain hors ligne) |
+| `quick.html`, `overlay.html`, `preload-tools.js` | Saisie rapide et overlay (petites fenêtres par-dessus le jeu) |
+| `lib/game.js` | Détection de StarCitizen.exe, recherche du RSI Launcher |
+| `lib/tools.js` | Fenêtres de saisie rapide et d'overlay |
+| `lib/offline.js` | File d'attente des gains notés hors ligne |
+| `lib/ocr.js` | Lecture du montant des récompenses à l'écran (expérimental) |
 | `assets/`, `build/` | Icônes et image de l'installateur |
 
 ## Développement
