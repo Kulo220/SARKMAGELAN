@@ -1,7 +1,7 @@
 {
   "name": "sark-magelan",
   "productName": "SARK MAGELAN",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Application Windows de l'orga SARK MAGELAN (Star Citizen)",
   "author": "SARK MAGELAN",
   "license": "UNLICENSED",
@@ -80,7 +80,8 @@
       "installerLanguages": [
         "fr_FR"
       ],
-      "artifactName": "SARK-MAGELAN-Setup.${ext}"
+      "artifactName": "SARK-MAGELAN-Setup.${ext}",
+      "include": "build/installer.nsh"
     },
     "publish": [
       {
