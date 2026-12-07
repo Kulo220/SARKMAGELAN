@@ -36,10 +36,26 @@ jobs:
       - name: Installer les outils
         run: npm ci
 
-      - name: Fabriquer et publier l'installateur
-        run: npx electron-builder --win --x64 --publish always
+      - name: Fabriquer l'installateur
+        run: npx electron-builder --win --x64 --publish never
+
+      # publication en une seule fois (installateur + fichiers des mises à jour automatiques)
+      - name: Publier la version dans Releases
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          TITLE="SARK MAGELAN $VERSION"
+          NOTES="Application Windows de l'orga SARK MAGELAN. Télécharge **SARK-MAGELAN-Setup.exe** ci-dessous et lance-le (si Windows SmartScreen s'affiche : « Informations complémentaires » puis « Exécuter quand même »). Les applis déjà installées se mettent à jour toutes seules."
+          ls -la dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" dist/SARK-MAGELAN-Setup.exe dist/SARK-MAGELAN-Setup.exe.blockmap dist/latest.yml --clobber
 
       - name: Garder une copie de l'installateur
         uses: actions/upload-artifact@v4
@@ -47,5 +63,6 @@ jobs:
           name: SARK-MAGELAN-Setup
           path: |
             app-windows/dist/*.exe
+            app-windows/dist/*.blockmap
             app-windows/dist/latest.yml
           if-no-files-found: error
