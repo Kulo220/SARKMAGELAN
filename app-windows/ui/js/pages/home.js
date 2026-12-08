@@ -330,6 +330,13 @@ export function activityLine(a) {
     case 'donation_sent': return ['🎁', html`${W} a fait un don de ${money} à ${pseudo(a.by_id)} pour ${what} ${m('(en attente)')}`];
     case 'donation_confirmed': return ['🤝', html`${W} a bien reçu le don de ${money} de ${by(a.by_id)} pour ${what}`];
     case 'donation_rejected': return ['✕', html`${W} a refusé le don de ${money} de ${by(a.by_id)} pour ${what}`];
+    // actions des officiers (page Admin)
+    case 'admin_role': return ['🛡', a.title === 'member' ? html`${W} a remis ${by(a.by_id)} simple membre` : html`${W} a nommé ${by(a.by_id)} ${a.title === 'admin' ? 'admin' : 'officier'}`];
+    case 'admin_balance': return ['⚖', html`${W} a corrigé le solde de ${by(a.by_id)} : ${d.old != null ? `${fmt(d.old)} → ` : ''}${html`<strong class="money">${fmt(a.amount || 0)} aUEC</strong>`}${d.reason ? html` ${m(`(${d.reason})`)}` : ''}`];
+    case 'admin_banned': return ['⛔', html`${W} a bloqué le compte de ${by(a.by_id)}`];
+    case 'admin_unbanned': return ['✅', html`${W} a débloqué le compte de ${by(a.by_id)}`];
+    case 'admin_member_created': return ['👋', html`${W} a créé le compte de ${a.title ? html`<strong>${a.title}</strong>` : by(a.by_id)}`];
+    case 'admin_password_reset': return ['🔑', html`${W} a réinitialisé le mot de passe de ${by(a.by_id)}`];
     default: return ['•', html`${W} : ${a.kind} ${what}`];
   }
 }

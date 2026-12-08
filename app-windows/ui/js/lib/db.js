@@ -100,6 +100,17 @@ export async function signIn(login, password, remember = rememberMe()) {
   if (remember) LS?.setItem('sark-auto', email); else LS?.removeItem('sark-auto');
   return undefined;
 }
+/** changer son mot de passe (base joignable) : vérifie l'actuel, change, met à jour l'empreinte hors ligne */
+export async function changePassword(current, next) {
+  if (!live.value) throw new Error('Il faut être connecté à la base pour changer de mot de passe.');
+  const email = user.value?.email;
+  let check;
+  try { check = await withTimeout(sb.auth.signInWithPassword({ email, password: current }), 12000); } catch (e) { check = { error: e }; }
+  if (check.error) throw new Error(isNetErr(check.error) ? 'Base injoignable : réessaie dans un moment.' : 'Mot de passe actuel incorrect.');
+  const { error } = await sb.auth.updateUser({ password: next });
+  if (error) throw new Error(`Impossible de changer le mot de passe : ${error.message}`);
+  await saveIdentity(email, user.value.id, next).catch(() => {});
+}
 /** déconnexion : la copie locale et les actions pas encore envoyées restent sur le PC */
 export async function signOut() {
   LS?.removeItem('sark-auto');
@@ -148,7 +159,7 @@ const ORDER = {
   profiles: 'pseudo', goals: 'created_at', gains: 'earned_on', fleet: 'created_at', goal_contributions: 'created_at',
   events: 'starts_at', event_rsvps: 'updated_at', seasons: 'started_at', treasury: 'created_at', allocations: 'created_at',
   allocation_votes: 'created_at', notifications: 'created_at', rental_requests: 'created_at', payrolls: 'created_at',
-  money_tips: 'created_at', tip_votes: 'created_at',
+  money_tips: 'created_at', tip_votes: 'created_at', chat_messages: 'created_at',
 };
 const REQUIRED = new Set(['profiles', 'goals', 'gains']);
 const sorters = {

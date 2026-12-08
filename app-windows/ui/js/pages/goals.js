@@ -1,7 +1,7 @@
 // Objectifs : projets du groupe, objectifs perso, dons, cagnotte de l'orga et ses votes, création d'objectif
 import { useState, useEffect } from 'preact/hooks';
 import { html } from '../lib/html.js';
-import { data, user, me, pseudo, toast, ask, askAmount, isOfficer, isAdmin, missing } from '../lib/store.js';
+import { data, user, me, pseudo, toast, ask, askAmount, isOfficer, isAdmin, missing, openProfile } from '../lib/store.js';
 import { reloadSoon } from '../lib/db.js';
 import { run } from '../lib/outbox.js';
 import {
@@ -29,7 +29,7 @@ async function addMoney(g, kind) {
   const bal = Number(me.value.balance) || 0;
   let amount;
   if (kind === 'group') {
-    if (!bal) { toast('Indique d\'abord l\'argent de ton personnage dans ton profil sur le site.', true); return; }
+    if (!bal) { toast('Indique d\'abord l\'argent de ton personnage dans ton profil (page Profils, « Modifier mon profil »).', true); openProfile(null, { edit: true }); return; }
     amount = await askAmount({
       title: `Mettre de mon argent dans « ${g.title} »`,
       text: `L'argent est retiré de ton compte (${fmt(bal)} aUEC) et fait avancer l'objectif tout de suite. Reste à trouver : ${fmt(left)} aUEC. Pense à donner l'argent en jeu à celui qui fera l'achat.`,
@@ -232,7 +232,7 @@ function Treasury() {
   }
   const deposit = async () => {
     const bal = Number(me.value.balance) || 0;
-    if (!bal) { toast('Indique d\'abord l\'argent de ton personnage dans ton profil sur le site.', true); return; }
+    if (!bal) { toast('Indique d\'abord l\'argent de ton personnage dans ton profil (page Profils, « Modifier mon profil »).', true); openProfile(null, { edit: true }); return; }
     const x = await askAmount({ title: 'Déposer dans la cagnotte de l\'orga', text: `L'argent quitte ton compte (${fmt(bal)} aUEC) pour le compte de l'orga. Pense à le transférer en jeu au trésorier.`, ok: 'Déposer', max: bal, slider: bal });
     if (!x) return;
     const r = await run({ t: 'rpc', fn: 'treasury_deposit', args: { p_amount: x, p_note: null }, label: `dépôt de ${fmt(x)} aUEC dans la cagnotte` });

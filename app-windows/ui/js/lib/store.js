@@ -23,7 +23,7 @@ export const TABLES = {
   profiles: 'profiles', goals: 'goals', gains: 'gains', fleet: 'fleet', goal_contributions: 'contribs',
   events: 'events', event_rsvps: 'rsvps', seasons: 'seasons', activity: 'activity', treasury: 'treasury',
   allocations: 'allocations', allocation_votes: 'allocVotes', notifications: 'notifications',
-  rental_requests: 'rentals', payrolls: 'payrolls', money_tips: 'tips', tip_votes: 'tipVotes',
+  rental_requests: 'rentals', payrolls: 'payrolls', money_tips: 'tips', tip_votes: 'tipVotes', chat_messages: 'chat',
 };
 export const data = Object.fromEntries(Object.values(TABLES).map((k) => [k, signal([])]));
 export const missing = signal({}); // tables absentes (base pas à jour)
@@ -32,7 +32,27 @@ export const me = computed(() => data.profiles.value.find((p) => p.id === user.v
 export const isOfficer = computed(() => ['officer', 'admin'].includes(me.value.role));
 export const isAdmin = computed(() => me.value.role === 'admin');
 export const pseudo = (id) => data.profiles.value.find((p) => p.id === id)?.pseudo ?? '???';
+// page Profils : membre affiché (null = moi) ; edit = ouvrir directement « Modifier mon profil »
+export const profileView = signal({ id: null, edit: false, focus: null });
+export function openProfile(id = null, { edit = false, focus = null } = {}) {
+  profileView.value = { id, edit, focus };
+  route.value = 'profile';
+}
 export const unread = computed(() => data.notifications.value.filter((n) => !n.read_at && n.user_id === user.value?.id).length);
+// chat : messages des autres arrivés depuis la dernière visite de la page Chat (mémorisée sur ce PC)
+export const chatSeen = signal((() => { try { return localStorage.getItem('chat-seen') || ''; } catch { return ''; } })());
+export function markChatSeen() {
+  // heure de la base (pas celle du PC) : les messages en attente d'envoi ne comptent pas
+  const last = data.chat.value.reduce((m, x) => (!x._pending && String(x.created_at) > m ? String(x.created_at) : m), '');
+  if (last && last > chatSeen.value) {
+    chatSeen.value = last;
+    try { localStorage.setItem('chat-seen', last); } catch { /* indisponible */ }
+  }
+}
+export const chatUnread = computed(() => {
+  const since = Date.now() - 7 * 86400000;
+  return data.chat.value.filter((x) => x.author_id !== user.value?.id && String(x.created_at) > chatSeen.value && new Date(x.created_at).getTime() >= since).length;
+});
 
 // ---------------------------------------------------------------- messages éphémères
 export const toasts = signal([]);
@@ -61,11 +81,12 @@ export function ask({ title, text = '', ok = 'Valider', cancel = 'Annuler', dang
 }
 
 /** demande un montant (aUEC) ; renvoie le nombre ou null. max = plafond, slider = curseur jusqu'à cette valeur */
-export function askAmount({ title, text = '', ok = 'Valider', max = null, slider = null }) {
+export function askAmount({ title, text = '', ok = 'Valider', max = null, slider = null, allowZero = false }) {
   return new Promise((resolve) => {
     const prev = modal.value;
     if (prev?.resolve) prev.resolve(false);
-    modal.value = { amount: true, title, text, ok, max, slider, resolve: (v) => resolve(v || null) };
+    // allowZero : un champ vide ou 0 renvoie 0 (ex. retirer un prix) ; Annuler renvoie toujours null
+    modal.value = { amount: true, title, text, ok, max, slider, allowZero, resolve: (v) => resolve(v === 0 ? (allowZero ? 0 : null) : v || null) };
   });
 }
 

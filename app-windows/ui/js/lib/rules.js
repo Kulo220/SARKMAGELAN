@@ -123,6 +123,32 @@ export function roiOf(r) {
   const price = Number(r.price) || 0;
   return { earned, price, pct: price ? (earned / price) * 100 : null, tasks: data.gains.value.filter((g) => g.fleet_id === r.id).length };
 }
+/** location entre membres en cours sur un vaisseau de la flotte */
+export const activeRentalOf = (fleetId) => data.rentals.value.find((r) => r.fleet_id === fleetId && r.status === 'active' && new Date(r.ends_at) > new Date());
+export function timeLeft(iso) {
+  const ms = new Date(iso) - new Date();
+  if (ms <= 0) return 'terminée';
+  const m = Math.floor(ms / 60000);
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  return d ? `${d} j ${h} h` : h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m % 60} min`;
+}
+export const fleetKey = (r) => (r.ship_id ? `id:${r.ship_id}` : `n:${String(r.ship_name).toLowerCase()}`);
+/** flotte regroupée par modèle de vaisseau (nombre, propriétaires, locations) */
+export function fleetModels(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    const key = fleetKey(r);
+    if (!map.has(key)) map.set(key, { key, name: r.ship_name, maker: r.maker || '', image: r.image_url, roles: r.roles || [], scu: Number(r.scu) || 0, owners: new Map(), count: 0, rentals: [], rows: [] });
+    const m = map.get(key);
+    m.count++;
+    m.rows.push(r);
+    if (r.rental_end) m.rentals.push(r);
+    if (!m.image && r.image_url) m.image = r.image_url;
+    m.owners.set(r.owner_id, (m.owners.get(r.owner_id) || 0) + 1);
+  }
+  return [...map.values()];
+}
 /** mes locations en cours (je suis le locataire) */
 export const myActiveRentals = () => data.rentals.value.filter((r) => r.renter_id === uid() && r.status === 'active' && new Date(r.ends_at) > new Date());
 export const RENT_HOURS = [1, 2, 3, 4, 6, 12, 24, 48, 72, 168];

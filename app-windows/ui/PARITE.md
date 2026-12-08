@@ -23,10 +23,15 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Stats : chiffres clés, gains et heures par semaine, rendement et gains par activité, gains par joueur, jours actifs, saisons passées (période, joueur, gains perso) | ✅ | ✅ | beta.6 |
 | Bons plans | ✅ | ⏳ | |
 | Patch notes | ✅ | ⏳ | |
-| Membres, Profils, Flotte (locations), Historique | ✅ | ⏳ | |
+| Membres : rangés par spécialité, niveaux, grades secondaires, qui est en jeu | ✅ | ✅ | beta.7 |
+| Profils : fiche de chaque membre (grades, activités, flotte, objectifs perso), tâches à corriger ou supprimer | ✅ | ✅ | beta.7 |
+| Modifier mon profil : pseudo, Discord, argent et don aux projets, spécialités, ma flotte (catalogue, prix payé, rentabilité), mot de passe | ✅ | ✅ | beta.7 |
+| Flotte de l'orga : recherche, membre, rôles, tri, rentabilité de ma flotte, location entre membres (tous les deux en jeu) | ✅ | ✅ | beta.7 |
+| Historique : gains (filtre joueur, suppression) et journal d'activité | ✅ | ✅ | beta.7 |
+| Journal d'activité : actions des officiers écrites en clair (rang, solde, blocage, compte créé, mot de passe) | ✅ | ✅ | beta.7 |
 | Outils : Vaisseaux, Minage, Salvage, Commerce, Paye, Équipement | ✅ | ⏳ | |
 | Admin | ✅ | ⏳ | |
-| Chat de l'orga | ✅ | ⏳ | |
+| Chat de l'orga : 7 jours de messages, non lus sur l'icône de la barre du haut et le groupe Orga, envoi gardé hors ligne | ✅ | ✅ | beta.7 |
 | Mon appli et mon compte (mises à jour, réglages, raccourcis) | appli 1.2 | ✅ | beta.1 |
 | Saisie rapide, overlay, notifications à boutons, rappels, menu de l'icône, hors ligne | appli 1.2 | ✅ | beta.1 |
 | Copie locale des données (ouverture immédiate, consultation hors ligne) | — | ✅ | beta.1 |
@@ -35,3 +40,4 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Toutes les actions gardées si la base est injoignable, envoyées dans l'ordre au retour | — | ✅ | beta.3 |
 | Copie complète de la base sur le PC (à chaque lancement, au moins une fois par jour) | — | ✅ | beta.3 |
 | Thème « verre » clair / sombre, menu latéral flottant repliable avec sous-menus | — (style propre à l'appli) | ✅ | beta.5 |
+| Menu replié tout seul quand la fenêtre est étroite | — | ✅ | beta.7 |

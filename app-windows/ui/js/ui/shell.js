@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { useSignal } from '@preact/signals';
 import { html } from '../lib/html.js';
 import {
-  route, user, me, unread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab, offlineSession, theme, setTheme,
+  route, user, me, unread, chatUnread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab, offlineSession, theme, setTheme,
 } from '../lib/store.js';
 import { signOut, loadAll, reconnect, canReconnect } from '../lib/db.js';
 import { pendingOps, flushing } from '../lib/outbox.js';
@@ -32,6 +32,7 @@ function StatusPill() {
 export function Bar({ title }) {
   const p = prefs.value;
   const n = unread.value;
+  const c = route.value === 'chat' ? 0 : chatUnread.value;
   return html`<header class="bar">
     <div class="bar-brand"><img src="assets/logo.svg" alt="" /><span>SARK MAGELAN</span></div>
     <span class="bar-sep" aria-hidden="true"></span>
@@ -45,6 +46,9 @@ export function Bar({ title }) {
     <${StatusPill} />
     ${p.update ? html`<button type="button" class="bar-update" onClick=${() => bridge.installUpdate()} title="La nouvelle version est téléchargée">Redémarrer pour la ${p.update}</button>` : null}
     <div class="bar-user">
+      <button type="button" class="bar-ic" onClick=${() => go('chat')} title=${c ? `Chat de l'orga : ${c} nouveau${c > 1 ? 'x' : ''} message${c > 1 ? 's' : ''}` : 'Chat de l\'orga'}>
+        <${Icon} name="chat" size=${18} />${c ? html`<span class="badge">${c > 99 ? '99+' : c}</span>` : null}
+      </button>
       <button type="button" class="bar-ic" onClick=${() => go('notifications')} title=${n ? `${n} notification${n > 1 ? 's' : ''} non lue${n > 1 ? 's' : ''}` : 'Notifications'}>
         <${Icon} name="bell" size=${18} />${n ? html`<span class="badge">${n > 99 ? '99+' : n}</span>` : null}
       </button>
@@ -61,18 +65,29 @@ function badgeFor(id) {
   if (id === 'home') return myPendingDonations().length;
   if (id === 'goals') return myPendingVotes();
   if (id === 'sessions') return unansweredEvents();
+  if (id === 'chat') return route.value === 'chat' ? 0 : chatUnread.value;
   return 0;
 }
 const GROUP_TONE = { orga: 'green', tools: 'blue' };
+const SB_NARROW = 820;
 const ROLE = { admin: 'Admin', officer: 'Officier' };
 export function Rail({ onSearch }) {
-  const [open, setOpen] = useState(() => store.raw('sark-sb-open', '1') !== '0');
+  const [pref, setPref] = useState(() => store.raw('sark-sb-open', '1') !== '0');
+  // fenêtre étroite : le menu se replie tout seul pour laisser la place aux pages (le choix de l'utilisateur est gardé)
+  const [narrow, setNarrow] = useState(() => window.innerWidth < SB_NARROW);
+  const open = pref && !narrow;
   const [fly, setFly] = useState(null); // { kind: 'tip' | 'group', top, label, n, group }
   const [mark, setMark] = useState(null); // position du repère rouge
   const sbRef = useRef(null);
   const timer = useRef(0);
   const cur = route.value;
-  useEffect(() => { document.documentElement.classList.toggle('sb-closed', !open); store.setRaw('sark-sb-open', open ? '1' : '0'); setFly(null); }, [open]);
+  useEffect(() => { document.documentElement.classList.toggle('sb-closed', !open); setFly(null); }, [open]);
+  useEffect(() => { store.setRaw('sark-sb-open', pref ? '1' : '0'); }, [pref]);
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < SB_NARROW);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const posOf = (el) => {
     const r = el.getBoundingClientRect();
     const s = sbRef.current.getBoundingClientRect();
@@ -124,7 +139,7 @@ export function Rail({ onSearch }) {
     <div class="sb-head">
       <span class="sb-logo"><img src="assets/logo.svg" alt="" /></span>
       <span class="sb-name">SARK MAGELAN</span>
-      <button type="button" class="sb-toggle" aria-expanded=${open} title=${open ? 'Replier le menu' : 'Déplier le menu'} onClick=${() => setOpen(!open)}>
+      <button type="button" class="sb-toggle" hidden=${narrow} aria-expanded=${open} title=${open ? 'Replier le menu' : 'Déplier le menu'} onClick=${() => setPref(!open)}>
         <${Icon} name="chevron" size=${14} class=${open ? 'flip' : ''} />
       </button>
     </div>
@@ -140,10 +155,12 @@ export function Rail({ onSearch }) {
       ${groups.map((gr) => {
         const active = gr.items.some((x) => x.id === cur);
         const isOpen = fly?.kind === 'group' && fly.group.group === gr.group;
+        const gn = gr.items.reduce((s, x) => s + badgeFor(x.id), 0);
         return html`<button type="button" key=${gr.group} class=${`sb-item sb-group ${active ? 'on' : ''} ${isOpen ? 'hover' : ''}`} aria-haspopup="menu" aria-expanded=${isOpen} title=${gr.label}
           onMouseEnter=${(e) => show(e, gr.label, 0, gr)} onMouseLeave=${leave}
           onClick=${(e) => (isOpen ? setFly(null) : show(e, gr.label, 0, gr))}>
           <span class=${`sb-ic sb-tone ${GROUP_TONE[gr.group] || ''}`}><${Icon} name=${gr.icon} size=${14} /></span><span class="sb-l">${gr.label}</span>
+          ${gn ? html`<span class="badge">${gn > 99 ? '99+' : gn}</span>` : null}
           <span class="sb-chev sb-l"><${Icon} name="chevron" size=${14} /></span>
         </button>`;
       })}
@@ -170,7 +187,7 @@ export function Rail({ onSearch }) {
     ${fly?.kind === 'group' ? html`<div class="sb-fly menu" style=${`top:${fly.top}px`} role="menu" onMouseEnter=${hold} onMouseLeave=${leave}>
       <p class="sb-fly-h">${fly.group.label}</p>
       ${fly.group.items.map((x) => html`<button type="button" role="menuitem" key=${x.id} class=${cur === x.id ? 'on' : ''} onClick=${() => pick(x.id)} onBlur=${leave} onFocus=${hold}>
-        <${Icon} name=${x.icon} size=${16} /><span>${x.label}</span>${x.soon ? html`<small>bientôt</small>` : null}
+        <${Icon} name=${x.icon} size=${16} /><span>${x.label}</span>${x.soon ? html`<small>bientôt</small>` : null}${badgeFor(x.id) ? html`<span class="badge">${badgeFor(x.id)}</span>` : null}
       </button>`)}
     </div>` : null}
   </nav>`;
@@ -237,6 +254,7 @@ function AmountBody({ m, answer }) {
   const n = parseAmount(v);
   const submit = (e) => {
     e.preventDefault();
+    if (m.allowZero && (!v.trim() || n === 0)) { answer(0); return; }
     if (!(n > 0)) { setErr('Montant invalide (ex : 250k, 1,5M)'); return; }
     if (m.max != null && n > m.max) { setErr(`Maximum : ${fmt(m.max)} aUEC`); return; }
     answer(n);

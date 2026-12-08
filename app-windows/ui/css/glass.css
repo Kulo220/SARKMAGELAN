@@ -209,6 +209,7 @@ html[data-theme].sb-closed .rail.sb { width: var(--sb-w-closed); padding: 12px 8
   border-radius: 50%; border: 1px solid var(--bezel); background: var(--glass-solid); color: var(--ink-2); cursor: pointer; box-shadow: var(--shadow);
 }
 .sb-toggle:hover { color: var(--ink); }
+.sb-toggle[hidden] { display: none; }
 .sb-toggle .flip { transform: rotate(180deg); }
 .sb-search {
   display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; font: inherit; font-size: 0.88rem; color: var(--ink-3);
@@ -259,6 +260,7 @@ html[data-theme="dark"] .sb-item.on, html[data-theme="dark"] .sb-item:hover { ba
 .sb-fly.menu button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; font: inherit; font-size: 0.9rem; color: var(--ink-2); background: none; border: none; border-radius: 9px; cursor: pointer; text-align: left; }
 .sb-fly.menu button:hover, .sb-fly.menu button:focus-visible, .sb-fly.menu button.on { background: var(--pill); color: var(--pill-ink); }
 .sb-fly.menu button span { flex: 1; }
+.sb-fly.menu button span.badge { flex: none; }
 .sb-fly.menu button small { font-size: 0.7rem; color: var(--ink-3); border: 1px solid var(--bezel); border-radius: 5px; padding: 0 5px; }
 @keyframes flyIn { from { opacity: 0; translate: -4px 0; } }
 /* menu replié : seulement les icônes */
@@ -371,7 +373,16 @@ html[data-theme] .page-wrap { container-type: inline-size; }
   .br-grid > .pn { grid-column: span 6; }
 }
 @container (max-width: 940px) {
-  .st-grid { grid-template-columns: 1fr; }
+  .st-grid, .pr-grid, .hist-layout, .pf-edit { grid-template-columns: 1fr; }
+  /* une colonne : l'activité passe avant les gains (comme sur le site), dans une liste qui défile */
+  .hist-layout > .hist-feed { order: -1; }
+  .hist-feed .act-list { max-height: 340px; overflow-y: auto; }
+  /* modifier mon profil sur une colonne : profil, flotte, fonds, puis le mot de passe en dernier */
+  .pf-edit { gap: 16px; }
+  .pf-main, .pf-side { display: contents; }
+  .pf-edit .pf-pass { order: 1; }
+  .fl-tools { grid-template-columns: 1fr 1fr; }
+  .fl-tools input { grid-column: 1 / -1; }
   .dash { grid-template-columns: 1fr; }
   .dash-mid { display: grid; grid-template-columns: 1fr 1fr; }
   .cols { grid-template-columns: 1fr; }
@@ -379,10 +390,13 @@ html[data-theme] .page-wrap { container-type: inline-size; }
   .br-actions { justify-content: flex-start; }
 }
 @container (max-width: 680px) {
-  .kpis, .st-kpis, .cal-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis, .st-kpis, .cal-kpis, .pr-kpis, .fl-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-mid, .dash-side { grid-template-columns: 1fr; }
   .br-grid > .pn { grid-column: 1 / -1; }
 }
+/* thème clair : couleurs de spécialité foncées dès qu'elles servent de texte */
+html[data-theme="light"] :is(.grade, .mb-rank b, .pr-level-head b) { color: color-mix(in srgb, var(--gc) 55%, #000); }
+html[data-theme="light"] .grade { border-color: color-mix(in srgb, var(--gc) 55%, transparent); }
 /* étiquettes et étoile posées sur les images : toujours claires sur leur pastille sombre */
 html[data-theme] .gc-kind { color: #f1f5f9; background: rgba(7, 14, 24, 0.7); border-color: rgba(255, 255, 255, 0.18); border-radius: 6px; }
 html[data-theme] .gc-star { color: #f1f5f9; background: rgba(7, 14, 24, 0.6); border-color: rgba(255, 255, 255, 0.25); }

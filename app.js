@@ -1,23 +1,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081541';
-import * as adminMod from './admin.js?v=202612081541';
-import * as sessionsMod from './sessions.js?v=202612081541';
-import * as statsMod from './stats.js?v=202612081541';
-import * as tradeMod from './trade.js?v=202612081541';
-import * as appshellMod from './appshell.js?v=202612081541';
-import * as deskappMod from './deskapp.js?v=202612081541';
-import * as tipsMod from './tips.js?v=202612081541';
-import * as piesMod from './piecharts.js?v=202612081541';
-import * as desktopMod from './desktop.js?v=202612081541';
-import * as patchMod from './patchnotes.js?v=202612081541';
-import * as notifyMod from './notify.js?v=202612081541';
-import * as profilesMod from './profiles.js?v=202612081541';
-import * as treasuryMod from './treasury.js?v=202612081541';
-import * as payoutMod from './payout.js?v=202612081541';
-import * as logsyncMod from './logsync.js?v=202612081541';
-import { openEquipment } from './equipment.js?v=202612081541';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081541';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081541';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081702';
+import * as adminMod from './admin.js?v=202612081702';
+import * as sessionsMod from './sessions.js?v=202612081702';
+import * as statsMod from './stats.js?v=202612081702';
+import * as tradeMod from './trade.js?v=202612081702';
+import * as appshellMod from './appshell.js?v=202612081702';
+import * as deskappMod from './deskapp.js?v=202612081702';
+import * as tipsMod from './tips.js?v=202612081702';
+import * as piesMod from './piecharts.js?v=202612081702';
+import * as desktopMod from './desktop.js?v=202612081702';
+import * as patchMod from './patchnotes.js?v=202612081702';
+import * as notifyMod from './notify.js?v=202612081702';
+import * as profilesMod from './profiles.js?v=202612081702';
+import * as treasuryMod from './treasury.js?v=202612081702';
+import * as payoutMod from './payout.js?v=202612081702';
+import * as logsyncMod from './logsync.js?v=202612081702';
+import { openEquipment } from './equipment.js?v=202612081702';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081702';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081702';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -2521,6 +2521,16 @@ function activityLine(a) {
     case 'donation_confirmed': return { icon: '🤝', text: `${who} a bien reçu le don de ${money} de <strong>${esc(pseudo(a.by_id))}</strong> pour ${what}` };
     case 'donation_rejected': return { icon: '✕', text: `${who} a refusé le don de ${money} de <strong>${esc(pseudo(a.by_id))}</strong> pour ${what}` };
     case 'fleet_removed': return { icon: '🛠', text: `${who} a retiré ${what} de sa flotte` };
+    // actions des officiers (page Admin)
+    case 'admin_role': {
+      const u = `<strong>${esc(pseudo(a.by_id))}</strong>`;
+      return { icon: '🛡', text: a.title === 'member' ? `${who} a remis ${u} simple membre` : `${who} a nommé ${u} ${a.title === 'admin' ? 'admin' : 'officier'}` };
+    }
+    case 'admin_balance': return { icon: '⚖', text: `${who} a corrigé le solde de <strong>${esc(pseudo(a.by_id))}</strong> : ${d.old != null ? `${fmt(d.old)} → ` : ''}<strong class="act-money">${fmt(a.amount || 0)} aUEC</strong>${d.reason ? ` <span class="muted">(${esc(d.reason)})</span>` : ''}` };
+    case 'admin_banned': return { icon: '⛔', text: `${who} a bloqué le compte de <strong>${esc(pseudo(a.by_id))}</strong>` };
+    case 'admin_unbanned': return { icon: '✅', text: `${who} a débloqué le compte de <strong>${esc(pseudo(a.by_id))}</strong>` };
+    case 'admin_member_created': return { icon: '👋', text: `${who} a créé le compte de <strong>${esc(a.title || pseudo(a.by_id))}</strong>` };
+    case 'admin_password_reset': return { icon: '🔑', text: `${who} a réinitialisé le mot de passe de <strong>${esc(pseudo(a.by_id))}</strong>` };
     default: return { icon: '•', text: `${who} : ${esc(a.kind)} ${what}` };
   }
 }

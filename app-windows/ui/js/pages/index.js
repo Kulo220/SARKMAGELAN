@@ -8,6 +8,11 @@ import { Goals } from './goals.js';
 import { Sessions } from './sessions.js';
 import { Stats } from './stats.js';
 import { Calendar } from './calendar.js';
+import { Members } from './members.js';
+import { Profile } from './profile.js';
+import { Fleet } from './fleet.js';
+import { History } from './history.js';
+import { Chat } from './chat.js';
 
 const P = (id, label, icon, extra = {}) => ({ id, label, icon, ...extra });
 const soon = (id, label, icon, extra = {}) => P(id, label, icon, { soon: true, ...extra });
@@ -24,7 +29,8 @@ export const NAV = [
   soon('patchnotes', 'Patch notes', 'patch'),
   P('notifications', 'Notifications', 'bell', { comp: Notifications }),
   { group: 'orga', label: 'Orga', icon: 'columns', items: [
-    soon('members', 'Membres', 'people'), soon('profile', 'Profils', 'idcard'), soon('fleet', 'Flotte', 'ship'), soon('history', 'Historique', 'history'),
+    P('members', 'Membres', 'people', { comp: Members }), P('profile', 'Profils', 'idcard', { comp: Profile }), P('fleet', 'Flotte', 'ship', { comp: Fleet }), P('history', 'Historique', 'history', { comp: History }),
+    P('chat', 'Chat', 'chat', { title: 'Chat de l\'orga', comp: Chat }),
   ] },
   { group: 'tools', label: 'Outils', icon: 'wrench', items: [
     soon('ships', 'Vaisseaux', 'ship'), soon('mining', 'Minage', 'gem'), soon('salvage', 'Salvage', 'recycle'),
