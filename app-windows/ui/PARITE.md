@@ -7,12 +7,12 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 |---|---|---|---|
 | Connexion (pseudo + mot de passe) | ✅ | ✅ | beta.1 |
 | Pont (jeu en direct, session, missions à noter, compte, prochaine session, orga, objectif, dernières sessions) | appli 1.2 | ✅ | beta.1 |
-| Accueil : chiffres du jour (8 tuiles) | ✅ | ✅ | beta.1 |
+| Accueil : tableau de bord (8 tuiles, courbes 12 mois et projection du mois, anneaux activité / destination, filtres période, joueur, activité, destination) | camemberts | ✅ | beta.2 |
 | Accueil : formulaire « Tâche effectuée » (objectifs, dons, vaisseau + rentabilité, missions, horaires, aUEC/h) | ✅ | ✅ | beta.1 |
 | Accueil : classement (jour, 7 jours, mois, saison) | ✅ | ✅ | beta.1 |
 | Accueil : dons à confirmer | ✅ | ✅ | beta.1 |
 | Accueil : nouvelles de l'orga (journal d'activité) | Historique | ✅ (aperçu) | beta.1 |
-| Accueil : camemberts, cagnotte et votes, prochaine session | ✅ | ⏳ | |
+| Accueil : cagnotte et votes, prochaine session | ✅ | ⏳ | |
 | Notifications (locations, fiches de paie, suppression) | ✅ | ✅ | beta.1 |
 | Journal de bord : synchro du jeu, missions à noter, run groupé, montant lu à l'écran, transactions, sessions | ✅ (Calendrier) | ✅ | beta.1 |
 | Calendrier de la semaine | ✅ | ⏳ | |

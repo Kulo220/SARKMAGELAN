@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { useSignal } from '@preact/signals';
 import { html } from '../lib/html.js';
 import {
-  route, user, me, unread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer,
+  route, user, me, unread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab,
 } from '../lib/store.js';
 import { signOut, loadAll } from '../lib/db.js';
 import { bridge } from '../lib/bridge.js';
@@ -115,7 +115,7 @@ function paletteItems() {
   }
   add('Mon appli et mon compte', 'monitor', 'Page', () => go('settings'));
   add('Noter un gain', 'pencil', 'Action', () => openQuick(), !!bridge);
-  add('Noter un gain dans le formulaire', 'pencil', 'Action', () => { go('home'); setTimeout(() => document.getElementById('gf-amount')?.focus(), 80); });
+  add('Noter un gain dans le formulaire', 'pencil', 'Action', () => { homeTab.value = 'form'; go('home'); setTimeout(() => document.getElementById('gf-amount')?.focus(), 80); });
   add('Afficher ou masquer l\'overlay', 'layers', 'Action', () => toggleOverlay(), !!bridge);
   add('Lancer Star Citizen', 'play', 'Action', () => launchGame(), !!bridge);
   add('Synchro du jeu', 'logbook', 'Action', () => go('journal'));

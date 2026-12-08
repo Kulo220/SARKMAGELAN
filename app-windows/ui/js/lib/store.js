@@ -55,7 +55,10 @@ export function ask({ title, text = '', ok = 'Valider', cancel = 'Annuler', dang
 // ---------------------------------------------------------------- formulaire de gain pré-rempli (mission terminée, run…)
 export const gainDraft = signal(null); // { task, activity, note, missions, date, start, end, amount, seq }
 let draftSeq = 0;
+// onglet de l'accueil : vue d'ensemble, classement, formulaire
+export const homeTab = signal((() => { try { return localStorage.getItem('home-tab') || 'overview'; } catch { return 'overview'; } })());
 export function prefillGain(d) {
   gainDraft.value = { ...d, seq: ++draftSeq };
+  homeTab.value = 'form';
   route.value = 'home';
 }

@@ -1,38 +1,136 @@
 // Accueil : chiffres du jour, formulaire « Tâche effectuée », classement, dons à confirmer, nouvelles de l'orga
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { html } from '../lib/html.js';
-import { data, user, me, pseudo, gainDraft, toast, ask, missing } from '../lib/store.js';
+import { data, user, me, pseudo, gainDraft, toast, ask, missing, homeTab } from '../lib/store.js';
+import { openQuick } from '../lib/desk.js';
+import { bridge } from '../lib/bridge.js';
 import { sb, reloadSoon } from '../lib/db.js';
 import {
-  sum, totalsByPlayer, groupGains, gainsForPeriod, PERIODS, goalById, isCount, forcedActivity, gainTargets,
+  sum, totalsByPlayer, gainsForPeriod, PERIODS, goalById, currentSeasonStart, isCount, forcedActivity, gainTargets,
   gainShipOptions, roiOf, myPendingDonations, taskSuggestions,
 } from '../lib/rules.js';
 import { submitGain, lastTarget } from '../lib/gains.js';
 import {
-  fmt, fmtShort, fmtPct, localDate, nowHHMM, hhmm, minutesBetween, fmtDuration, parseAmount, ACTIVITIES, timeAgo, store,
+  fmt, fmtShort, fmtPct, localDate, daysAgo, nowHHMM, hhmm, minutesBetween, fmtDuration, parseAmount, ACTIVITIES, SPECIALTIES, timeAgo, store, cap,
 } from '../lib/util.js';
-import { Panel, Empty, Seg, Who } from '../ui/kit.js';
+import { Panel, Empty, Seg, Who, Icon } from '../ui/kit.js';
+import { LineChart, Donut, ACT_COLORS, C } from '../ui/charts.js';
 
-// ---------------------------------------------------------------- chiffres du jour
-function Tiles() {
-  const today = localDate();
-  const meId = user.value.id;
-  const day = gainsForPeriod('today');
-  const ranking = totalsByPlayer(day);
-  const perso = data.gains.value.filter((g) => g.personal);
-  const pGoals = data.goals.value.filter((g) => g.personal && !g.completed);
-  const mineGoals = pGoals.filter((g) => g.created_by === meId).length;
-  const mins = data.gains.value.reduce((t, g) => t + (g.started_at && g.ended_at ? minutesBetween(hhmm(g.started_at), hhmm(g.ended_at)) || 0 : 0), 0);
-  const T = (label, value, sub, cls = '') => html`<div class=${`tile ${cls}`}><span class="tile-l">${label}</span><span class="tile-v">${value}</span>${sub ? html`<span class="tile-s">${sub}</span>` : null}</div>`;
-  return html`<div class="tiles">
-    ${T('Groupe aujourd\'hui', fmt(sum(day)), 'aUEC', 'lead')}
-    ${T('Meilleur du jour', ranking.length ? pseudo(ranking[0].id) : '—', ranking.length ? `${fmt(ranking[0].total)} aUEC` : '', 'name')}
-    ${T('Tâches du jour', day.length, 'pour le groupe')}
-    ${T('Total du groupe', fmtShort(sum(groupGains())), 'aUEC depuis le début')}
-    ${T('Perso aujourd\'hui', fmt(sum(perso.filter((g) => g.earned_on === today))), 'aUEC', 'perso')}
-    ${T('Perso au total', fmtShort(sum(perso)), 'aUEC', 'perso')}
-    ${T('Objectifs perso', pGoals.length, pGoals.length ? `dont ${mineGoals} à toi` : '', 'perso')}
-    ${T('Temps de jeu noté', fmt(mins), mins >= 60 ? `minutes · soit ${fmt(Math.floor(mins / 60))} h ${String(mins % 60).padStart(2, '0')}` : 'minutes')}
+// ---------------------------------------------------------------- tableau de bord (vue d'ensemble)
+const DEST = [
+  { id: 'projet', label: 'Projets du groupe', color: C.group },
+  { id: 'cagnotte', label: 'Cagnotte', color: C.pot },
+  { id: 'perso', label: 'Gains perso', color: C.perso },
+];
+const destOf = (g) => (g.personal ? 'perso' : g.goal_id ? 'projet' : 'cagnotte');
+const PRESETS = [
+  { id: '7', label: '7 j' }, { id: '30', label: '30 j' }, { id: 'season', label: 'Saison', title: 'Depuis le dernier wipe' }, { id: '365', label: '12 mois' },
+];
+const DEF = { preset: '30', from: daysAgo(29), to: localDate(), player: 'all', act: 'all', dest: 'all' };
+function rangeOf(f) {
+  if (f.preset === 'custom') return { from: f.from || '0000-00-00', to: f.to || localDate() };
+  const to = localDate();
+  if (f.preset === 'season') return { from: currentSeasonStart(), to };
+  return { from: daysAgo(Number(f.preset) - 1), to };
+}
+const timed = (g) => (g.started_at && g.ended_at ? minutesBetween(hhmm(g.started_at), hhmm(g.ended_at)) || 0 : 0);
+const monthKey = (d) => d.slice(0, 7);
+
+function Kpi({ label, value, sub, tone }) {
+  return html`<div class=${`kpi k-${tone}`}><span class="kpi-l">${label}</span><span class="kpi-v">${value}</span>${sub ? html`<span class="kpi-s">${sub}</span>` : null}</div>`;
+}
+
+function Filters({ f, set }) {
+  const r = rangeOf(f);
+  const sel = (k, opts) => html`<select value=${f[k]} onChange=${(e) => set({ [k]: e.currentTarget.value })}>${opts}</select>`;
+  return html`<${Panel} class="filters" title="Filtres">
+    <div class="f"><span>Période</span><${Seg} value=${f.preset} options=${PRESETS} onChange=${(p) => set({ preset: p })} label="Période" /></div>
+    <div class="f-row two">
+      <label class="f">Du<input type="date" value=${r.from === '0000-00-00' ? '' : r.from} onInput=${(e) => set({ preset: 'custom', from: e.currentTarget.value, to: r.to })} /></label>
+      <label class="f">Au<input type="date" value=${r.to} onInput=${(e) => set({ preset: 'custom', to: e.currentTarget.value, from: r.from })} /></label>
+    </div>
+    <label class="f">Joueur ${sel('player', html`<option value="all">Toute l'orga</option><option value=${user.value.id}>Moi (${me.value.pseudo || ''})</option>${data.profiles.value.filter((p) => p.id !== user.value.id).map((p) => html`<option key=${p.id} value=${p.id}>${p.pseudo}</option>`)}`)}</label>
+    <label class="f">Activité ${sel('act', html`<option value="all">Toutes</option>${ACTIVITIES.map((a) => html`<option key=${a} value=${a}>${a}</option>`)}`)}</label>
+    <label class="f">Destination ${sel('dest', html`<option value="all">Toutes</option>${DEST.map((d) => html`<option key=${d.id} value=${d.id}>${d.label}</option>`)}`)}</label>
+    <button type="button" class="link" onClick=${() => set({ ...DEF, from: daysAgo(29), to: localDate() })}>Remettre à zéro</button>
+  <//>`;
+}
+
+function Overview() {
+  const [f, setF] = useState(() => ({ ...DEF, ...store.get('dash-filters', {}) }));
+  const set = (patch) => setF((o) => { const n = { ...o, ...patch }; store.set('dash-filters', n); return n; });
+  const r = rangeOf(f);
+  const keep = (g) => (f.player === 'all' || g.player_id === f.player) && (f.act === 'all' || g.activity === f.act) && (f.dest === 'all' || destOf(g) === f.dest);
+  const base = data.gains.value.filter(keep);
+  const list = base.filter((g) => g.earned_on >= r.from && g.earned_on <= r.to);
+  const total = sum(list);
+  const mins = list.reduce((t, g) => t + timed(g), 0);
+  const timedSum = sum(list.filter((g) => timed(g) > 0));
+  const players = new Set(list.map((g) => g.player_id)).size;
+  const group = sum(list.filter((g) => !g.personal));
+  const ranking = totalsByPlayer(list);
+
+  // 12 derniers mois
+  const months = [];
+  const d0 = new Date(); d0.setDate(1);
+  for (let i = 11; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); months.push(localDate(d).slice(0, 7)); }
+  const byMonth = (perso) => months.map((m) => sum(base.filter((g) => monthKey(g.earned_on) === m && !!g.personal === perso)));
+  const mLabel = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
+
+  // mois en cours : cumul jour par jour + projection au rythme actuel
+  const now = new Date();
+  const ym = localDate(now).slice(0, 7);
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const today = now.getDate();
+  const perDay = Array.from({ length: days }, (_, i) => sum(base.filter((g) => g.earned_on === `${ym}-${String(i + 1).padStart(2, '0')}`)));
+  let acc = 0;
+  const cumul = perDay.map((v, i) => { acc += v; return i < today ? acc : null; });
+  const sofar = cumul[today - 1] || 0;
+  const rate = sofar / today;
+  const proj = perDay.map((_, i) => (i >= today - 1 ? Math.round(sofar + rate * (i - today + 1)) : null));
+  const monthName = now.toLocaleDateString('fr-FR', { month: 'long' });
+
+  const acts = [...SPECIALTIES.map((s) => s.id), 'Autre'].map((a) => ({ name: a, value: sum(list.filter((g) => (ACTIVITIES.includes(g.activity) ? g.activity : 'Autre') === a)), color: ACT_COLORS[a] }));
+  const dests = DEST.map((d) => ({ name: d.label, value: sum(list.filter((g) => destOf(g) === d.id)), color: d.color }));
+  const periodTxt = f.preset === 'season' ? 'depuis le début de la saison' : f.preset === 'custom' ? `du ${new Date(`${r.from}T12:00`).toLocaleDateString('fr-FR')} au ${new Date(`${r.to}T12:00`).toLocaleDateString('fr-FR')}` : `sur ${PRESETS.find((x) => x.id === f.preset)?.label.replace(' j', ' jours')}`;
+
+  return html`<div class="dash">
+    <div class="dash-main">
+      <div class="kpis">
+        <${Kpi} tone="1" label="Total gagné" value=${fmtShort(total)} sub=${`aUEC ${periodTxt}`} />
+        <${Kpi} tone="2" label="Tâches notées" value=${fmt(list.length)} sub=${list.length ? `${fmt(list.length / Math.max(1, players))} par joueur actif` : 'aucune'} />
+        <${Kpi} tone="3" label="Moyenne par tâche" value=${fmtShort(list.length ? total / list.length : 0)} sub="aUEC" />
+        <${Kpi} tone="4" label="Rendement" value=${mins ? fmtShort(timedSum / (mins / 60)) : '—'} sub=${mins ? 'aUEC / h sur les tâches avec horaires' : 'aucune tâche avec horaires'} />
+        <${Kpi} tone="5" label="Pour le groupe" value=${fmtShort(group)} sub=${total ? `${Math.round((group / total) * 100)} % du total` : 'aUEC'} />
+        <${Kpi} tone="6" label="Gains perso" value=${fmtShort(total - group)} sub=${total ? `${Math.round(((total - group) / total) * 100)} % du total` : 'aUEC'} />
+        <${Kpi} tone="7" label="Meilleur joueur" value=${ranking[0] ? pseudo(ranking[0].id) : '—'} sub=${ranking[0] ? `${fmtShort(ranking[0].total)} aUEC · ${players} joueur${players > 1 ? 's' : ''} actif${players > 1 ? 's' : ''}` : ''} />
+        <${Kpi} tone="8" label="Temps de jeu noté" value=${mins >= 60 ? `${fmt(Math.floor(mins / 60))} h` : `${mins} min`} sub=${mins >= 60 ? `et ${mins % 60} min` : 'sur les tâches avec horaires'} />
+      </div>
+      <${Panel} title="Gains des 12 derniers mois" aside="selon les filtres joueur, activité et destination">
+        <${LineChart} label="Gains par mois, groupe et perso" labels=${months.map(mLabel)}
+          tip=${(i) => cap(new Date(`${months[i]}-15T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }))}
+          series=${[{ name: 'Pour le groupe', color: C.group, values: byMonth(false) }, { name: 'Perso', color: C.perso, values: byMonth(true) }]} />
+      <//>
+      <${Panel} title=${`${cap(monthName)} : cumul et projection`} aside=${sofar ? `fin du mois à ce rythme : ${fmtShort(proj[days - 1])} aUEC` : 'rien de noté ce mois-ci'}>
+        <${LineChart} label="Cumul du mois et projection" height=${200} labels=${perDay.map((_, i) => String(i + 1))}
+          tip=${(i) => `${i + 1} ${monthName}`}
+          series=${[{ name: 'Cumul du mois', color: C.perso, values: cumul }, { name: 'Projection', color: C.perso, values: proj, dash: true }]} />
+      <//>
+    </div>
+    <div class="dash-mid">
+      <${Panel} title="Par activité" aside=${periodTxt}><${Donut} label="Gains par activité" items=${acts} /><//>
+      <${Panel} title="Destination des gains" aside=${periodTxt}><${Donut} label="Destination des gains" items=${dests} /><//>
+    </div>
+    <aside class="dash-side">
+      <${Filters} f=${f} set=${set} />
+      <${Panel} class="shortcuts" title="Raccourcis">
+        <ul>
+          ${bridge ? html`<li><button type="button" class="link" onClick=${openQuick}><${Icon} name="pencil" size=${16} />Noter un gain (saisie rapide)</button></li>` : null}
+          <li><button type="button" class="link" onClick=${() => { homeTab.value = 'form'; }}><${Icon} name="plus" size=${16} />Formulaire « Tâche effectuée »</button></li>
+          <li><button type="button" class="link" onClick=${() => { homeTab.value = 'ranking'; }}><${Icon} name="bars" size=${16} />Classement de l'orga</button></li>
+        </ul>
+      <//>
+    </aside>
   </div>`;
 }
 
@@ -253,14 +351,18 @@ function News() {
   <//>`;
 }
 
+const TABS = [{ id: 'overview', label: 'Vue d\'ensemble' }, { id: 'ranking', label: 'Classement' }, { id: 'form', label: 'Noter une tâche' }];
 export function Home() {
+  const tab = TABS.some((t) => t.id === homeTab.value) ? homeTab.value : 'overview';
+  const pick = (t) => { homeTab.value = t; store.setRaw('home-tab', t); };
   return html`<div class="home">
-    <${Donations} />
-    <${Tiles} />
-    <div class="home-grid">
-      <${GainForm} />
-      <div class="home-side"><${Leaderboard} /></div>
+    <div class="home-head">
+      <div><h1>Tableau de bord de l'orga</h1><p class="muted">Tout ce que SARK MAGELAN a gagné, filtrable par période, joueur et activité.</p></div>
+      <div class="tabs" role="tablist">${TABS.map((t) => html`<button key=${t.id} type="button" role="tab" aria-selected=${tab === t.id} class=${tab === t.id ? 'on' : ''} onClick=${() => pick(t.id)}>${t.label}</button>`)}</div>
     </div>
-    <${News} />
+    <${Donations} />
+    ${tab === 'overview' ? html`<${Overview} />`
+      : tab === 'ranking' ? html`<div class="home-grid"><${Leaderboard} /><${News} /></div>`
+      : html`<div class="home-grid"><${GainForm} /><div class="home-side"><${Leaderboard} /></div></div>`}
   </div>`;
 }
