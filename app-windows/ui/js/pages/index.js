@@ -18,9 +18,11 @@ import { Mining, Salvage } from './mining.js';
 import { Trade } from './trade.js';
 import { Payout } from './payout.js';
 import { Equipment } from './equipment.js';
+import { Tips } from './tips.js';
+import { PatchNotes } from './patchnotes.js';
+import { Admin } from './admin.js';
 
 const P = (id, label, icon, extra = {}) => ({ id, label, icon, ...extra });
-const soon = (id, label, icon, extra = {}) => P(id, label, icon, { soon: true, ...extra });
 
 export const NAV = [
   P('bridge', 'Pont', 'compass', { title: 'Pont de commandement', comp: Bridge }),
@@ -30,8 +32,8 @@ export const NAV = [
   P('calendar', 'Calendrier', 'week', { comp: Calendar }),
   P('journal', 'Journal de bord', 'logbook', { comp: Journal }),
   P('stats', 'Stats', 'bars', { comp: Stats }),
-  soon('tips', 'Bons plans', 'bulb'),
-  soon('patchnotes', 'Patch notes', 'patch'),
+  P('tips', 'Bons plans', 'bulb', { comp: Tips }),
+  P('patchnotes', 'Patch notes', 'patch', { comp: PatchNotes }),
   P('notifications', 'Notifications', 'bell', { comp: Notifications }),
   { group: 'orga', label: 'Orga', icon: 'columns', items: [
     P('members', 'Membres', 'people', { comp: Members }), P('profile', 'Profils', 'idcard', { comp: Profile }), P('fleet', 'Flotte', 'ship', { comp: Fleet }), P('history', 'Historique', 'history', { comp: History }),
@@ -41,7 +43,7 @@ export const NAV = [
     P('ships', 'Vaisseaux', 'ship', { comp: Ships }), P('mining', 'Minage', 'gem', { comp: Mining }), P('salvage', 'Salvage', 'recycle', { comp: Salvage }),
     P('trade', 'Commerce', 'crate', { comp: Trade }), P('payout', 'Paye', 'coins', { comp: Payout }), P('equipment', 'Équipement', 'shield', { comp: Equipment }),
   ] },
-  soon('admin', 'Admin', 'gear', { officer: true }),
+  P('admin', 'Admin', 'gear', { officer: true, comp: Admin }),
 ];
 const SETTINGS = P('settings', 'Mon appli', 'monitor', { title: 'Mon appli et mon compte', comp: Settings });
 export const ALL = [...NAV.flatMap((x) => (x.group ? x.items : [x])), SETTINGS];

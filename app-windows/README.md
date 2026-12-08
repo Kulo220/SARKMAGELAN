@@ -23,17 +23,17 @@ L'appli n'a pas le look du site : c'est une **console de bord** (coque bleu encr
 Les fonctions restent celles du site (mêmes données, mises à jour en même temps) ; seule l'interface change. Elle est définie dans le site mais ne s'applique que dans l'appli :
 `app-theme.css` (thème, toutes les règles sous `html.desktop`), `appshell.js` (barre, rail, Pont, palette), `fonts/` (Saira). Côté appli : `splash.html` (démarrage), et le même style pour la saisie rapide, l'overlay et la page hors ligne.
 
-## Nouvelle interface (1.3, en test)
+## Nouvelle interface (1.3)
 
 L'interface est une application à part entière dans `ui/`, servie par l'appli sous l'adresse `sark://app/` (protocole propre à l'appli, fichiers locaux, politique de sécurité stricte : seules la base de l'orga et quelques API publiques sont joignables).
 
 - `ui/index.html`, `ui/css/console.css` + `ui/css/glass.css` : page et thème « verre » (clair ou sombre, police Inter embarquée), menu latéral flottant repliable
-- `ui/js/lib/` : accès à la base et connexion hors ligne (`db.js`, copie locale `cache.js`), boîte d'envoi des actions (`outbox.js`), règles de l'orga (`rules.js`), enregistrement des gains (`gains.js`), synchro du jeu (`logsync.js`), fonctions de l'appli Windows (`desk.js`)
+- `ui/js/lib/` : accès à la base et connexion hors ligne (`db.js`, copie locale `cache.js`), boîte d'envoi des actions (`outbox.js`), règles de l'orga (`rules.js`), enregistrement des gains (`gains.js`), synchro du jeu (`logsync.js`), fonctions de l'appli Windows (`desk.js`), catalogue des vaisseaux (`ships.js`), prix du minage et du salvage (`mining.js`), patch notes (`patches.js`)
 - `ui/js/ui/`, `ui/js/pages/` : cadre (barre, rail, palette Ctrl+K), graphiques (`charts.js` : courbes, anneaux, colonnes, barres) et pages
 - `ui/vendor/` : bibliothèques embarquées (Preact, htm, signaux, supabase-js ; versions dans `VERSIONS.txt`)
 - `ui/PARITE.md` : avancement page par page par rapport au site
 
-Les versions de test (`1.3.0-beta.N`) sont publiées en « pré-version » : les applis 1.2 ne les reçoivent pas, celles qui ont installé une version de test reçoivent les suivantes puis la 1.3 finale.
+Les versions de test (`1.3.0-beta.N`) sont publiées en « pré-version » : les applis 1.2 ne les reçoivent pas, celles qui ont installé une version de test reçoivent les suivantes puis la 1.3 finale. Le nom garde « beta » jusqu'au bout (la pré-version de la 1.3 est la beta.9) : electron-updater ne propose pas les versions « rc » aux applis en « beta ».
 
 ## Installer
 

@@ -6,6 +6,7 @@ import { html } from '../lib/html.js';
 import {
   route, user, me, unread, chatUnread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab, offlineSession, theme, setTheme,
 } from '../lib/store.js';
+import { patchNew } from '../lib/patches.js';
 import { signOut, loadAll, reconnect, canReconnect } from '../lib/db.js';
 import { pendingOps, flushing } from '../lib/outbox.js';
 import { bridge } from '../lib/bridge.js';
@@ -66,6 +67,7 @@ function badgeFor(id) {
   if (id === 'goals') return myPendingVotes();
   if (id === 'sessions') return unansweredEvents();
   if (id === 'chat') return route.value === 'chat' ? 0 : chatUnread.value;
+  if (id === 'patchnotes') return patchNew.value && route.value !== 'patchnotes' ? 1 : 0;
   return 0;
 }
 const GROUP_TONE = { orga: 'green', tools: 'blue' };
@@ -270,6 +272,22 @@ function AmountBody({ m, answer }) {
     <div class="modal-actions"><button type="button" class="btn btn-ghost" onClick=${() => answer(null)}>Annuler</button><button type="submit" class="btn btn-primary">${m.ok}</button></div>
   </form>`;
 }
+function TextBody({ m, answer }) {
+  const [v, setV] = useState(m.value || '');
+  const [err, setErr] = useState('');
+  const submit = (e) => {
+    e.preventDefault();
+    const t = v.trim();
+    if (t.length < (m.min ?? 1)) { setErr(m.min > 1 ? `${m.min} caractères minimum` : 'Ce champ est vide'); return; }
+    answer(t);
+  };
+  return html`<form onSubmit=${submit}>
+    ${m.text ? html`<p class="modal-text">${m.text}</p>` : null}
+    <label class="f">${m.label}<input type="text" data-autofocus placeholder=${m.placeholder} value=${v} onInput=${(e) => { setV(e.currentTarget.value); setErr(''); }} /></label>
+    ${err ? html`<p class="error">${err}</p>` : null}
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" onClick=${() => answer(null)}>Annuler</button><button type="submit" class="btn btn-primary">${m.ok}</button></div>
+  </form>`;
+}
 export function ModalHost() {
   const m = modal.value;
   const box = useRef(null);
@@ -292,7 +310,7 @@ export function ModalHost() {
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onClick=${() => answer(false)}>${m.cancel}</button>
           <button type="button" class=${`btn ${m.danger ? 'btn-danger' : 'btn-primary'}`} onClick=${() => answer(true)}>${m.ok}</button>
-        </div>` : m.amount ? html`<${AmountBody} m=${m} answer=${answer} />` : m.body()}
+        </div>` : m.amount ? html`<${AmountBody} m=${m} answer=${answer} />` : m.textAsk ? html`<${TextBody} m=${m} answer=${answer} />` : m.body()}
     </div>
   </div>`;
 }

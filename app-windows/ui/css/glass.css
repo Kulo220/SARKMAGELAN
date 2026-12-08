@@ -160,7 +160,7 @@ html[data-theme] .btn-primary[aria-pressed="true"] { background: var(--primary);
 html[data-theme] .badge { background: var(--mark); color: #fff; }
 html[data-theme] .ic-btn:hover { background: color-mix(in srgb, var(--stop) 14%, transparent); }
 html[data-theme] .tag { border-color: var(--bezel-2); }
-html[data-theme] .chip { background: var(--glass-2); border-color: var(--bezel); color: var(--ink-2); }
+:where(html[data-theme]) .chip { background: var(--glass-2); border-color: var(--bezel); color: var(--ink-2); } /* faible priorité : .chip.perso, .chip.risk-… gardent leur couleur */
 html[data-theme] .link { color: var(--givre); }
 html[data-theme] input, html[data-theme] select, html[data-theme] textarea { background: var(--well); border-color: var(--bezel); border-radius: 10px; color: var(--ink); }
 html[data-theme] input:focus, html[data-theme] select:focus, html[data-theme] textarea:focus { border-color: var(--givre); box-shadow: 0 0 0 3px color-mix(in srgb, var(--givre) 22%, transparent); }
@@ -383,6 +383,10 @@ html[data-theme] .page-wrap { container-type: inline-size; }
   .eq-tools input { grid-column: 1 / -1; }
   .trade-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mn-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-grid { grid-template-columns: 1fr; }
+  .tip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tip-filters { grid-template-columns: 1fr 1fr; }
+  .tip-filters input { grid-column: 1 / -1; }
 }
 @container (max-width: 940px) {
   .st-grid, .pr-grid, .hist-layout, .pf-edit { grid-template-columns: 1fr; }
@@ -411,6 +415,7 @@ html[data-theme] .page-wrap { container-type: inline-size; }
   .mn-steps, .po-fields, .eq-cols, .eq-sheet-head, .sh-specs { grid-template-columns: 1fr; }
   .calc-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; }
   .calc-row > :nth-child(3) { grid-column: 1 / 3; grid-row: 2; }
+  .tip-grid, .payroll-actions { grid-template-columns: 1fr; }
 }
 /* thème clair : couleurs de spécialité foncées dès qu'elles servent de texte */
 html[data-theme="light"] :is(.grade, .mb-rank b, .pr-level-head b) { color: color-mix(in srgb, var(--gc) 55%, #000); }

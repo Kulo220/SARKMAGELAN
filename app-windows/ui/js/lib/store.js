@@ -90,6 +90,15 @@ export function askAmount({ title, text = '', ok = 'Valider', max = null, slider
   });
 }
 
+/** demande un texte ; renvoie la chaîne saisie (vide permis si min = 0) ou null si on annule */
+export function askText({ title, text = '', ok = 'Valider', label = 'Texte', value = '', placeholder = '', min = 1 }) {
+  return new Promise((resolve) => {
+    const prev = modal.value;
+    if (prev?.resolve) prev.resolve(false);
+    modal.value = { textAsk: true, title, text, ok, label, value, placeholder, min, resolve: (v) => resolve(typeof v === 'string' ? v : null) };
+  });
+}
+
 // ---------------------------------------------------------------- formulaire de gain pré-rempli (mission terminée, run…)
 export const gainDraft = signal(null); // { task, activity, note, missions, date, start, end, amount, seq }
 let draftSeq = 0;

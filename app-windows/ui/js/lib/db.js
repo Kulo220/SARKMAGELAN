@@ -142,7 +142,7 @@ export const canReconnect = () => !!memCreds;
 export const sessionLive = () => live.value;
 
 // ---------------------------------------------------------------- chargement
-async function fetchAll(table, orderCol) {
+export async function fetchAll(table, orderCol) {
   const size = 1000;
   let from = 0;
   let rows = [];

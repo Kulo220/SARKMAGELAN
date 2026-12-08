@@ -1005,3 +1005,63 @@ textarea { resize: vertical; min-height: 70px; }
 @media (max-width: 640px) {
   .eq-cols, .eq-sheet-head, .sh-specs { grid-template-columns: 1fr; }
 }
+
+/* ================================================================ Bons plans */
+.tip-form { margin-bottom: 16px; }
+.tip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
+.tip-grid .tip-wide { grid-column: 1 / -1; }
+.tip-grid textarea { resize: vertical; min-height: 140px; }
+.tip-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-bottom: 12px; }
+.tip-filters .check { padding: 0; white-space: nowrap; }
+.tip-list { display: flex; flex-direction: column; gap: 12px; }
+.tip { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--bezel); border-radius: 12px; background: var(--panel-2); }
+.tip.outdated { opacity: 0.78; }
+.tip.pending { border-style: dashed; }
+.tip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.tip-head h3 { margin: 0; font-size: 1.05rem; font-weight: 650; color: var(--ink); }
+.tip-rate { flex: none; font-size: 1.15rem; font-weight: 700; color: var(--amber); font-variant-numeric: tabular-nums; }
+.tip-rate small { font-size: 0.8rem; color: var(--ink-3); font-weight: 500; }
+.chip.risk-ok { color: var(--go); border-color: color-mix(in srgb, var(--go) 40%, transparent); }
+.chip.risk-warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.chip.risk-bad { color: var(--stop); border-color: color-mix(in srgb, var(--stop) 45%, transparent); }
+.tip-warn { margin: 0; color: var(--amber); font-size: 0.9rem; }
+.tip-body { white-space: pre-line; color: var(--ink-2); line-height: 1.5; }
+.tip-body.clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.tip-more { align-self: flex-start; font-size: 0.9rem; }
+.tip-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
+.tip-votes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vote { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--bezel-2); border-radius: 999px; font: inherit; font-size: 0.86rem; color: var(--ink-2); background: none; cursor: pointer; }
+.vote:hover:not(:disabled) { border-color: var(--ink-3); color: var(--ink); }
+.vote:disabled { opacity: 0.55; cursor: default; }
+.vote.on.up { border-color: var(--go); color: var(--go); background: color-mix(in srgb, var(--go) 12%, transparent); }
+.vote.on.down { border-color: var(--stop); color: var(--stop); background: color-mix(in srgb, var(--stop) 12%, transparent); }
+.ic-btn.plain:hover { color: var(--ink); background: var(--glass); }
+
+/* ================================================================ Patch notes */
+.pn-search { width: 100%; margin-bottom: 12px; }
+.patch-list { display: flex; flex-direction: column; gap: 8px; }
+.patch { border: 1px solid var(--bezel); border-radius: 10px; background: var(--panel-2); overflow: hidden; }
+.patch.open { border-color: var(--bezel-2); }
+.patch-head { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; gap: 12px; align-items: center; width: 100%; padding: 11px 14px; border: none; font: inherit; text-align: left; color: var(--ink); background: none; cursor: pointer; }
+.patch-head:hover { background: var(--glass); }
+.patch-title { font-weight: 650; }
+.patch-head .rot { transform: rotate(90deg); }
+.patch-body { padding: 4px 16px 14px; color: var(--ink-2); line-height: 1.55; border-top: 1px solid var(--line); }
+.patch-body h4 { margin: 14px 0 4px; font-size: 0.98rem; color: var(--ink); }
+.patch-body p { margin: 6px 0; }
+.patch-body ul { margin: 4px 0 8px; padding-left: 20px; }
+.patch-body li { margin: 2px 0; }
+
+/* ================================================================ Admin */
+.adm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.adm-tbl tr.banned td { opacity: 0.6; }
+.adm-tbl select { width: auto; min-width: 120px; height: 2.2rem; padding: 4px 8px; }
+.adm-actions { white-space: nowrap; text-align: right; }
+.adm-pass { display: flex; gap: 8px; }
+.adm-pass input { flex: 1; }
+.adm-done { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; color: var(--ink); background: color-mix(in srgb, var(--go) 14%, transparent); border: 1px solid color-mix(in srgb, var(--go) 40%, transparent); }
+.payroll { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--bezel); border-radius: 10px; background: var(--panel-2); margin-bottom: 12px; }
+.payroll-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+.pay-input { width: 130px; text-align: right; height: 2.2rem; padding: 4px 8px; }
+.pay-input.edited { border-color: var(--amber); }
+.payroll-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 6px; }

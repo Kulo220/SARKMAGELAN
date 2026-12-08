@@ -1,7 +1,7 @@
 # Nouvelle interface de l'appli (1.3) : avancement par rapport au site
 
 Règle : depuis la 1.3, chaque nouveauté est faite **à la fois sur le site et dans l'appli**.
-Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le site » (lien direct `…/SARKMAGELAN/#page`).
+Depuis la pré-version 1.3 (beta.9), **toutes les pages sont refaites** : l'appli n'a plus besoin du site.
 
 | Page / fonction | Site | Appli 1.3 | Version de test |
 |---|---|---|---|
@@ -21,8 +21,8 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Création d'objectif minage avec le planificateur (raffineries, méthodes, rendement, gain net) | ✅ | ✅ | beta.8 |
 | Sessions : à venir / passées, présent / peut-être / absent, places, annulation, suppression, création (organisateur inscrit d'office) | ✅ | ✅ | beta.4 |
 | Stats : chiffres clés, gains et heures par semaine, rendement et gains par activité, gains par joueur, jours actifs, saisons passées (période, joueur, gains perso) | ✅ | ✅ | beta.6 |
-| Bons plans | ✅ | ⏳ | |
-| Patch notes | ✅ | ⏳ | |
+| Bons plans : partager, modifier, voter « ça marche » / « ne marche plus », filtres et tris | ✅ | ✅ | beta.9 (pré-version 1.3) |
+| Patch notes : notes officielles mises en forme, recherche, pastille et message quand une mise à jour sort | ✅ | ✅ | beta.9 (pré-version 1.3) |
 | Membres : rangés par spécialité, niveaux, grades secondaires, qui est en jeu | ✅ | ✅ | beta.7 |
 | Profils : fiche de chaque membre (grades, activités, flotte, objectifs perso), tâches à corriger ou supprimer | ✅ | ✅ | beta.7 |
 | Modifier mon profil : pseudo, Discord, argent et don aux projets, spécialités, ma flotte (catalogue, prix payé, rentabilité), mot de passe | ✅ | ✅ | beta.7 |
@@ -35,7 +35,7 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Outils › Commerce : meilleures routes selon soute, capital, système, départ, illégal | ✅ | ✅ | beta.8 |
 | Outils › Paye : partage d'une session, qui donne combien à qui, validation par un admin, récap dans le chat, mes fiches envoyées | ✅ | ✅ | beta.8 |
 | Outils › Équipement : catalogue du wiki par catégorie, filtres, fiche et prix des magasins | ✅ | ✅ | beta.8 |
-| Admin | ✅ | ⏳ | |
+| Admin : fiches de paie à valider, comptes (créer, mot de passe, bloquer, rôle, solde, argent mis de côté), sauvegardes SQL / JSON, saisons, journal | ✅ | ✅ | beta.9 (pré-version 1.3) |
 | Chat de l'orga : 7 jours de messages, non lus sur l'icône de la barre du haut et le groupe Orga, envoi gardé hors ligne | ✅ | ✅ | beta.7 |
 | Mon appli et mon compte (mises à jour, réglages, raccourcis) | appli 1.2 | ✅ | beta.1 |
 | Saisie rapide, overlay, notifications à boutons, rappels, menu de l'icône, hors ligne | appli 1.2 | ✅ | beta.1 |
