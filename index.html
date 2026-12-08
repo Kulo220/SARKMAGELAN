@@ -9,25 +9,34 @@
   <link rel="icon" type="image/svg+xml" href="logo-atelier.svg">
   <meta name="theme-color" content="#1d1e20">
   <!-- dans l'appli Windows : barre de titre intégrée et polices de l'appli (avant l'affichage, pour éviter un saut).
-       Dans un navigateur : thème « atelier » du site (site-theme.css) et ses polices auto-hébergées. -->
+       Dans un navigateur : style choisi sur l'appareil (menu « Style du site »), appliqué avant l'affichage :
+       « atelier » sombre (par défaut) ou clair (site-theme.css, polices auto-hébergées), ou l'ancien style (style.css seul). -->
   <script>
-    if (window.sarkDesktop) {
-      document.documentElement.classList.add('desktop');
-      document.write('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-        + '<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">');
-    } else {
-      // mode clair / sombre choisi (sombre par défaut), appliqué avant l'affichage : pas d'éclair blanc
-      var mode = 'dark';
-      try { if (localStorage.getItem('sark-site-theme') === 'light') mode = 'light'; } catch (e) { /* navigation privée */ }
-      document.documentElement.dataset.theme = mode;
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', mode === 'light' ? '#1d1e20' : '#0a0b0c');
-      document.write(['archivo-latin', 'big-shoulders-stencil-latin', 'big-shoulders-latin']
-        .map((f) => '<link rel="preload" href="fonts/' + f + '.woff2" as="font" type="font/woff2" crossorigin>').join(''));
-    }
+    (function () {
+      var h = document.documentElement;
+      var oldFonts = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        + '<link id="classic-fonts" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">';
+      if (window.sarkDesktop) { h.classList.add('desktop'); document.write(oldFonts); return; }
+      var style = 'dark';
+      try { style = localStorage.getItem('sark-site-theme') || 'dark'; } catch (e) { /* navigation privée */ }
+      if (style !== 'light' && style !== 'classic') style = 'dark';
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (style === 'classic') {
+        meta.setAttribute('content', '#070b12');
+        document.querySelector('link[rel="icon"]').setAttribute('href', 'logo.svg');
+        document.write(oldFonts);
+      } else {
+        h.classList.add('atelier');
+        h.dataset.theme = style;
+        meta.setAttribute('content', style === 'light' ? '#1d1e20' : '#0a0b0c');
+        document.write(['archivo-latin', 'big-shoulders-stencil-latin', 'big-shoulders-latin']
+          .map(function (f) { return '<link rel="preload" href="fonts/' + f + '.woff2" as="font" type="font/woff2" crossorigin>'; }).join(''));
+      }
+    })();
   </script>
-  <link rel="stylesheet" href="style.css?v=202612081528">
-  <link rel="stylesheet" href="app-theme.css?v=202612081528">
-  <link rel="stylesheet" href="site-theme.css?v=202612081528">
+  <link rel="stylesheet" href="style.css?v=202612081541">
+  <link rel="stylesheet" href="app-theme.css?v=202612081541">
+  <link rel="stylesheet" href="site-theme.css?v=202612081541">
 </head>
 <body>
   <!-- barre de titre de l'appli Windows (cachée dans un navigateur) -->
@@ -107,6 +116,13 @@
         <button class="tab" data-tab="admin" id="admin-tab" hidden><span class="si">⚙</span>Admin</button>
       </nav>
       <div class="side-foot">
+        <label class="side-style">Style du site
+          <select id="site-style">
+            <option value="dark">Atelier sombre</option>
+            <option value="light">Atelier clair</option>
+            <option value="classic">Ancien style</option>
+          </select>
+        </label>
         <button type="button" class="side-app" id="app-btn" data-app-install><span class="si">💻</span><span class="app-btn-text">Installer l'appli Windows</span></button>
       </div>
     </aside>
@@ -1028,6 +1044,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612081528"></script>
+  <script type="module" src="app.js?v=202612081541"></script>
 </body>
 </html>

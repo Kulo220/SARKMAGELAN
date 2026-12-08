@@ -1121,6 +1121,9 @@ article.goal:not(.complete):hover { border-color: var(--line-strong); }
 /* ---------- Application Windows ---------- */
 /* bouton « Installer l'appli » (menu, connexion, synchro) */
 .side-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.side-style { margin: 0 0 10px; gap: 5px; font-size: 0.78rem; }
+.side-style select { padding: 7px 9px; font-size: 0.95rem; }
+html.desktop .side-style { display: none; }
 .side-app {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; font-size: 0.97rem; font-weight: 700;
   color: var(--accent); background: rgba(var(--accent-rgb), 0.07); border: 1px dashed var(--line-strong); border-radius: 8px; padding: 9px 12px; cursor: pointer;

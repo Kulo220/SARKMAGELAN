@@ -1,23 +1,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081528';
-import * as adminMod from './admin.js?v=202612081528';
-import * as sessionsMod from './sessions.js?v=202612081528';
-import * as statsMod from './stats.js?v=202612081528';
-import * as tradeMod from './trade.js?v=202612081528';
-import * as appshellMod from './appshell.js?v=202612081528';
-import * as deskappMod from './deskapp.js?v=202612081528';
-import * as tipsMod from './tips.js?v=202612081528';
-import * as piesMod from './piecharts.js?v=202612081528';
-import * as desktopMod from './desktop.js?v=202612081528';
-import * as patchMod from './patchnotes.js?v=202612081528';
-import * as notifyMod from './notify.js?v=202612081528';
-import * as profilesMod from './profiles.js?v=202612081528';
-import * as treasuryMod from './treasury.js?v=202612081528';
-import * as payoutMod from './payout.js?v=202612081528';
-import * as logsyncMod from './logsync.js?v=202612081528';
-import { openEquipment } from './equipment.js?v=202612081528';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081528';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081528';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081541';
+import * as adminMod from './admin.js?v=202612081541';
+import * as sessionsMod from './sessions.js?v=202612081541';
+import * as statsMod from './stats.js?v=202612081541';
+import * as tradeMod from './trade.js?v=202612081541';
+import * as appshellMod from './appshell.js?v=202612081541';
+import * as deskappMod from './deskapp.js?v=202612081541';
+import * as tipsMod from './tips.js?v=202612081541';
+import * as piesMod from './piecharts.js?v=202612081541';
+import * as desktopMod from './desktop.js?v=202612081541';
+import * as patchMod from './patchnotes.js?v=202612081541';
+import * as notifyMod from './notify.js?v=202612081541';
+import * as profilesMod from './profiles.js?v=202612081541';
+import * as treasuryMod from './treasury.js?v=202612081541';
+import * as payoutMod from './payout.js?v=202612081541';
+import * as logsyncMod from './logsync.js?v=202612081541';
+import { openEquipment } from './equipment.js?v=202612081541';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081541';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081541';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -210,26 +210,40 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 $('#logout-btn').addEventListener('click', () => sb.auth.signOut());
 
-// ---------------------------------------------------------------- mode clair / sombre du site (l'appli Windows garde son thème)
-// Le choix est appliqué avant l'affichage par le petit script en tête de index.html (sombre par défaut).
-const THEME_KEY = 'sark-site-theme';
-const THEME_CHASSIS = { light: '#1d1e20', dark: '#0a0b0c' }; // couleur de la barre du navigateur sur mobile
-function syncThemeBtn() {
-  const dark = document.documentElement.dataset.theme !== 'light';
+// ---------------------------------------------------------------- style du site (l'appli Windows garde son thème)
+// « Atelier » sombre (par défaut) ou clair, ou l'ancien style d'avant (style.css seul, polices Orbitron / Rajdhani).
+// Le choix est mémorisé sur l'appareil et appliqué avant l'affichage par le petit script en tête de index.html.
+const THEME_KEY = 'sark-site-theme'; // 'dark' | 'light' | 'classic'
+const THEME_CHASSIS = { light: '#1d1e20', dark: '#0a0b0c', classic: '#070b12' }; // barre du navigateur sur mobile
+const siteStyle = () => (document.documentElement.classList.contains('atelier') ? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') : 'classic');
+function syncStyleControls() {
+  const style = siteStyle();
+  const sel = $('#site-style');
+  if (sel) sel.value = style;
   const b = $('#theme-btn');
-  if (!b) return;
-  b.setAttribute('aria-pressed', String(dark));
-  b.title = dark ? 'Passer en mode clair' : 'Passer en mode sombre';
+  if (b) {
+    b.setAttribute('aria-pressed', String(style === 'dark'));
+    b.title = style === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre';
+  }
 }
-function setSiteTheme(mode) {
-  document.documentElement.dataset.theme = mode;
-  try { localStorage.setItem(THEME_KEY, mode); } catch { /* navigation privée */ }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_CHASSIS[mode]);
-  syncThemeBtn();
-  document.dispatchEvent(new CustomEvent('sark-theme', { detail: mode })); // graphiques et camemberts se redessinent
+function setSiteStyle(style) {
+  const html = document.documentElement;
+  const atelier = style !== 'classic';
+  html.classList.toggle('atelier', atelier);
+  if (atelier) html.dataset.theme = style; else delete html.dataset.theme;
+  if (!atelier && !document.getElementById('classic-fonts')) {
+    // polices de l'ancien style, chargées seulement si on y revient
+    document.head.insertAdjacentHTML('beforeend', '<link id="classic-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap">');
+  }
+  try { localStorage.setItem(THEME_KEY, style); } catch { /* navigation privée */ }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_CHASSIS[style]);
+  document.querySelector('link[rel="icon"]')?.setAttribute('href', atelier ? 'logo-atelier.svg' : 'logo.svg');
+  syncStyleControls();
+  document.dispatchEvent(new CustomEvent('sark-theme', { detail: style })); // graphiques et camemberts se redessinent
 }
-$('#theme-btn')?.addEventListener('click', () => setSiteTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
-syncThemeBtn();
+$('#theme-btn')?.addEventListener('click', () => setSiteStyle(siteStyle() === 'light' ? 'dark' : 'light'));
+$('#site-style')?.addEventListener('change', (e) => setSiteStyle(e.target.value));
+syncStyleControls();
 
 // ---------------------------------------------------------------- profil
 const me = () => state.profiles.find((p) => p.id === state.user?.id) || {};
