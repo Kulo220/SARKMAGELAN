@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
-//  File d'attente hors ligne : gains notés sans internet, envoyés par le
-//  site dès que le réseau revient. Gardée sur le disque (survit au redémarrage).
+//  File d'attente hors ligne : gains notés sans internet, envoyés à la
+//  base dès que le réseau revient. Gardée sur le disque (survit au redémarrage).
 // =====================================================================
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -14,7 +14,7 @@ function createQueue(file) {
   return {
     list: () => items.map((x) => ({ ...x })),
     count: () => items.length,
-    /** entry = { kind: 'row', row } (ligne prête du site) ou { kind: 'quick', payload } (saisie rapide / page hors ligne) */
+    /** entry = { kind: 'row', row } (ligne prête de la console) ou { kind: 'quick', payload } (saisie rapide) */
     add(entry) {
       if (!entry || !['row', 'quick'].includes(entry.kind)) throw new Error('Entrée invalide');
       const body = entry.kind === 'row' ? entry.row : entry.payload;

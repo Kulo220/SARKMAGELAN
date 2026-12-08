@@ -1236,3 +1236,10 @@ html.desktop .login-app, html.desktop [data-notif-perm] { display: none; }
 .app-sub select { width: auto; padding: 5px 8px; font-size: 0.92rem; }
 .app-sub label { flex: none; }
 .app-warn { color: var(--accent-2); font-size: 0.9rem; }
+
+/* ---------------------------------------------------------------- appli : version de test proposée (nouvelle interface 1.3) */
+.app-beta { margin: 14px 0 4px; padding: 12px 14px; border: 1px dashed var(--line-strong, #33415d); border-radius: 8px; background: rgba(255, 255, 255, 0.025); }
+.app-beta p { margin: 0 0 6px; }
+.app-beta .btn { margin-right: 8px; }
+
+.app-beta .btn { text-decoration: none; }

@@ -15,7 +15,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 - **Chat** de l'orga avec les grades, vidé automatiquement après 7 jours
 - **Temps réel** : les changements des autres membres s'affichent sans recharger la page
 - **Patch notes** : notes de chaque mise à jour du jeu, avec une alerte à chaque nouvelle version
-- **Application Windows** (dossier `app-windows/`) : le site dans sa propre fenêtre, synchro du jeu automatique, notifications Windows, icône près de l'horloge ; installable depuis le site (bouton « Installer l'appli Windows »)
+- **Application Windows** (dossier `app-windows/`) : console de bord de l'orga avec sa propre interface (depuis la 1.3, en test : elle parle directement à la base, sans charger le site), synchro du jeu automatique, notifications Windows, icône près de l'horloge ; installable depuis le site (bouton « Installer l'appli Windows »)
 
 ## Structure
 
@@ -35,7 +35,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave, ou l'appli Windows) |
 | `patchnotes.js` | Page Patch notes (comm-links RSI via api.star-citizen.wiki) |
 | `desktop.js` | Bouton « Installer l'appli » et réglages de l'appli Windows |
-| `appshell.js`, `app-theme.css`, `fonts/` | Interface propre à l'appli Windows (console de bord, le Pont, palette Ctrl+K) : sans effet dans un navigateur |
+| `appshell.js`, `app-theme.css`, `fonts/` | Interface de l'appli Windows 1.2 (console de bord posée sur le site) : sans effet dans un navigateur. La 1.3 a sa propre interface dans `app-windows/ui/` |
 | `deskapp.js` | Lien avec l'appli Windows : session de jeu, saisie rapide, overlay, boutons des notifications, rappels, gains hors ligne |
 | `tips.js` | Page Bons plans |
 | `piecharts.js` | Accueil : vue camemberts |

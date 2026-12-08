@@ -1,6 +1,7 @@
 'use strict';
-// Pont entre le site et l'appli : le site n'a accès qu'à ces quelques fonctions,
-// jamais à Node.js ni au disque en général (seulement aux fichiers Game.log).
+// Pont entre la console (interface de l'appli) et Windows : l'interface n'a accès
+// qu'à ces quelques fonctions, jamais à Node.js ni au disque en général
+// (seulement aux fichiers Game.log).
 const { contextBridge, ipcRenderer } = require('electron');
 
 const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);

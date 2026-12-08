@@ -1,0 +1,32 @@
+// Les pages de la console et le rail de navigation
+import { Bridge } from './bridge.js';
+import { Home } from './home.js';
+import { Journal } from './journal.js';
+import { Notifications } from './notifications.js';
+import { Settings } from './settings.js';
+
+const P = (id, label, icon, extra = {}) => ({ id, label, icon, ...extra });
+const soon = (id, label, icon, extra = {}) => P(id, label, icon, { soon: true, ...extra });
+
+export const NAV = [
+  P('bridge', 'Pont', 'compass', { title: 'Pont de commandement', comp: Bridge }),
+  P('home', 'Accueil', 'home', { comp: Home }),
+  soon('goals', 'Objectifs', 'target'),
+  soon('sessions', 'Sessions', 'calendar'),
+  P('journal', 'Journal de bord', 'logbook', { comp: Journal }),
+  soon('stats', 'Stats', 'bars'),
+  soon('tips', 'Bons plans', 'bulb'),
+  soon('patchnotes', 'Patch notes', 'patch'),
+  P('notifications', 'Notifications', 'bell', { comp: Notifications }),
+  { group: 'orga', label: 'Orga', icon: 'columns', items: [
+    soon('members', 'Membres', 'people'), soon('profile', 'Profils', 'idcard'), soon('fleet', 'Flotte', 'ship'), soon('history', 'Historique', 'history'),
+  ] },
+  { group: 'tools', label: 'Outils', icon: 'wrench', items: [
+    soon('ships', 'Vaisseaux', 'ship'), soon('mining', 'Minage', 'gem'), soon('salvage', 'Salvage', 'recycle'),
+    soon('trade', 'Commerce', 'crate'), soon('payout', 'Paye', 'coins'), soon('equipment', 'Équipement', 'shield'),
+  ] },
+  soon('admin', 'Admin', 'gear', { officer: true }),
+];
+const SETTINGS = P('settings', 'Mon appli', 'monitor', { title: 'Mon appli et mon compte', comp: Settings });
+export const ALL = [...NAV.flatMap((x) => (x.group ? x.items : [x])), SETTINGS];
+export const pageById = (id) => ALL.find((p) => p.id === id) || ALL[0];

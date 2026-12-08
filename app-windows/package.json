@@ -1,7 +1,7 @@
 {
   "name": "sark-magelan",
   "productName": "SARK MAGELAN",
-  "version": "1.2.0",
+  "version": "1.3.0-beta.1",
   "description": "Application Windows de l'orga SARK MAGELAN (Star Citizen)",
   "author": "SARK MAGELAN",
   "license": "UNLICENSED",
@@ -32,7 +32,7 @@
       "main.js",
       "preload.js",
       "preload-tools.js",
-      "offline.html",
+      "ui/**",
       "splash.html",
       "quick.html",
       "overlay.html",

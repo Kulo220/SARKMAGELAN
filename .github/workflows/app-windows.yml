@@ -47,15 +47,29 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           TAG="v$VERSION"
-          TITLE="SARK MAGELAN $VERSION"
-          NOTES="Application Windows de l'orga SARK MAGELAN. Télécharge **SARK-MAGELAN-Setup.exe** ci-dessous et lance-le (si Windows SmartScreen s'affiche : « Informations complémentaires » puis « Exécuter quand même »). Les applis déjà installées se mettent à jour toutes seules."
           ls -la dist
+          # version de test (ex : 1.3.0-beta.1) : publiée en « pré-version », ignorée par les applis 1.2
+          case "$VERSION" in
+            *-*)
+              PRE="--prerelease"
+              TITLE="SARK MAGELAN $VERSION (version de test)"
+              NOTES="Version de test de la nouvelle interface de l'appli (1.3) : elle parle directement à la base de l'orga, sans charger le site. Les pages pas encore refaites renvoient vers le site. À installer à la main : télécharge **SARK-MAGELAN-Setup.exe** ci-dessous (si Windows SmartScreen s'affiche : « Informations complémentaires » puis « Exécuter quand même »). Elle recevra toute seule les versions de test suivantes, puis la 1.3 finale. Les applis 1.2 ne la reçoivent pas."
+              ;;
+            *)
+              PRE="--prerelease=false"
+              TITLE="SARK MAGELAN $VERSION"
+              NOTES="Application Windows de l'orga SARK MAGELAN. Télécharge **SARK-MAGELAN-Setup.exe** ci-dessous et lance-le (si Windows SmartScreen s'affiche : « Informations complémentaires » puis « Exécuter quand même »). Les applis déjà installées se mettent à jour toutes seules."
+              ;;
+          esac
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" $PRE
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" $PRE
           fi
-          gh release upload "$TAG" dist/SARK-MAGELAN-Setup.exe dist/SARK-MAGELAN-Setup.exe.blockmap dist/latest.yml --clobber
+          # fichiers lus par les mises à jour automatiques : latest.yml (et beta.yml pour une version de test)
+          FILES=(dist/SARK-MAGELAN-Setup.exe dist/SARK-MAGELAN-Setup.exe.blockmap)
+          for f in dist/latest.yml dist/beta.yml dist/alpha.yml; do [ -f "$f" ] && FILES+=("$f"); done
+          gh release upload "$TAG" "${FILES[@]}" --clobber
 
       - name: Garder une copie de l'installateur
         uses: actions/upload-artifact@v4
@@ -64,5 +78,5 @@ jobs:
           path: |
             app-windows/dist/*.exe
             app-windows/dist/*.blockmap
-            app-windows/dist/latest.yml
+            app-windows/dist/*.yml
           if-no-files-found: error

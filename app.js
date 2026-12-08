@@ -1,23 +1,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612072224';
-import * as adminMod from './admin.js?v=202612072224';
-import * as sessionsMod from './sessions.js?v=202612072224';
-import * as statsMod from './stats.js?v=202612072224';
-import * as tradeMod from './trade.js?v=202612072224';
-import * as appshellMod from './appshell.js?v=202612072224';
-import * as deskappMod from './deskapp.js?v=202612072224';
-import * as tipsMod from './tips.js?v=202612072224';
-import * as piesMod from './piecharts.js?v=202612072224';
-import * as desktopMod from './desktop.js?v=202612072224';
-import * as patchMod from './patchnotes.js?v=202612072224';
-import * as notifyMod from './notify.js?v=202612072224';
-import * as profilesMod from './profiles.js?v=202612072224';
-import * as treasuryMod from './treasury.js?v=202612072224';
-import * as payoutMod from './payout.js?v=202612072224';
-import * as logsyncMod from './logsync.js?v=202612072224';
-import { openEquipment } from './equipment.js?v=202612072224';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612072224';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612072224';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612080856';
+import * as adminMod from './admin.js?v=202612080856';
+import * as sessionsMod from './sessions.js?v=202612080856';
+import * as statsMod from './stats.js?v=202612080856';
+import * as tradeMod from './trade.js?v=202612080856';
+import * as appshellMod from './appshell.js?v=202612080856';
+import * as deskappMod from './deskapp.js?v=202612080856';
+import * as tipsMod from './tips.js?v=202612080856';
+import * as piesMod from './piecharts.js?v=202612080856';
+import * as desktopMod from './desktop.js?v=202612080856';
+import * as patchMod from './patchnotes.js?v=202612080856';
+import * as notifyMod from './notify.js?v=202612080856';
+import * as profilesMod from './profiles.js?v=202612080856';
+import * as treasuryMod from './treasury.js?v=202612080856';
+import * as payoutMod from './payout.js?v=202612080856';
+import * as logsyncMod from './logsync.js?v=202612080856';
+import { openEquipment } from './equipment.js?v=202612080856';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612080856';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612080856';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
@@ -146,6 +146,12 @@ async function enter(user) {
     await loadAll();
     let last = 'today';
     try { last = localStorage.getItem('last-tab') || 'today'; } catch { /* indisponible */ }
+    // lien direct vers une page (ex : …/SARKMAGELAN/#goals, ouvert depuis l'appli 1.3)
+    const wanted = decodeURIComponent(location.hash.slice(1));
+    if (/^[a-z]+$/.test(wanted) && $('#tab-' + wanted)) {
+      last = wanted;
+      history.replaceState(null, '', location.pathname + location.search);
+    }
     if (last === 'admin' && !isOfficer()) last = 'today';
     const spec = me().specialty;
     if (spec && [...$('#gain-activity').options].some((o) => o.value === spec)) $('#gain-activity').value = spec;

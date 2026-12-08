@@ -10,6 +10,7 @@ const RELEASES = `https://github.com/${REPO}/releases`;
 const FALLBACK = `${RELEASES}/latest/download/SARK-MAGELAN-Setup.exe`;
 const isWindows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
 let release = null;
+let beta = null; // version de test plus récente que la dernière version normale (nouvelle interface 1.3)
 let deskState = null;
 let updMsg = '';
 let checking = false;
@@ -83,6 +84,30 @@ async function fetchRelease() {
   };
 }
 
+/** version de test publiée (pré-version GitHub) plus récente que la dernière version normale */
+const core = (v) => String(v || '').replace(/^v/i, '').split('-')[0].split('.').map((x) => parseInt(x, 10) || 0);
+const coreNewer = (a, b) => { const x = core(a); const y = core(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function fetchBeta() {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, { headers: { Accept: 'application/vnd.github+json' } });
+  if (!res.ok) return { none: true };
+  const list = await res.json();
+  const pre = (Array.isArray(list) ? list : []).find((r) => r.prerelease && !r.draft && (r.assets || []).some((a) => /\.exe$/i.test(a.name)));
+  const stable = (Array.isArray(list) ? list : []).find((r) => !r.prerelease && !r.draft);
+  if (!pre || (stable && !coreNewer(pre.tag_name, stable.tag_name))) return { none: true };
+  const exe = pre.assets.find((a) => /\.exe$/i.test(a.name));
+  return { version: String(pre.tag_name).replace(/^v/i, ''), url: exe.browser_download_url, page: pre.html_url, date: pre.published_at };
+}
+function renderBeta() {
+  const { esc } = c;
+  if (!beta || beta.none || beta.error) return '';
+  const when = beta.date ? new Date(beta.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+  return `<div class="app-beta">
+    <p><b>🧪 Nouvelle interface en test : version ${esc(beta.version)}</b>${when ? ` <span class="muted small">· publiée le ${when}</span>` : ''}</p>
+    <p class="muted small">L'appli ne charge plus le site : elle parle directement à la base de l'orga, s'ouvre tout de suite et garde les dernières données même sans internet. Les pages pas encore refaites renvoient vers le site. Elle se met ensuite à jour toute seule jusqu'à la version finale.</p>
+    <a class="btn btn-sm" href="${esc(beta.url)}" download>⬇ Essayer la version de test</a> <a class="small" href="${esc(beta.page)}" target="_blank" rel="noopener">Détails sur GitHub</a>
+  </div>`;
+}
+
 const modal = () => document.getElementById('app-modal');
 const isOpen = () => modal() && !modal().hidden;
 function close() { if (isOpen()) modal().hidden = true; }
@@ -104,6 +129,7 @@ export async function open() {
     render();
   }
   if (desk) { try { deskState = await desk.info(); } catch { /* ancien pont */ } render(); }
+  if (!beta) { try { beta = await fetchBeta(); } catch (e) { beta = { error: e.message }; } render(); }
 }
 
 function render() {
@@ -137,6 +163,7 @@ function renderInstall() {
       <li><b>⚡ Toujours à jour</b><span>Le site et l'appli se mettent à jour tout seuls. Même pseudo, même mot de passe, mêmes données.</span></li>
     </ul>
     <div class="app-dl">${dl}</div>
+    ${renderBeta()}
     ${isWindows ? '' : '<p class="app-note">Tu n\'es pas sur un PC Windows en ce moment : télécharge l\'appli depuis ton PC. Sur téléphone ou Mac, continue d\'utiliser le site.</p>'}
     <h3>Installation en 3 étapes</h3>
     <ol class="app-steps">
@@ -164,6 +191,7 @@ function renderDesk() {
     <div class="app-row">${upd}</div>
     ${st.updateError && !st.update ? `<p class="muted small">Dernière erreur : ${esc(st.updateError)}</p>` : ''}
     <p class="muted small">Les nouveautés du <strong>site</strong> n'ont pas besoin de mise à jour de l'appli : un bandeau « Le site a été mis à jour » te propose d'actualiser. L'appli elle-même vérifie ses nouvelles versions toutes les 4 heures et les installe à la fermeture.</p>
+    ${renderBeta()}
     <h3>Réglages</h3>
     <label class="check"><input type="checkbox" data-app-pref="closeToTray" ${st.closeToTray ? 'checked' : ''}> <span>Garder l'appli ouverte près de l'horloge quand je ferme la fenêtre <small class="muted">(la synchro du jeu continue)</small></span></label>
     <label class="check"><input type="checkbox" data-app-pref="openAtLogin" ${st.openAtLogin ? 'checked' : ''}> <span>Lancer l'appli au démarrage de Windows <small class="muted">(discrètement, près de l'horloge)</small></span></label>

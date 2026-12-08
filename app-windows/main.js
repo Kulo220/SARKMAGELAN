@@ -2,8 +2,9 @@
 // =====================================================================
 //  SARK MAGELAN — application Windows
 //
-//  Une fenêtre qui affiche le site de l'orga (donc toujours à jour), plus ce
-//  qu'un navigateur ne sait pas faire :
+//  La console de bord de l'orga : depuis la 1.3, une interface propre à
+//  l'appli (dossier ui/) qui parle directement à la base, sans charger le site.
+//  Plus ce qu'un navigateur ne sait pas faire :
 //   - lire Game.log de Star Citizen directement, même dans Program Files
 //   - notifications Windows et pastille sur l'icône de la barre des tâches
 //   - icône près de l'horloge : l'appli continue de synchroniser pendant qu'on joue
@@ -13,22 +14,23 @@
 //   - notifications avec boutons, mode hors ligne, lecture des récompenses (OCR)
 // =====================================================================
 const {
-  app, BrowserWindow, Menu, Tray, Notification, ipcMain, dialog, shell, session, nativeImage, screen, clipboard, net, globalShortcut,
+  app, BrowserWindow, Menu, Tray, Notification, ipcMain, dialog, shell, session, nativeImage, screen, clipboard, net, globalShortcut, protocol,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
-const { pathToFileURL } = require('node:url');
 const { watchGame, findLauncher } = require('./lib/game');
 const { createTools } = require('./lib/tools');
 const { createQueue } = require('./lib/offline');
 
-const DEFAULT_URL = 'https://kulo220.github.io/SARKMAGELAN/';
-// en développement seulement, on peut pointer vers une copie locale du site
-const SITE_URL = (!app.isPackaged && process.env.SARK_URL) || DEFAULT_URL;
-const SITE_BASE = new URL('./', SITE_URL);
-const OFFLINE_FILE = path.join(__dirname, 'offline.html');
-const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
+// l'interface de la console est servie depuis le dossier ui/ par un protocole propre à l'appli
+// (en développement seulement, SARK_UI_DIR permet de servir une copie de test)
+const UI_DIR = !app.isPackaged && process.env.SARK_UI_DIR ? path.resolve(process.env.SARK_UI_DIR) : path.join(__dirname, 'ui');
+const APP_ORIGIN = 'sark://app';
+const APP_URL = `${APP_ORIGIN}/index.html`;
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'sark', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true },
+}]);
 const APP_ID = 'fr.sarkmagelan.app';
 const BG = '#070b12';
 const TITLEBAR_H = 44; // barre de commande de la console (1.2)
@@ -39,6 +41,7 @@ const asset = (f) => path.join(__dirname, 'assets', f);
 
 if (!app.isPackaged && process.env.SARK_USERDATA) app.setPath('userData', process.env.SARK_USERDATA);
 app.setAppUserModelId(APP_ID); // nécessaire aux notifications Windows
+app.commandLine.appendSwitch('lang', 'fr-FR'); // dates et heures en français (jj/mm/aaaa, 24 h), quelle que soit la langue de Windows
 
 // ---------------------------------------------------------------- réglages
 const settings = {
@@ -46,7 +49,7 @@ const settings = {
   autoSync: true, overlayAuto: true, overlayCorner: 'top-right', overlayBounds: null,
   quickKey: 'Control+Alt+G', overlayKey: 'Control+Alt+O', reminders: true, ocr: false, launcherPath: null,
 };
-// réglages modifiables depuis le site (« Mon appli »), avec leurs valeurs possibles
+// réglages modifiables depuis la console (« Mon appli »), avec leurs valeurs possibles
 const KEYS_QUICK = ['Control+Alt+G', 'Control+Shift+G', 'Alt+G', 'F9', ''];
 const KEYS_OVERLAY = ['Control+Alt+O', 'Control+Shift+O', 'Alt+O', 'F10', ''];
 const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left', 'custom'];
@@ -82,11 +85,11 @@ const actionNotifs = new Map(); // notifications à boutons : gardées 12 h (cli
 let game = null; // surveillance de StarCitizen.exe
 let tools = null; // saisie rapide + overlay
 let queue = null; // gains hors ligne
-let trayInfo = {}; // solde, prochaine session… envoyés par le site
-let quickContext = { ready: false }; // missions en attente, objectifs… envoyés par le site
-let overlayData = {}; // chiffres de la session envoyés par le site
+let trayInfo = {}; // solde, prochaine session… envoyés par la console
+let quickContext = { ready: false }; // missions en attente, objectifs… envoyés par la console
+let overlayData = {}; // chiffres de la session envoyés par la console
 const shortcutOk = { quick: true, overlay: true };
-const pendingQuick = new Map(); // saisies rapides en cours de traitement par le site
+const pendingQuick = new Map(); // saisies rapides en cours de traitement par la console
 let quickSeq = 0;
 const DEV_GAME = !app.isPackaged ? process.env.SARK_FAKE_GAME : null;
 const DEV_OCR = !app.isPackaged ? process.env.SARK_OCR_IMAGE : null;
@@ -105,12 +108,11 @@ app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => app.quit());
 
 // ---------------------------------------------------------------- adresses de confiance
-function isSiteUrl(u) {
-  try { const x = new URL(u); return x.origin === SITE_BASE.origin && x.pathname.startsWith(SITE_BASE.pathname); } catch { return false; }
+function isAppUrl(u) {
+  try { const x = new URL(u); return x.protocol === 'sark:' && x.host === 'app'; } catch { return false; }
 }
-const isOfflineUrl = (u) => typeof u === 'string' && u.split(/[?#]/)[0] === OFFLINE_URL;
-const trustedUrl = (u) => isSiteUrl(u) || isOfflineUrl(u);
-const trustedOrigin = (o) => o === SITE_BASE.origin || String(o).startsWith('file:');
+const trustedUrl = (u) => isAppUrl(u);
+const trustedOrigin = (o) => o === APP_ORIGIN;
 function openOutside(url) {
   if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url).catch(() => {});
 }
@@ -119,8 +121,7 @@ function openOutside(url) {
 async function ready() {
   loadSettings();
   Menu.setApplicationMenu(null);
-  // repartir d'un cache vide à chaque lancement : toujours la dernière version du site
-  await session.defaultSession.clearCache().catch(() => {});
+  protocol.handle('sark', serveUi);
 
   const ALLOWED = new Set(['notifications', 'clipboard-sanitized-write', 'fullscreen']);
   const ses = session.defaultSession;
@@ -130,7 +131,7 @@ async function ready() {
   queue = createQueue(path.join(app.getPath('userData'), 'offline-queue.json'));
   tools = createTools({
     dir: __dirname, settings, saveSettings,
-    getQuickContext: () => ({ ...quickContext, ready: siteReady(), online: net.isOnline(), offline: queue.count() }),
+    getQuickContext: () => ({ ...quickContext, ready: consoleReady(), online: net.isOnline(), offline: queue.count() }),
     getOverlayData: () => ({ ...overlayData, quickKey: settings.quickKey, offline: queue.count(), live: !!game?.state.running, since: overlayData.since || game?.state.since || null }),
   });
   registerIpc();
@@ -153,7 +154,32 @@ async function ready() {
 
 const isActive = () => !!(win && !win.isDestroyed() && win.isVisible() && win.isFocused() && !win.isMinimized());
 const send = (channel, data) => { if (win && !win.isDestroyed()) win.webContents.send(channel, data); };
-const siteReady = () => !!(win && !win.isDestroyed() && isSiteUrl(win.webContents.getURL()) && quickContext.ready);
+const consoleReady = () => !!(win && !win.isDestroyed() && isAppUrl(win.webContents.getURL()) && quickContext.ready);
+
+// ---------------------------------------------------------------- fichiers de l'interface (sark://app/…)
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+};
+async function serveUi(req) {
+  let rel;
+  try {
+    const u = new URL(req.url);
+    if (u.host !== 'app') return new Response('Introuvable', { status: 404 });
+    rel = decodeURIComponent(u.pathname);
+  } catch { return new Response('Adresse invalide', { status: 400 }); }
+  if (!rel || rel === '/') rel = '/index.html';
+  const file = path.normalize(path.join(UI_DIR, rel));
+  // rien en dehors du dossier de l'interface
+  if (!file.startsWith(UI_DIR + path.sep)) return new Response('Interdit', { status: 403 });
+  const type = MIME[path.extname(file).toLowerCase()];
+  if (!type) return new Response('Type de fichier refusé', { status: 403 });
+  try {
+    const body = await fsp.readFile(file);
+    return new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
+  } catch { return new Response('Introuvable', { status: 404 }); }
+}
 
 // ---------------------------------------------------------------- raccourcis clavier globaux (même en jeu)
 function registerShortcuts() {
@@ -202,7 +228,7 @@ function createWindow() {
     title: 'SARK MAGELAN',
     backgroundColor: BG,
     icon: asset(IS_WIN ? 'icon.ico' : 'icon.png'),
-    // barre de titre fondue dans le site : les boutons Windows sont dessinés par-dessus
+    // barre de titre fondue dans la console : les boutons Windows sont dessinés par-dessus
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: BG, symbolColor: SYMBOL, height: TITLEBAR_H },
     webPreferences: {
@@ -240,16 +266,15 @@ function createWindow() {
   });
   win.on('closed', () => { win = null; tools?.destroy(); });
   win.on('focus', () => win?.flashFrame(false));
-  // le site sait si la fenêtre est vraiment devant toi (sinon : notifications Windows)
+  // la console sait si la fenêtre est vraiment devant toi (sinon : notifications Windows)
   const sendFocus = () => send('desk:focus', isActive());
   for (const ev of ['focus', 'blur', 'show', 'hide', 'minimize', 'restore']) win.on(ev, sendFocus);
 
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
   wc.on('will-navigate', (e, url) => { if (!trustedUrl(url)) { e.preventDefault(); openOutside(url); } });
-  wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
-    if (!isMainFrame || code === -3) return; // -3 : navigation annulée, pas une panne
-    showOffline(desc);
+  wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
+    if (isMainFrame && code !== -3) console.error('chargement de la console', code, desc, url); // -3 : navigation annulée
   });
   wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(reload, 1500); });
   wc.on('did-finish-load', () => { wc.setZoomLevel(settings.zoom || 0); sendState(); });
@@ -258,7 +283,7 @@ function createWindow() {
   wc.on('before-input-event', (e, input) => onKey(e, input));
   wc.on('context-menu', (_e, p) => contextMenu(p));
 
-  loadSite();
+  loadApp();
 }
 
 // ---------------------------------------------------------------- écran de démarrage (mise sous tension)
@@ -301,17 +326,13 @@ function showWindow() {
   shownOnce = true;
 }
 
-function loadSite() {
+function loadApp() {
   if (!win) return;
-  // « pragma: no-cache » : toujours la dernière version du site au lancement
-  win.loadURL(SITE_URL, { extraHeaders: 'pragma: no-cache\n' }).catch(() => { /* géré par did-fail-load */ });
-}
-function showOffline(reason) {
-  win?.loadFile(OFFLINE_FILE, { query: { r: String(reason || '') } }).catch(() => {});
+  win.loadURL(APP_URL).catch(() => { /* noté par did-fail-load */ });
 }
 function reload(hard = false) {
   if (!win) return;
-  if (!isSiteUrl(win.webContents.getURL())) return loadSite();
+  if (!isAppUrl(win.webContents.getURL())) return loadApp();
   if (hard) win.webContents.reloadIgnoringCache(); else win.webContents.reload();
 }
 function zoom(step) {
@@ -607,8 +628,8 @@ async function readLog(p, start, end) {
   } finally { await fh?.close().catch(() => {}); }
 }
 
-// ---------------------------------------------------------------- échanges avec le site
-// petites validations des données envoyées par les pages
+// ---------------------------------------------------------------- échanges avec la console
+// petites validations des données envoyées par l'interface
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const hhmm = (v) => (typeof v === 'string' && /^\d\d:\d\d$/.test(v) ? v : null);
@@ -634,7 +655,7 @@ function registerIpc() {
     },
   ));
   handle('desk:badge', (n) => setBadge(n));
-  handle('desk:retry', () => loadSite());
+  handle('desk:retry', () => loadApp());
   handle('desk:update-check', () => checkUpdates(false));
   handle('desk:update-install', () => installUpdate());
   handle('desk:update-download', () => { if (manualUpdate?.url) shell.openExternal(manualUpdate.url); });
@@ -685,7 +706,7 @@ function registerIpc() {
   });
   handle('desk:quick-open', () => tools.openQuick());
   handle('desk:show', (tab) => goto(str(tab, 40) || 'today'));
-  // le site accorde la barre de titre à son thème (hauteur et couleurs des boutons Windows)
+  // la console accorde la barre de titre à son thème (hauteur et couleurs des boutons Windows)
   handle('desk:titlebar', (o) => {
     if (!win || win.isDestroyed() || typeof win.setTitleBarOverlay !== 'function') return false;
     const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
@@ -706,7 +727,7 @@ function registerIpc() {
   handle('offline:list', () => queue.list());
   handle('offline:done', (qids) => { const n = queue.done(qids); sendOffline(); return n; });
 
-  toolHandle('tool:quick-context', () => ({ ...quickContext, ready: siteReady(), online: net.isOnline(), offline: queue.count() }));
+  toolHandle('tool:quick-context', () => ({ ...quickContext, ready: consoleReady(), online: net.isOnline(), offline: queue.count() }));
   toolHandle('tool:close', () => tools.hideQuick());
   toolHandle('tool:overlay-data', () => ({ ...overlayData, quickKey: settings.quickKey, offline: queue.count(), live: !!game?.state.running, since: overlayData.since || game?.state.since || null }));
   toolHandle('tool:overlay-lock', (locked) => { tools.lockOverlay(!!locked); updateTray(); });
@@ -722,8 +743,8 @@ function registerIpc() {
       earned_on: /^\d{4}-\d\d-\d\d$/.test(p?.earned_on || '') ? p.earned_on : null,
       started_at: hhmm(p?.started_at), ended_at: hhmm(p?.ended_at), note: str(p?.note, 140),
     };
-    if (!siteReady()) {
-      // site pas chargé (hors ligne) : on garde le gain, envoyé plus tard
+    if (!consoleReady()) {
+      // console pas prête (pas encore connecté) : on garde le gain, envoyé plus tard
       queue.add({ kind: 'quick', payload });
       sendOffline();
       return { ok: true, offline: true };
@@ -732,7 +753,7 @@ function registerIpc() {
     const result = await new Promise((resolve) => {
       pendingQuick.set(id, resolve);
       send('desk:quick-submit', { id, payload });
-      setTimeout(() => { if (pendingQuick.delete(id)) resolve({ ok: false, error: 'Le site ne répond pas : réessaie' }); }, 20000);
+      setTimeout(() => { if (pendingQuick.delete(id)) resolve({ ok: false, error: 'La console ne répond pas : réessaie' }); }, 20000);
     });
     return result;
   });
@@ -740,12 +761,31 @@ function registerIpc() {
 }
 
 // ---------------------------------------------------------------- mises à jour de l'appli
-const newer = (a, b) => {
-  const pa = String(a).split('.').map(Number);
-  const pb = String(b).split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
-  return false;
-};
+// comparaison de versions, versions de test comprises (1.3.0-beta.1 < 1.3.0-beta.2 < 1.3.0)
+function parseVer(v) {
+  const [core, pre] = String(v || '').replace(/^v/i, '').split('-', 2);
+  return { n: core.split('.').map((x) => parseInt(x, 10) || 0), pre: pre ? pre.split('.') : [] };
+}
+function cmpVer(a, b) {
+  const x = parseVer(a);
+  const y = parseVer(b);
+  for (let i = 0; i < 3; i++) if ((x.n[i] || 0) !== (y.n[i] || 0)) return (x.n[i] || 0) - (y.n[i] || 0);
+  if (!x.pre.length || !y.pre.length) return (x.pre.length ? -1 : 0) + (y.pre.length ? 1 : 0);
+  for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
+    const p = x.pre[i];
+    const q = y.pre[i];
+    if (p === undefined) return -1;
+    if (q === undefined) return 1;
+    const np = /^\d+$/.test(p);
+    const nq = /^\d+$/.test(q);
+    if (np && nq && Number(p) !== Number(q)) return Number(p) - Number(q);
+    if (np !== nq) return np ? -1 : 1;
+    if (p !== q) return p < q ? -1 : 1;
+  }
+  return 0;
+}
+const newer = (a, b) => cmpVer(a, b) > 0;
+const isPrerelease = (v) => /-/.test(String(v || ''));
 function setupUpdates() {
   if (!app.isPackaged) return;
   try { ({ autoUpdater } = require('electron-updater')); } catch (e) { console.error('electron-updater', e); return; }
@@ -773,14 +813,19 @@ async function checkUpdates(fromTray) {
     const v = r?.updateInfo?.version;
     const isNew = !!v && newer(v, app.getVersion());
     manualUpdate = null;
-    tell(isNew ? `Version ${v} trouvée : téléchargement en cours…` : `L'appli est à jour (${app.getVersion()}). Les nouveautés du site arrivent sans mise à jour.`);
+    tell(isNew ? `Version ${v} trouvée : téléchargement en cours…` : `L'appli est à jour (${app.getVersion()}).`);
     return { ok: true, version: v || app.getVersion(), available: isNew, downloading };
   } catch (e) {
     lastUpdateError = String(e?.message || e).split('\n')[0].slice(0, 200);
     // plan B : on demande directement à GitHub s'il y a une version plus récente
+    // (versions de test comprises si l'appli installée en est une)
     try {
-      const res = await net.fetch('https://api.github.com/repos/Kulo220/SARKMAGELAN/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
-      const j = await res.json();
+      const beta = isPrerelease(app.getVersion());
+      const res = await net.fetch(`https://api.github.com/repos/Kulo220/SARKMAGELAN/releases${beta ? '?per_page=15' : '/latest'}`, { headers: { Accept: 'application/vnd.github+json' } });
+      const raw = await res.json();
+      const j = beta
+        ? (Array.isArray(raw) ? raw : []).filter((r) => !r.draft).sort((p, q) => cmpVer(q.tag_name, p.tag_name))[0] || {}
+        : raw;
       const v = String(j.tag_name || '').replace(/^v/i, '');
       const exe = (j.assets || []).find((a) => /\.exe$/i.test(a.name));
       if (v && exe && newer(v, app.getVersion())) {
