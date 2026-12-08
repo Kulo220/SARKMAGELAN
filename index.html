@@ -16,13 +16,18 @@
       document.write('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         + '<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">');
     } else {
+      // mode clair / sombre choisi (sombre par défaut), appliqué avant l'affichage : pas d'éclair blanc
+      var mode = 'dark';
+      try { if (localStorage.getItem('sark-site-theme') === 'light') mode = 'light'; } catch (e) { /* navigation privée */ }
+      document.documentElement.dataset.theme = mode;
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', mode === 'light' ? '#1d1e20' : '#0a0b0c');
       document.write(['archivo-latin', 'big-shoulders-stencil-latin', 'big-shoulders-latin']
         .map((f) => '<link rel="preload" href="fonts/' + f + '.woff2" as="font" type="font/woff2" crossorigin>').join(''));
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=202612081510">
-  <link rel="stylesheet" href="app-theme.css?v=202612081510">
-  <link rel="stylesheet" href="site-theme.css?v=202612081510">
+  <link rel="stylesheet" href="style.css?v=202612081528">
+  <link rel="stylesheet" href="app-theme.css?v=202612081528">
+  <link rel="stylesheet" href="site-theme.css?v=202612081528">
 </head>
 <body>
   <!-- barre de titre de l'appli Windows (cachée dans un navigateur) -->
@@ -58,6 +63,10 @@
       <div class="brand"><img class="logo-sm-img logo-desk" src="logo.svg" alt="" width="28" height="28"><img class="logo-sm-img logo-site" src="logo-atelier.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
       <div class="user">
         <button type="button" id="ingame-btn" class="ingame-btn" title="Indiquer que je suis connecté en jeu"><span class="ig-dot"></span><span class="ig-text">Hors jeu</span></button>
+        <button type="button" id="theme-btn" class="theme-btn" aria-label="Mode sombre" aria-pressed="true" title="Passer en mode clair">
+          <svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+        </button>
         <button type="button" id="bell-btn" class="bell-btn" title="Notifications">🔔<span class="tab-badge" id="bell-count" hidden></span></button>
         <button id="me-btn" class="link me-btn" title="Mon profil"></button>
         <button id="logout-btn" class="btn btn-ghost btn-sm" title="Déconnexion"><span class="lo-icon" aria-hidden="true">⏻</span><span class="lo-text">Déconnexion</span></button>
@@ -1019,6 +1028,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612081510"></script>
+  <script type="module" src="app.js?v=202612081528"></script>
 </body>
 </html>

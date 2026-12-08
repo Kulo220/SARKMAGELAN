@@ -38,10 +38,8 @@ const GROUPS = [
 const OTHER = { id: 'other', label: 'Autres', icon: '📦' };
 const groupOf = (type) => GROUPS.find((g) => g.test(type)) || OTHER;
 
-// couleurs de rareté : appli Windows 1.2 (fond sombre) / site (thème clair, lisibles en texte : contraste ≥ 4,5:1)
-const RARITY_COLORS = document.documentElement.classList.contains('desktop')
-  ? { Common: '#c9d6e3', Uncommon: '#3ddc97', Rare: '#39c6ff', Epic: '#b98cff', Legendary: '#ffb547' }
-  : { Common: '#5b5f66', Uncommon: '#136b48', Rare: '#1f5ba0', Epic: '#5247c4', Legendary: '#8a5200' };
+// couleurs de rareté dans le thème (--rar-*) : appli Windows 1.2 / site clair / site sombre, lisibles en texte
+const RARITY_COLORS = { Common: 'var(--rar-common)', Uncommon: 'var(--rar-uncommon)', Rare: 'var(--rar-rare)', Epic: 'var(--rar-epic)', Legendary: 'var(--rar-legendary)' };
 const GRADE_LABEL = { 1: 'A', 2: 'B', 3: 'C', 4: 'D', A: 'A', B: 'B', C: 'C', D: 'D' };
 
 const st = {
@@ -173,7 +171,7 @@ function card(i) {
           <span class="chip">${esc(i.typeLabel)}</span>
           ${i.subType ? `<span class="chip">${esc(i.subType)}</span>` : ''}
           ${i.grade && i.grade !== 'A' || i.klass ? `<span class="chip">${i.klass ? esc(i.klass) + ' ' : ''}${i.grade ? 'Grade ' + esc(i.grade) : ''}</span>` : ''}
-          ${rc ? `<span class="chip" style="color:${rc};border-color:${rc}55">${esc(i.rarity)}</span>` : ''}
+          ${rc ? `<span class="chip" style="color:${rc};border-color:color-mix(in srgb, ${rc} 33%, transparent)">${esc(i.rarity)}</span>` : ''}
         </div>
         ${i.desc ? `<p class="eq-desc-short">${esc(i.desc)}</p>` : ''}
         ${Number.isFinite(i.price) ? `<div class="ship-card-price">${fmt(i.price)} <small>aUEC</small></div>` : ''}

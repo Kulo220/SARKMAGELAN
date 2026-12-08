@@ -1,23 +1,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081510';
-import * as adminMod from './admin.js?v=202612081510';
-import * as sessionsMod from './sessions.js?v=202612081510';
-import * as statsMod from './stats.js?v=202612081510';
-import * as tradeMod from './trade.js?v=202612081510';
-import * as appshellMod from './appshell.js?v=202612081510';
-import * as deskappMod from './deskapp.js?v=202612081510';
-import * as tipsMod from './tips.js?v=202612081510';
-import * as piesMod from './piecharts.js?v=202612081510';
-import * as desktopMod from './desktop.js?v=202612081510';
-import * as patchMod from './patchnotes.js?v=202612081510';
-import * as notifyMod from './notify.js?v=202612081510';
-import * as profilesMod from './profiles.js?v=202612081510';
-import * as treasuryMod from './treasury.js?v=202612081510';
-import * as payoutMod from './payout.js?v=202612081510';
-import * as logsyncMod from './logsync.js?v=202612081510';
-import { openEquipment } from './equipment.js?v=202612081510';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081510';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081510';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081528';
+import * as adminMod from './admin.js?v=202612081528';
+import * as sessionsMod from './sessions.js?v=202612081528';
+import * as statsMod from './stats.js?v=202612081528';
+import * as tradeMod from './trade.js?v=202612081528';
+import * as appshellMod from './appshell.js?v=202612081528';
+import * as deskappMod from './deskapp.js?v=202612081528';
+import * as tipsMod from './tips.js?v=202612081528';
+import * as piesMod from './piecharts.js?v=202612081528';
+import * as desktopMod from './desktop.js?v=202612081528';
+import * as patchMod from './patchnotes.js?v=202612081528';
+import * as notifyMod from './notify.js?v=202612081528';
+import * as profilesMod from './profiles.js?v=202612081528';
+import * as treasuryMod from './treasury.js?v=202612081528';
+import * as payoutMod from './payout.js?v=202612081528';
+import * as logsyncMod from './logsync.js?v=202612081528';
+import { openEquipment } from './equipment.js?v=202612081528';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081528';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081528';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -83,11 +83,9 @@ const SPECIALTIES = [
   { id: 'Missions', label: 'Missions', icon: '📜', color: '#b98cff' },
   { id: 'Récupération / Loot', label: 'Récupération', icon: '🧰', color: '#c9d6e3' },
 ];
-// site (thème clair « atelier ») : mêmes familles de teintes, foncées pour le fond clair ;
-// palette validée daltonisme / contraste, identique à celle des camemberts (même ordre)
-if (!document.documentElement.classList.contains('desktop')) {
-  ['#17845a', '#2369b5', '#9a7a00', '#b5203a', '#5f55d8', '#b44a95'].forEach((col, i) => { SPECIALTIES[i].color = col; });
-}
+// couleurs réelles dans le thème (--spec-0 … --spec-5) : celles ci-dessus dans l'appli 1.2 ; sur le site,
+// la palette validée daltonisme / contraste du mode clair ou sombre, identique à celle des camemberts (même ordre)
+SPECIALTIES.forEach((s, i) => { s.color = `var(--spec-${i})`; });
 // seuils = aUEC gagnés au total dans les tâches de ce secteur
 const LEVELS = [
   { n: 1, name: 'Recrue', min: 0 },
@@ -211,6 +209,27 @@ $('#login-form').addEventListener('submit', async (e) => {
 });
 
 $('#logout-btn').addEventListener('click', () => sb.auth.signOut());
+
+// ---------------------------------------------------------------- mode clair / sombre du site (l'appli Windows garde son thème)
+// Le choix est appliqué avant l'affichage par le petit script en tête de index.html (sombre par défaut).
+const THEME_KEY = 'sark-site-theme';
+const THEME_CHASSIS = { light: '#1d1e20', dark: '#0a0b0c' }; // couleur de la barre du navigateur sur mobile
+function syncThemeBtn() {
+  const dark = document.documentElement.dataset.theme !== 'light';
+  const b = $('#theme-btn');
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(dark));
+  b.title = dark ? 'Passer en mode clair' : 'Passer en mode sombre';
+}
+function setSiteTheme(mode) {
+  document.documentElement.dataset.theme = mode;
+  try { localStorage.setItem(THEME_KEY, mode); } catch { /* navigation privée */ }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_CHASSIS[mode]);
+  syncThemeBtn();
+  document.dispatchEvent(new CustomEvent('sark-theme', { detail: mode })); // graphiques et camemberts se redessinent
+}
+$('#theme-btn')?.addEventListener('click', () => setSiteTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
+syncThemeBtn();
 
 // ---------------------------------------------------------------- profil
 const me = () => state.profiles.find((p) => p.id === state.user?.id) || {};

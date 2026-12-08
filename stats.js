@@ -1,16 +1,21 @@
 // =====================================================================
 //  Page Statistiques : graphiques SVG (barres), indicateurs, saisons passées
-//  Appli Windows 1.2 (fond sombre) : barres #2aa9e6, validées sur la surface sombre (contraste ≥ 3:1).
-//  Site (thème clair « atelier ») : barres graphite (12:1 sur le papier), survol jaune cerclé de graphite.
+//  Couleurs lues dans le thème au moment du dessin (variables --chart-* de style.css / site-theme.css) :
+//  appli Windows 1.2 = barres #2aa9e6 sur fond sombre ; site = barres graphite (clair) ou gris clair (sombre),
+//  survol jaune. Toutes validées contraste ≥ 3:1 sur leur surface. Le mode clair / sombre redessine.
 // =====================================================================
 let c;
-const DESK = document.documentElement.classList.contains('desktop');
-const BAR = DESK ? '#2aa9e6' : '#2f3236';
-const BAR_HOVER = DESK ? '#5cc3f0' : '#f2c200';
-const INK = DESK ? '#dbe7f3' : '#1d1e20';
-const INK2 = DESK ? '#8a9db3' : '#505357';
-const GRID = DESK ? 'rgba(110, 200, 255, 0.10)' : 'rgba(29, 30, 32, 0.10)';
-const BASE = DESK ? 'rgba(110, 200, 255, 0.28)' : 'rgba(29, 30, 32, 0.45)';
+let BAR, BAR_HOVER, INK, INK2, GRID, BASE;
+function readInk() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, def) => cs.getPropertyValue(name).trim() || def;
+  BAR = v('--chart-bar', '#2aa9e6');
+  BAR_HOVER = v('--chart-bar-hover', '#5cc3f0');
+  INK = v('--chart-ink', '#dbe7f3');
+  INK2 = v('--chart-ink2', '#8a9db3');
+  GRID = v('--chart-grid', 'rgba(110, 200, 255, 0.10)');
+  BASE = v('--chart-base', 'rgba(110, 200, 255, 0.28)');
+}
 const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 const tables = {}; // vue tableau de chaque graphique
 
@@ -20,6 +25,7 @@ export function init(ctx) {
   ['#st-period', '#st-player', '#st-personal'].forEach((s) => $(s).addEventListener('change', render));
   let t;
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (!$('#tab-stats').hidden) render(); }, 200); });
+  document.addEventListener('sark-theme', () => { if (!$('#tab-stats').hidden) render(); });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-table-toggle]');
     if (b) toggleTable(b.dataset.tableToggle);
@@ -43,6 +49,7 @@ const mondayIso = (iso) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.
 // ---------------------------------------------------------------- rendu
 export function render() {
   if (!c?.state.user) return;
+  readInk();
   const { $, state, esc, fmt, fmtShort } = c;
   const sel = $('#st-player');
   const cur = sel.value || 'all';

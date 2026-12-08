@@ -23,7 +23,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 |---|---|
 | `index.html` | Page unique du site |
 | `style.css` | Mise en page et composants (couleurs en variables) |
-| `site-theme.css`, `logo-atelier.svg`, `fonts/` (Archivo, Big Shoulders) | Thème « atelier » du site dans un navigateur : tôle alu, graphite, jaune sécurité, titres au pochoir. Sans effet dans l'appli Windows |
+| `site-theme.css`, `logo-atelier.svg`, `fonts/` (Archivo, Big Shoulders) | Thème « atelier » du site dans un navigateur : graphite, jaune sécurité, titres au pochoir, en mode sombre (par défaut) ou clair (bouton soleil / lune, mémorisé sur l'appareil). Sans effet dans l'appli Windows |
 | `app.js` | Connexion, état, temps réel, navigation, accueil, objectifs, calendrier, profil, flotte, chat |
 | `admin.js` | Page Admin : comptes, sauvegardes, saisons |
 | `sessions.js` | Sessions planifiées et rappels |

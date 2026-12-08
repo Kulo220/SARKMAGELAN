@@ -6,17 +6,18 @@
 let c;
 const VIEW_KEY = 'sark-home-view';
 const PERIOD_KEY = 'sark-pies-period';
-// palettes catégorielles, toujours dans cet ordre ; validées daltonisme / contraste sur leur surface :
-// appli Windows 1.2 = fond sombre ; site = thème clair « atelier » (papier #f7f7f2), même ordre que les spécialités
-const DESK = document.documentElement.classList.contains('desktop');
-const PALETTE = DESK
-  ? ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23']
-  : ['#17845a', '#2369b5', '#9a7a00', '#b5203a', '#5f55d8', '#b44a95'];
-const OTHER = DESK ? '#5b6b7f' : '#7b7e83';
-// destination de l'argent (3 parts, toutes voisines) : groupe / cagnotte / perso
-const DEST = DESK
-  ? { goal: PALETTE[0], pot: PALETTE[1], perso: PALETTE[2] }
-  : { goal: '#2a72a6', pot: '#a05e0c', perso: '#7448cf' };
+// palettes catégorielles, toujours dans cet ordre, lues dans le thème au moment du dessin (--pal-*, --dest-*) :
+// appli Windows 1.2 = fond sombre ; site = mode clair ou sombre « atelier », même ordre que les spécialités.
+// Chacune est validée daltonisme / contraste sur sa surface.
+let PALETTE, OTHER, DEST;
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, def) => cs.getPropertyValue(name).trim() || def;
+  PALETTE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'].map((def, i) => v(`--pal-${i}`, def));
+  OTHER = v('--pal-other', '#5b6b7f');
+  // destination de l'argent (3 parts, toutes voisines) : groupe / cagnotte / perso
+  DEST = { goal: v('--dest-goal', PALETTE[0]), pot: v('--dest-pot', PALETTE[1]), perso: v('--dest-perso', PALETTE[2]) };
+}
 const PERIODS = [['today', 'Jour'], ['week', '7 jours'], ['month', 'Mois'], ['all', 'Saison']];
 const ui = { view: 'tiles', period: 'all', hover: {} };
 
@@ -52,6 +53,7 @@ export function init(ctx) {
   card.addEventListener('mouseout', (e) => hover(e, false));
   card.addEventListener('focusin', (e) => hover(e, true));
   card.addEventListener('focusout', (e) => hover(e, false));
+  document.addEventListener('sark-theme', render);
 }
 
 function startOf(period) {
@@ -130,6 +132,7 @@ export function render() {
   const card = c.$('#home-pies');
   card.hidden = !pies;
   if (!pies) return;
+  readColors();
 
   const { fmt, pseudo, SPECIALTIES, state } = c;
   const from = startOf(ui.period);

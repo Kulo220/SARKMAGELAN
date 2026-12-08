@@ -21,6 +21,13 @@
   --scroll-thumb: #16304d; --scroll-thumb-2: #1b3a5c; --scroll-thumb-hi: #1f4670;
   --accent-deep: #1a8fd0; --accent-mid: #1aa6e0; --gold: #ffd34d; --gold-deep: #d79a1e; --ok-deep: #1fae74;
   --violet: #b98cff; --violet-2: #c9a6ff; --on-gold: #1a1300; --strong: #fff;
+  /* couleurs de données (lues par les scripts au dessin) : valeurs de l'appli 1.2, validées sur fond sombre */
+  --chart-bar: #2aa9e6; --chart-bar-hover: #5cc3f0; --chart-ink: #dbe7f3; --chart-ink2: #8a9db3;
+  --chart-grid: rgba(110, 200, 255, 0.10); --chart-base: rgba(110, 200, 255, 0.28);
+  --pal-0: #338ced; --pal-1: #e76624; --pal-2: #00a888; --pal-3: #d28e05; --pal-4: #e24d8b; --pal-5: #0aac23; --pal-other: #5b6b7f;
+  --dest-goal: #338ced; --dest-pot: #e76624; --dest-perso: #00a888;
+  --spec-0: #3ddc97; --spec-1: #39c6ff; --spec-2: #ffb547; --spec-3: #ff5d6c; --spec-4: #b98cff; --spec-5: #c9d6e3;
+  --rar-common: #c9d6e3; --rar-uncommon: #3ddc97; --rar-rare: #39c6ff; --rar-epic: #b98cff; --rar-legendary: #ffb547;
 }
 
 * { box-sizing: border-box; }
