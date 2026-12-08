@@ -1,6 +1,6 @@
 # SARK MAGELAN — application Windows
 
-Application de bureau (Electron) de l'orga, avec **sa propre interface** (« console de bord »). Depuis la **1.3** (en test), elle ne charge plus le site : son interface (dossier `ui/`) parle directement à la base de l'orga. Elle ajoute ce qu'un navigateur ne sait pas faire :
+Application de bureau (Electron) de l'orga, avec **sa propre interface** (« console de bord »). Depuis la **1.3**, elle ne charge plus le site : son interface (dossier `ui/`) parle directement à la base de l'orga. Elle ajoute ce qu'un navigateur ne sait pas faire :
 
 - **Synchro du jeu automatique** : l'appli trouve `Game.log` toute seule (dossiers d'installation courants sur tous les disques, journal du lanceur RSI), même dans `Program Files`. Plus besoin de `sark-synchro-jeu.bat`.
 - **Notifications Windows** et pastille sur l'icône de la barre des tâches.
