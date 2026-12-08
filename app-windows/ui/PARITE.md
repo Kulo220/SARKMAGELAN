@@ -34,3 +34,4 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Connexion hors ligne (mot de passe vérifié sur ce PC) et tableau de bord sans réseau | — (page web) | ✅ | beta.3 |
 | Toutes les actions gardées si la base est injoignable, envoyées dans l'ordre au retour | — | ✅ | beta.3 |
 | Copie complète de la base sur le PC (à chaque lancement, au moins une fois par jour) | — | ✅ | beta.3 |
+| Thème « verre » clair / sombre, menu latéral flottant repliable avec sous-menus | — (style propre à l'appli) | ✅ | beta.5 |

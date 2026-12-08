@@ -27,7 +27,7 @@ Les fonctions restent celles du site (mêmes données, mises à jour en même te
 
 L'interface est une application à part entière dans `ui/`, servie par l'appli sous l'adresse `sark://app/` (protocole propre à l'appli, fichiers locaux, politique de sécurité stricte : seules la base de l'orga et quelques API publiques sont joignables).
 
-- `ui/index.html`, `ui/css/console.css` : page et thème « console de bord »
+- `ui/index.html`, `ui/css/console.css` + `ui/css/glass.css` : page et thème « verre » (clair ou sombre, police Inter embarquée), menu latéral flottant repliable
 - `ui/js/lib/` : accès à la base et connexion hors ligne (`db.js`, copie locale `cache.js`), boîte d'envoi des actions (`outbox.js`), règles de l'orga (`rules.js`), enregistrement des gains (`gains.js`), synchro du jeu (`logsync.js`), fonctions de l'appli Windows (`desk.js`)
 - `ui/js/ui/`, `ui/js/pages/` : cadre (barre, rail, palette Ctrl+K) et pages
 - `ui/vendor/` : bibliothèques embarquées (Preact, htm, signaux, supabase-js ; versions dans `VERSIONS.txt`)

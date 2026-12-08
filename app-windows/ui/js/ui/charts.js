@@ -3,13 +3,21 @@
 import { useState } from 'preact/hooks';
 import { html } from '../lib/html.js';
 import { fmt, fmtShort } from '../lib/util.js';
+import { theme } from '../lib/store.js';
 
-// couleurs des graphiques (version « fond sombre » des couleurs de secteurs du site)
-export const ACT_COLORS = {
+// couleurs des graphiques, une version par thème (contraste et daltonisme vérifiés sur chaque fond)
+const ACT_DARK = {
   Salvage: '#2bb57c', Minage: '#2a9fd6', 'Cargo / Commerce': '#cf8c22', Primes: '#e5525f',
   Missions: '#9a6fe6', 'Récupération / Loot': '#d4689a', Autre: '#6b7385',
 };
-export const C = { group: '#4a9cd0', perso: '#d38c25', pot: '#9a6fe6' };
+const ACT_LIGHT = {
+  Salvage: '#17845a', Minage: '#2369b5', 'Cargo / Commerce': '#9a7a00', Primes: '#b5203a',
+  Missions: '#5f55d8', 'Récupération / Loot': '#b44a95', Autre: '#6b6560',
+};
+const C_DARK = { group: '#4a9cd0', perso: '#d38c25', pot: '#9a6fe6', ring: '#121824' };
+const C_LIGHT = { group: '#2a72a6', perso: '#a05e0c', pot: '#7448cf', ring: '#efe8e0' };
+export const actColor = (a) => (theme.value === 'light' ? ACT_LIGHT : ACT_DARK)[a];
+export const chartColors = () => (theme.value === 'light' ? C_LIGHT : C_DARK);
 
 function niceMax(m) {
   const p = 10 ** Math.floor(Math.log10(m));
@@ -50,7 +58,7 @@ export function LineChart({ labels, series, height = 230, label, tip }) {
         ${labels.map((l, i) => (i % every === 0 || i === labels.length - 1 ? html`<text key=${i} class="ax" x=${x(i)} y=${H - 8} text-anchor="middle">${l}</text>` : null))}
         ${hi != null ? html`<line class="cross" x1=${x(hi)} x2=${x(hi)} y1=${pt} y2=${H - pb} />` : null}
         ${series.map((s) => html`<path key=${s.name} d=${path(s.values)} fill="none" stroke=${s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=${s.dash ? '5 5' : null} />`)}
-        ${hi != null ? series.map((s) => (s.values[hi] != null ? html`<circle key=${s.name} cx=${x(hi)} cy=${y(s.values[hi])} r="4.5" fill=${s.color} stroke="#121824" stroke-width="2" />` : null)) : null}
+        ${hi != null ? series.map((s) => (s.values[hi] != null ? html`<circle key=${s.name} cx=${x(hi)} cy=${y(s.values[hi])} r="4.5" fill=${s.color} stroke=${chartColors().ring} stroke-width="2" />` : null)) : null}
         ${labels.map((_, i) => html`<rect key=${i} x=${x(i) - step / 2} y=${pt} width=${Math.max(step, 8)} height=${H - pt - pb} fill="transparent" onMouseEnter=${() => setHi(i)} />`)}
       </svg>
       ${hi != null ? html`<div class=${`chart-tip ${hi > labels.length / 2 ? 'left' : ''}`} style=${`left:${(x(hi) / W) * 100}%`}>

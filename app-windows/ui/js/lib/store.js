@@ -6,6 +6,12 @@ export const authReady = signal(false); // la session a été vérifiée au dém
 export const loaded = signal(false); // premières données reçues
 export const online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
 export const route = signal('bridge');
+// thème de la console : « sombre » (verre bleu nuit) ou « clair » (verre sable)
+export const theme = signal((() => { try { return localStorage.getItem('sark-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } })());
+export function setTheme(t) {
+  theme.value = t === 'light' ? 'light' : 'dark';
+  try { localStorage.setItem('sark-theme', theme.value); } catch { /* indisponible */ }
+}
 export const lastSync = signal(0); // dernier chargement complet réussi (ms)
 export const fresh = signal(false); // données reçues du réseau depuis le lancement (sinon : copie locale)
 export const syncError = signal('');

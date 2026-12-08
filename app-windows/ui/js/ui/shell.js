@@ -4,16 +4,16 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { useSignal } from '@preact/signals';
 import { html } from '../lib/html.js';
 import {
-  route, user, me, unread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab, offlineSession,
+  route, user, me, unread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab, offlineSession, theme, setTheme,
 } from '../lib/store.js';
 import { signOut, loadAll, reconnect, canReconnect } from '../lib/db.js';
 import { pendingOps, flushing } from '../lib/outbox.js';
 import { bridge } from '../lib/bridge.js';
 import { prefs, game, offlineCount, openQuick, toggleOverlay, launchGame } from '../lib/desk.js';
 import { sync } from '../lib/logsync.js';
-import { myPendingDonations, myPendingVotes, unansweredEvents } from '../lib/rules.js';
+import { myPendingDonations, myPendingVotes, unansweredEvents, mainGrade } from '../lib/rules.js';
 import { norm, keyLabel, store, fmt, parseAmount } from '../lib/util.js';
-import { Icon, Grade } from './kit.js';
+import { Icon } from './kit.js';
 import { NAV, pageById } from '../pages/index.js';
 
 const go = (id) => { route.value = id; };
@@ -29,7 +29,7 @@ function StatusPill() {
   if (!text) return null;
   return html`<button type="button" class=${`pill ${cls}`} onClick=${() => go('journal')} title="Ouvrir le journal de bord">${text}</button>`;
 }
-export function Bar({ title, onSearch }) {
+export function Bar({ title }) {
   const p = prefs.value;
   const n = unread.value;
   return html`<header class="bar">
@@ -37,9 +37,6 @@ export function Bar({ title, onSearch }) {
     <span class="bar-sep" aria-hidden="true"></span>
     <h1 class="bar-title">${title}</h1>
     <span class="bar-fill"></span>
-    <button type="button" class="bar-search" onClick=${onSearch} title="Aller à une page ou lancer une action (Ctrl+K)">
-      <${Icon} name="search" size=${16} /><span>Aller à une page ou une action</span><kbd>Ctrl K</kbd>
-    </button>
     ${bridge ? html`<div class="bar-actions">
       <button type="button" class="bar-ic" onClick=${openQuick} title=${`Noter un gain${p.quickKey ? ` (${keyLabel(p.quickKey)})` : ''}`}><${Icon} name="pencil" size=${18} /></button>
       <button type="button" class="bar-ic" onClick=${toggleOverlay} aria-pressed=${!!p.overlayVisible} title=${`Overlay en jeu${p.overlayKey ? ` (${keyLabel(p.overlayKey)})` : ''}`}><${Icon} name="layers" size=${18} /></button>
@@ -51,15 +48,14 @@ export function Bar({ title, onSearch }) {
       <button type="button" class="bar-ic" onClick=${() => go('notifications')} title=${n ? `${n} notification${n > 1 ? 's' : ''} non lue${n > 1 ? 's' : ''}` : 'Notifications'}>
         <${Icon} name="bell" size=${18} />${n ? html`<span class="badge">${n > 99 ? '99+' : n}</span>` : null}
       </button>
-      <button type="button" class="bar-me" onClick=${() => go('settings')} title="Mon compte et l'appli">${me.value.pseudo || '…'}<${Grade} id=${user.value?.id} /></button>
-      <button type="button" class="bar-ic" title="Se déconnecter" onClick=${async () => { if (await ask({ title: 'Se déconnecter ?', text: 'Il faudra entrer à nouveau ton pseudo et ton mot de passe.', ok: 'Se déconnecter' })) signOut(); }}><${Icon} name="power" size=${17} /></button>
     </div>
   </header>`;
 }
 /** barre réduite de l'écran de connexion (garde la place des boutons Windows) */
 export const LoginBar = () => html`<header class="bar"><div class="bar-brand"><img src="assets/logo.svg" alt="" /><span>SARK MAGELAN</span></div><span class="bar-fill"></span></header>`;
 
-// ---------------------------------------------------------------- rail de navigation
+// ---------------------------------------------------------------- menu latéral : panneau de verre repliable,
+// sous-menus flottants, repère rouge sur l'élément survolé, thème clair / sombre, carte du profil
 function badgeFor(id) {
   if (id === 'notifications') return unread.value;
   if (id === 'home') return myPendingDonations().length;
@@ -67,44 +63,116 @@ function badgeFor(id) {
   if (id === 'sessions') return unansweredEvents();
   return 0;
 }
-function NavItem({ item, sub = false }) {
-  const n = badgeFor(item.id);
-  const on = route.value === item.id;
-  return html`<button type="button" class=${`nav ${on ? 'on' : ''} ${sub ? 'sub' : ''}`} aria-current=${on ? 'page' : null} onClick=${() => go(item.id)} title=${item.label}>
-    <span class="nav-ic"><${Icon} name=${item.icon} size=${sub ? 17 : 20} /></span>
-    <span class="nav-l">${item.label}</span>
-    ${item.soon ? html`<span class="nav-soon" title="Arrive dans une prochaine version de test">bientôt</span>` : null}
-    ${n ? html`<span class="badge">${n > 99 ? '99+' : n}</span>` : null}
-  </button>`;
-}
-export function Rail() {
-  const [pinned, setPinned] = useState(() => store.raw('sark-rail-pinned') === '1');
-  const [open, setOpen] = useState(() => store.get('sark-rail-groups', { orga: false, tools: false }));
-  useEffect(() => { document.documentElement.classList.toggle('rail-pinned', pinned); store.setRaw('sark-rail-pinned', pinned ? '1' : '0'); }, [pinned]);
-  const toggle = (g) => { const next = { ...open, [g]: !open[g] }; setOpen(next); store.set('sark-rail-groups', next); };
+const GROUP_TONE = { orga: 'green', tools: 'blue' };
+const ROLE = { admin: 'Admin', officer: 'Officier' };
+export function Rail({ onSearch }) {
+  const [open, setOpen] = useState(() => store.raw('sark-sb-open', '1') !== '0');
+  const [fly, setFly] = useState(null); // { kind: 'tip' | 'group', top, label, n, group }
+  const [mark, setMark] = useState(null); // position du repère rouge
+  const sbRef = useRef(null);
+  const timer = useRef(0);
   const cur = route.value;
-  return html`<nav class="rail" aria-label="Pages">
-    <div class="rail-list">
-      ${NAV.map((it) => {
-        if (it.officer && !isOfficer.value) return null;
-        if (!it.group) return html`<${NavItem} key=${it.id} item=${it} />`;
-        const active = it.items.some((x) => x.id === cur);
-        const isOpen = open[it.group] || active;
-        return html`<div class=${`nav-group ${active ? 'active' : ''}`} key=${it.group}>
-          <button type="button" class="nav" aria-expanded=${isOpen} onClick=${() => toggle(it.group)} title=${it.label}>
-            <span class="nav-ic"><${Icon} name=${it.icon} /></span><span class="nav-l">${it.label}</span>
-            <span class="nav-chev"><${Icon} name="chevron" size=${14} /></span>
-          </button>
-          ${isOpen ? html`<div class="nav-sub">${it.items.map((x) => html`<${NavItem} key=${x.id} item=${x} sub />`)}</div>` : null}
-        </div>`;
-      })}
-    </div>
-    <div class="rail-foot">
-      <${NavItem} item=${pageById('settings')} />
-      <button type="button" class="nav pin" aria-pressed=${pinned} onClick=${() => setPinned(!pinned)} title="Garder le menu ouvert">
-        <span class="nav-ic"><${Icon} name="pin" /></span><span class="nav-l">Garder le menu ouvert</span>
+  useEffect(() => { document.documentElement.classList.toggle('sb-closed', !open); store.setRaw('sark-sb-open', open ? '1' : '0'); setFly(null); }, [open]);
+  const posOf = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = sbRef.current.getBoundingClientRect();
+    return { top: r.top - s.top, h: r.height, max: s.height };
+  };
+  const markActive = () => {
+    const el = sbRef.current?.querySelector('.sb-item.on');
+    if (!el) { setMark(null); return; }
+    const p = posOf(el);
+    setMark(p.top + p.h / 2);
+  };
+  useEffect(() => { const t = setTimeout(markActive, 30); return () => clearTimeout(t); }, [cur, open]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && fly) { setFly(null); markActive(); } };
+    window.addEventListener('resize', markActive);
+    document.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('resize', markActive); document.removeEventListener('keydown', onKey); };
+  });
+  const hold = () => clearTimeout(timer.current);
+  const leave = () => { clearTimeout(timer.current); timer.current = setTimeout(() => { setFly(null); markActive(); }, 200); };
+  const show = (e, label, n = 0, group = null) => {
+    hold();
+    const p = posOf(e.currentTarget);
+    setMark(p.top + p.h / 2);
+    if (group) {
+      const h = 52 + group.items.length * 38;
+      setFly({ kind: 'group', group, top: Math.max(8, Math.min(p.top - 8, p.max - h - 8)) });
+    } else if (!open) setFly({ kind: 'tip', label, n, top: p.top + p.h / 2 });
+    else setFly(null);
+  };
+  const pick = (id) => { setFly(null); go(id); };
+  // fonction (pas un composant) : les boutons ne sont pas recréés à chaque survol
+  const item = (it) => {
+    const n = badgeFor(it.id);
+    const on = cur === it.id;
+    return html`<button type="button" key=${it.id} class=${`sb-item ${on ? 'on' : ''}`} aria-current=${on ? 'page' : null} title=${it.label}
+      onMouseEnter=${(e) => show(e, it.title || it.label, n)} onMouseLeave=${leave} onFocus=${(e) => show(e, it.title || it.label, n)} onBlur=${leave} onClick=${() => pick(it.id)}>
+      <span class="sb-ic"><${Icon} name=${it.icon} size=${18} /></span><span class="sb-l">${it.label}</span>
+      ${n ? html`<span class="badge">${n > 99 ? '99+' : n}</span>` : null}
+    </button>`;
+  };
+  const main = NAV.filter((x) => !x.group && !x.officer);
+  const groups = NAV.filter((x) => x.group);
+  const extra = [pageById('settings'), ...NAV.filter((x) => x.officer && isOfficer.value)];
+  const p = me.value;
+  const g = mainGrade(user.value?.id);
+  const isLight = theme.value === 'light';
+  return html`<nav class="rail sb" ref=${sbRef} aria-label="Pages">
+    <div class="sb-head">
+      <span class="sb-logo"><img src="assets/logo.svg" alt="" /></span>
+      <span class="sb-name">SARK MAGELAN</span>
+      <button type="button" class="sb-toggle" aria-expanded=${open} title=${open ? 'Replier le menu' : 'Déplier le menu'} onClick=${() => setOpen(!open)}>
+        <${Icon} name="chevron" size=${14} class=${open ? 'flip' : ''} />
       </button>
     </div>
+    <button type="button" class="sb-search" onClick=${onSearch} onMouseEnter=${(e) => show(e, 'Rechercher · Ctrl K')} onMouseLeave=${leave} title="Aller à une page ou une action (Ctrl+K)">
+      <${Icon} name="search" size=${16} /><span class="sb-l">Rechercher…</span><kbd class="sb-l">Ctrl K</kbd>
+    </button>
+    <div class="sb-scroll" onScroll=${() => { setFly(null); markActive(); }}>
+      <p class="sb-label">Menu</p>
+      ${main.map(item)}
+      <hr class="sb-sep" />
+      ${extra.map(item)}
+      <p class="sb-label">Groupes</p>
+      ${groups.map((gr) => {
+        const active = gr.items.some((x) => x.id === cur);
+        const isOpen = fly?.kind === 'group' && fly.group.group === gr.group;
+        return html`<button type="button" key=${gr.group} class=${`sb-item sb-group ${active ? 'on' : ''} ${isOpen ? 'hover' : ''}`} aria-haspopup="menu" aria-expanded=${isOpen} title=${gr.label}
+          onMouseEnter=${(e) => show(e, gr.label, 0, gr)} onMouseLeave=${leave}
+          onClick=${(e) => (isOpen ? setFly(null) : show(e, gr.label, 0, gr))}>
+          <span class=${`sb-ic sb-tone ${GROUP_TONE[gr.group] || ''}`}><${Icon} name=${gr.icon} size=${14} /></span><span class="sb-l">${gr.label}</span>
+          <span class="sb-chev sb-l"><${Icon} name="chevron" size=${14} /></span>
+        </button>`;
+      })}
+    </div>
+    <div class="sb-foot">
+      ${open ? html`<div class="sb-theme" role="group" aria-label="Thème">
+          <button type="button" class=${isLight ? 'on' : ''} aria-pressed=${isLight} onClick=${() => setTheme('light')}><${Icon} name="sun" size=${15} /> Clair</button>
+          <button type="button" class=${!isLight ? 'on' : ''} aria-pressed=${!isLight} onClick=${() => setTheme('dark')}><${Icon} name="moon" size=${15} /> Sombre</button>
+        </div>`
+        : html`<button type="button" class="sb-item" title=${isLight ? 'Passer au thème sombre' : 'Passer au thème clair'}
+            onMouseEnter=${(e) => show(e, isLight ? 'Thème sombre' : 'Thème clair')} onMouseLeave=${leave} onClick=${() => setTheme(isLight ? 'dark' : 'light')}>
+            <span class="sb-ic"><${Icon} name=${isLight ? 'moon' : 'sun'} size=${18} /></span></button>`}
+      <div class="sb-profile">
+        <button type="button" class="sb-me" onClick=${() => go('settings')} title="Mon compte et l'appli"
+          onMouseEnter=${(e) => show(e, p.pseudo || 'Mon compte')} onMouseLeave=${leave}>
+          <span class="sb-avatar">${String(p.pseudo || '?').slice(0, 2).toUpperCase()}</span>
+          <span class="sb-who sb-l"><strong>${p.pseudo || '…'}</strong><small>${[ROLE[p.role], g ? `${g.spec.icon} ${g.name}` : 'Membre'].filter(Boolean).join(' · ')}</small></span>
+        </button>
+        <button type="button" class="sb-logout sb-l" title="Se déconnecter" onClick=${async () => { if (await ask({ title: 'Se déconnecter ?', text: 'Il faudra entrer à nouveau ton pseudo et ton mot de passe.', ok: 'Se déconnecter' })) signOut(); }}><${Icon} name="logout" size=${17} /></button>
+      </div>
+    </div>
+    ${mark != null ? html`<span class="sb-mark" style=${`top:${mark - 11}px`} aria-hidden="true"></span>` : null}
+    ${fly?.kind === 'tip' ? html`<div class="sb-fly tip" style=${`top:${fly.top}px`} role="tooltip">${fly.label}${fly.n ? html` <span class="badge">${fly.n}</span>` : null}</div>` : null}
+    ${fly?.kind === 'group' ? html`<div class="sb-fly menu" style=${`top:${fly.top}px`} role="menu" onMouseEnter=${hold} onMouseLeave=${leave}>
+      <p class="sb-fly-h">${fly.group.label}</p>
+      ${fly.group.items.map((x) => html`<button type="button" role="menuitem" key=${x.id} class=${cur === x.id ? 'on' : ''} onClick=${() => pick(x.id)} onBlur=${leave} onFocus=${hold}>
+        <${Icon} name=${x.icon} size=${16} /><span>${x.label}</span>${x.soon ? html`<small>bientôt</small>` : null}
+      </button>`)}
+    </div>` : null}
   </nav>`;
 }
 

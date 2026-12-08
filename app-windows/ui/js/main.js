@@ -5,7 +5,8 @@
 // =====================================================================
 import { useState, useEffect } from 'preact/hooks';
 import { html, render } from './lib/html.js';
-import { user, authReady, loaded, route } from './lib/store.js';
+import { effect } from '@preact/signals';
+import { user, authReady, loaded, route, theme } from './lib/store.js';
 import { startAuth } from './lib/db.js';
 import { initDesk } from './lib/desk.js';
 import { Bar, LoginBar, Rail, Palette, Toasts, ModalHost, Banner } from './ui/shell.js';
@@ -14,6 +15,8 @@ import { Soon } from './pages/soon.js';
 import { Login } from './pages/login.js';
 
 document.documentElement.classList.add('desk');
+// thème appliqué tout de suite (et à chaque changement)
+effect(() => { document.documentElement.dataset.theme = theme.value; });
 // dernière page ouverte (sauf au lancement de l'appli : on arrive sur le Pont)
 try { if (sessionStorage.getItem('sark-route')) route.value = sessionStorage.getItem('sark-route'); } catch { /* indisponible */ }
 
@@ -34,8 +37,8 @@ function Console() {
   }, []);
   const Comp = page.comp;
   return html`
-    <${Bar} title=${page.title || page.label} onSearch=${() => setPalette(true)} />
-    <${Rail} />
+    <${Bar} title=${page.title || page.label} />
+    <${Rail} onSearch=${() => setPalette(true)} />
     <main class="content" id="content">
       <${Banner} />
       <div class="page-wrap" key=${page.id}>

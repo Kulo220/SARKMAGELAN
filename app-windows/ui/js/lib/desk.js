@@ -8,7 +8,7 @@
 // =====================================================================
 import { signal, effect } from '@preact/signals';
 import { bridge } from './bridge.js';
-import { user, data, me, pseudo, unread, route, toast, loaded } from './store.js';
+import { user, data, me, pseudo, unread, route, toast, loaded, theme } from './store.js';
 import { sb, reloadSoon, sessionLive } from './db.js';
 import { saveQuick, lastTarget } from './gains.js';
 import { run, flush as flushOutbox, refreshPending, pendingOps } from './outbox.js';
@@ -46,7 +46,11 @@ export function initDesk() {
   bridge.onNotifAction((a) => onAction(a));
   bridge.onOffline((n) => { offlineCount.value = Number(n) || 0; refreshPending(); });
   window.addEventListener('online', () => flush());
-  bridge.setTitlebar?.({ color: '#070b12', symbolColor: '#d8c7a6', height: 44 })?.catch?.(() => {});
+  // boutons Windows (réduire, agrandir, fermer) accordés au thème de la console
+  effect(() => {
+    const light = theme.value === 'light';
+    bridge.setTitlebar?.({ color: light ? '#d9d1c9' : '#071320', symbolColor: light ? '#2a221b' : '#e6f1fa', height: 44 })?.catch?.(() => {});
+  });
   refreshPrefs();
   setInterval(tick, 5000);
 

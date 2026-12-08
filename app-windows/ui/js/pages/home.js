@@ -15,13 +15,13 @@ import {
   fmt, fmtShort, fmtPct, localDate, daysAgo, nowHHMM, hhmm, minutesBetween, fmtDuration, parseAmount, ACTIVITIES, SPECIALTIES, timeAgo, store, cap,
 } from '../lib/util.js';
 import { Panel, Empty, Seg, Who, Icon } from '../ui/kit.js';
-import { LineChart, Donut, ACT_COLORS, C } from '../ui/charts.js';
+import { LineChart, Donut, actColor, chartColors } from '../ui/charts.js';
 
 // ---------------------------------------------------------------- tableau de bord (vue d'ensemble)
 const DEST = [
-  { id: 'projet', label: 'Projets du groupe', color: C.group },
-  { id: 'cagnotte', label: 'Cagnotte', color: C.pot },
-  { id: 'perso', label: 'Gains perso', color: C.perso },
+  { id: 'projet', label: 'Projets du groupe', tone: 'group' },
+  { id: 'cagnotte', label: 'Cagnotte', tone: 'pot' },
+  { id: 'perso', label: 'Gains perso', tone: 'perso' },
 ];
 const destOf = (g) => (g.personal ? 'perso' : g.goal_id ? 'projet' : 'cagnotte');
 const PRESETS = [
@@ -91,8 +91,9 @@ function Overview() {
   const proj = perDay.map((_, i) => (i >= today - 1 ? Math.round(sofar + rate * (i - today + 1)) : null));
   const monthName = now.toLocaleDateString('fr-FR', { month: 'long' });
 
-  const acts = [...SPECIALTIES.map((s) => s.id), 'Autre'].map((a) => ({ name: a, value: sum(list.filter((g) => (ACTIVITIES.includes(g.activity) ? g.activity : 'Autre') === a)), color: ACT_COLORS[a] }));
-  const dests = DEST.map((d) => ({ name: d.label, value: sum(list.filter((g) => destOf(g) === d.id)), color: d.color }));
+  const acts = [...SPECIALTIES.map((s) => s.id), 'Autre'].map((a) => ({ name: a, value: sum(list.filter((g) => (ACTIVITIES.includes(g.activity) ? g.activity : 'Autre') === a)), color: actColor(a) }));
+  const C = chartColors();
+  const dests = DEST.map((d) => ({ name: d.label, value: sum(list.filter((g) => destOf(g) === d.id)), color: C[d.tone] }));
   const periodTxt = f.preset === 'season' ? 'depuis le début de la saison' : f.preset === 'custom' ? `du ${new Date(`${r.from}T12:00`).toLocaleDateString('fr-FR')} au ${new Date(`${r.to}T12:00`).toLocaleDateString('fr-FR')}` : `sur ${PRESETS.find((x) => x.id === f.preset)?.label.replace(' j', ' jours')}`;
 
   return html`<div class="dash">
