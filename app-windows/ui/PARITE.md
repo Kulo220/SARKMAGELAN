@@ -12,12 +12,14 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Accueil : classement (jour, 7 jours, mois, saison) | ✅ | ✅ | beta.1 |
 | Accueil : dons à confirmer | ✅ | ✅ | beta.1 |
 | Accueil : nouvelles de l'orga (journal d'activité) | Historique | ✅ (aperçu) | beta.1 |
-| Accueil : cagnotte et votes, prochaine session | ✅ | ⏳ | |
+| Cagnotte de l'orga : dépôt, retrait, propositions et votes, annulation admin | ✅ (accueil) | ✅ (page Objectifs) | beta.4 |
 | Notifications (locations, fiches de paie, suppression) | ✅ | ✅ | beta.1 |
 | Journal de bord : synchro du jeu, missions à noter, run groupé, montant lu à l'écran, transactions, sessions | ✅ (Calendrier) | ✅ | beta.1 |
 | Calendrier de la semaine | ✅ | ⏳ | |
-| Objectifs (projets, perso, vaisseaux, minage, salvage, cagnotte) | ✅ | ⏳ | |
-| Sessions | ✅ | ⏳ | |
+| Objectifs : liste, filtres, tri, prioritaires, cartes, contributions, ＋ mon argent, dons, confirmation, terminé (vaisseaux ajoutés à la flotte), suppression | ✅ | ✅ | beta.4 |
+| Création d'objectif : vaisseau (catalogue UEX, achat / location, quantité), missions, salvage, montant libre, perso | ✅ | ✅ | beta.4 |
+| Création d'objectif minage avec le planificateur (raffineries, rendement) | ✅ | ⏳ (minage simplifié) | |
+| Sessions : à venir / passées, présent / peut-être / absent, places, annulation, suppression, création (organisateur inscrit d'office) | ✅ | ✅ | beta.4 |
 | Stats | ✅ | ⏳ | |
 | Bons plans | ✅ | ⏳ | |
 | Patch notes | ✅ | ⏳ | |

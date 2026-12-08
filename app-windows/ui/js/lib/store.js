@@ -54,6 +54,15 @@ export function ask({ title, text = '', ok = 'Valider', cancel = 'Annuler', dang
   });
 }
 
+/** demande un montant (aUEC) ; renvoie le nombre ou null. max = plafond, slider = curseur jusqu'à cette valeur */
+export function askAmount({ title, text = '', ok = 'Valider', max = null, slider = null }) {
+  return new Promise((resolve) => {
+    const prev = modal.value;
+    if (prev?.resolve) prev.resolve(false);
+    modal.value = { amount: true, title, text, ok, max, slider, resolve: (v) => resolve(v || null) };
+  });
+}
+
 // ---------------------------------------------------------------- formulaire de gain pré-rempli (mission terminée, run…)
 export const gainDraft = signal(null); // { task, activity, note, missions, date, start, end, amount, seq }
 let draftSeq = 0;

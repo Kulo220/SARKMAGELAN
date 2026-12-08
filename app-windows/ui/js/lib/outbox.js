@@ -35,7 +35,7 @@ export async function refreshPending() {
  * op = { t: 'insert'|'update'|'upsert'|'delete'|'rpc', table, row, match: { colonne: valeur }, isNull: [colonnes],
  *        onConflict, fn, args, label }
  */
-function exec(op) {
+function build(op) {
   if (op.t === 'rpc') return sb.rpc(op.fn, op.args || {});
   let q = sb.from(op.table);
   if (op.t === 'insert') q = q.insert(op.row);
@@ -46,7 +46,21 @@ function exec(op) {
     for (const [c, v] of Object.entries(op.match || {})) q = q.eq(c, v);
     for (const c of op.isNull || []) q = q.is(c, null);
   }
+  if (op.returning) q = q.select(op.returning === true ? '*' : op.returning);
   return q;
+}
+/** exécute une action ; `follow` = deuxième action liée à la ligne créée (ex : l'organisateur inscrit à sa session) */
+async function exec(op) {
+  const res = await build(op.follow ? { ...op, returning: op.returning || 'id' } : op);
+  if (!res.error && op.follow) {
+    const id = (Array.isArray(res.data) ? res.data[0] : res.data)?.id;
+    if (id != null) {
+      const f = op.follow;
+      const r2 = await build({ ...f, row: { ...f.row, [f.ref]: id } });
+      if (r2.error) console.warn('action liée', r2.error.message);
+    }
+  }
+  return res;
 }
 
 // ---------------------------------------------------------------- affichage immédiat (avant l'envoi)
@@ -64,6 +78,8 @@ function applyLocal(op, tmp) {
     const rows = (Array.isArray(op.row) ? op.row : [op.row]).map((r, i) => ({ created_at: now, ...r, id: `${tmp}-${i}`, _pending: tmp }));
     patchRows(key, (l) => [...l.filter((r) => !String(r._pending || '').startsWith(tmp)), ...rows]);
     if (op.table === 'gains') for (const r of rows) adjustBalance(Number(r.amount) || 0); // la base l'ajoute au solde
+    if (op.table === 'goal_contributions') for (const r of rows) if (r.kind === 'group') adjustBalance(-(Number(r.amount) || 0)); // pris sur le compte
+    if (op.follow) applyLocal({ ...op.follow, row: { ...op.follow.row, [op.follow.ref]: rows[0].id } }, `${tmp}f`);
   } else if (op.t === 'update' && key) {
     patchRows(key, (l) => l.map((r) => (matches(r, op) ? { ...r, ...op.row, _pending: tmp } : r)));
   } else if (op.t === 'delete' && key) {
@@ -81,6 +97,16 @@ function applyLocal(op, tmp) {
     if (op.fn === 'vote_allocation') patchRows('allocVotes', (l) => [...l.filter((v) => !(v.allocation_id === a.p_id && v.player_id === uid())), { allocation_id: a.p_id, player_id: uid(), vote: a.p_vote, created_at: now, _pending: tmp }]);
     if (op.fn === 'respond_ship_rental') patchRows('rentals', (l) => l.map((r) => (r.id === a.p_id ? { ...r, status: a.p_accept ? 'active' : 'refused', _pending: tmp } : r)));
     if (op.fn === 'cancel_ship_rental') patchRows('rentals', (l) => l.map((r) => (r.id === a.p_id ? { ...r, status: 'ended', _pending: tmp } : r)));
+    if (op.fn === 'treasury_deposit' || op.fn === 'treasury_withdraw') {
+      const dep = op.fn === 'treasury_deposit';
+      patchRows('treasury', (l) => [...l.filter((r) => r._pending !== tmp), { id: tmp, kind: dep ? 'deposit' : 'withdraw', player_id: uid(), amount: Number(a.p_amount), created_at: now, _pending: tmp }]);
+      adjustBalance(dep ? -Number(a.p_amount) : Number(a.p_amount));
+    }
+    if (op.fn === 'propose_allocation') {
+      patchRows('allocations', (l) => [...l.filter((r) => r._pending !== tmp), { id: tmp, goal_id: a.p_goal, amount: Number(a.p_amount), note: a.p_note, status: 'pending', proposed_by: uid(), created_at: now, _pending: tmp }]);
+      patchRows('allocVotes', (l) => [...l.filter((v) => v._pending !== tmp), { allocation_id: tmp, player_id: uid(), vote: true, created_at: now, _pending: tmp }]);
+    }
+    if (op.fn === 'cancel_allocation') patchRows('allocations', (l) => l.map((r) => (r.id === a.p_id ? { ...r, status: 'canceled', decided_at: now, _pending: tmp } : r)));
   }
 }
 /** après un chargement complet (ou la copie locale) : les actions pas encore envoyées restent visibles */

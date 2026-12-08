@@ -153,3 +153,62 @@ export function nextEvent() {
 // ---------------------------------------------------------------- suggestions de noms de tâches
 export const DEFAULT_TASKS = ['Run de minage', 'Salvage d\'épave', 'Livraison cargo', 'Contrat de prime', 'Mission de transport', 'Récupération de loot'];
 export const taskSuggestions = () => [...new Set([...new Set(data.gains.value.map((g) => g.task).filter(Boolean))].slice(0, 40).concat(DEFAULT_TASKS))];
+
+// ---------------------------------------------------------------- types d'objectifs
+export const KIND = {
+  ship: { label: 'Vaisseau', sym: '🚀', ph: 'ex : Anvil Carrack' },
+  mining: { label: 'Minage', sym: '⛏', ph: 'ex : 32 SCU de Quantainium' },
+  money: { label: 'Objectif', sym: '💰', ph: 'ex : Fonds pour le prochain vaisseau' },
+  missions: { label: 'Missions', sym: '📜', ph: 'ex : 12 missions de cargo planétaire' },
+  salvage: { label: 'Salvage', sym: '♻', ph: 'ex : Générer 130 000 aUEC en salvage' },
+};
+export const MISSION_TYPES = ['Cargo planétaire', 'Cargo stellaire', 'Cargo interstellaire', 'Livraison de colis', 'Chasse de primes', 'Mercenaire', 'Contrat de salvage', 'Contrat de minage', 'Investigation'];
+/** adresse d'image sûre (http/https seulement) */
+export function safeUrl(u) {
+  try {
+    const url = new URL(String(u || '').trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+    return url.href.replace(/['"()\\\s<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+  } catch { return ''; }
+}
+
+// ---------------------------------------------------------------- cagnotte de l'orga (mêmes calculs que la base)
+const TREASURY_KINDS = new Set(['ship', 'money', 'mining']);
+export const treasuryCash = () => data.treasury.value.reduce((t, r) => t + (r.kind === 'deposit' ? Number(r.amount) : -Number(r.amount)), 0);
+export const treasuryPledges = () => data.profiles.value.reduce((t, p) => t + (Number(p.pledge) || 0), 0);
+/** ce qui appartient encore à chaque déposant (comme treasury_shares dans la base) */
+export function treasuryShares() {
+  const net = new Map();
+  for (const r of data.treasury.value) {
+    if (!r.player_id) continue;
+    net.set(r.player_id, (net.get(r.player_id) || 0) + (r.kind === 'deposit' ? Number(r.amount) : -Number(r.amount)));
+  }
+  const tot = [...net.values()].reduce((t, v) => t + Math.max(0, v), 0);
+  const cs = Math.max(0, treasuryCash());
+  const out = new Map();
+  for (const [id, v] of net) out.set(id, tot > 0 ? Math.min(Math.max(0, v), Math.floor((Math.max(0, v) * cs) / tot)) : 0);
+  return out;
+}
+export const myTreasuryShare = () => treasuryShares().get(uid()) || 0;
+export const treasuryAvailable = () => Math.max(0, treasuryCash()) + treasuryPledges();
+export const pendingAllocations = () => data.allocations.value.filter((a) => a.status === 'pending').sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+export const votesOf = (id) => data.allocVotes.value.filter((v) => v.allocation_id === id);
+/** votes de la cagnotte que je dois encore donner */
+export const myPendingVotes = () => (uid() ? pendingAllocations().filter((a) => !votesOf(a.id).some((v) => v.player_id === uid())).length : 0);
+/** projets de groupe qu'on peut financer avec la cagnotte (jamais un projet perso) */
+export function treasuryGoals() {
+  const pend = pendingAllocations();
+  return data.goals.value.filter((g) => !g.personal && !g.completed && TREASURY_KINDS.has(g.kind))
+    .map((g) => ({ g, left: Math.max(0, g.target - goalProgress(g).collected) }))
+    .filter((x) => x.left > 0 && !pend.some((a) => a.goal_id === x.g.id));
+}
+
+// ---------------------------------------------------------------- sessions planifiées
+export const rsvpsOf = (id) => data.rsvps.value.filter((r) => r.event_id === id);
+export const myRsvp = (id) => rsvpsOf(id).find((r) => r.player_id === uid())?.status || null;
+export const eventEnd = (e) => new Date(new Date(e.starts_at).getTime() + (e.duration_min || 120) * 60000);
+/** sessions pas terminées (les annulées restent visibles, barrées, jusqu'à leur date) */
+export const eventsNotOver = () => data.events.value.filter((e) => eventEnd(e) > new Date()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+export const eventsPast = () => data.events.value.filter((e) => eventEnd(e) <= new Date()).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+/** sessions des 7 prochains jours sans réponse de ma part */
+export const unansweredEvents = () => eventsNotOver().filter((e) => !e.canceled && new Date(e.starts_at) - new Date() < 7 * 86400000 && !myRsvp(e.id)).length;

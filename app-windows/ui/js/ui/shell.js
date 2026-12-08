@@ -11,8 +11,8 @@ import { pendingOps, flushing } from '../lib/outbox.js';
 import { bridge } from '../lib/bridge.js';
 import { prefs, game, offlineCount, openQuick, toggleOverlay, launchGame } from '../lib/desk.js';
 import { sync } from '../lib/logsync.js';
-import { myPendingDonations } from '../lib/rules.js';
-import { norm, keyLabel, store } from '../lib/util.js';
+import { myPendingDonations, myPendingVotes, unansweredEvents } from '../lib/rules.js';
+import { norm, keyLabel, store, fmt, parseAmount } from '../lib/util.js';
 import { Icon, Grade } from './kit.js';
 import { NAV, pageById } from '../pages/index.js';
 
@@ -63,6 +63,8 @@ export const LoginBar = () => html`<header class="bar"><div class="bar-brand"><i
 function badgeFor(id) {
   if (id === 'notifications') return unread.value;
   if (id === 'home') return myPendingDonations().length;
+  if (id === 'goals') return myPendingVotes();
+  if (id === 'sessions') return unansweredEvents();
   return 0;
 }
 function NavItem({ item, sub = false }) {
@@ -161,6 +163,27 @@ export function Toasts() {
     ${toasts.value.map((t) => html`<div key=${t.id} class=${`toast ${t.err ? 'err' : ''}`}>${t.msg}</div>`)}
   </div>`;
 }
+function AmountBody({ m, answer }) {
+  const [v, setV] = useState('');
+  const [err, setErr] = useState('');
+  const n = parseAmount(v);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!(n > 0)) { setErr('Montant invalide (ex : 250k, 1,5M)'); return; }
+    if (m.max != null && n > m.max) { setErr(`Maximum : ${fmt(m.max)} aUEC`); return; }
+    answer(n);
+  };
+  const top = m.slider || m.max || 0;
+  return html`<form onSubmit=${submit}>
+    ${m.text ? html`<p class="modal-text">${m.text}</p>` : null}
+    <label class="f">Montant (aUEC)<input type="text" inputmode="decimal" data-autofocus placeholder="ex : 250k, 1,5M" value=${v} onInput=${(e) => { setV(e.currentTarget.value); setErr(''); }} /></label>
+    ${top > 0 ? html`<input type="range" class="amount-range" min="0" max=${top} step=${Math.max(1, Math.round(top / 200))} value=${Math.min(top, n > 0 ? n : 0)}
+      aria-label="Choisir le montant" onInput=${(e) => setV(fmt(Number(e.currentTarget.value)))} />
+      <div class="amount-scale"><span>0</span><span>${fmt(top)} aUEC</span></div>` : null}
+    ${err ? html`<p class="error">${err}</p>` : null}
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" onClick=${() => answer(null)}>Annuler</button><button type="submit" class="btn btn-primary">${m.ok}</button></div>
+  </form>`;
+}
 export function ModalHost() {
   const m = modal.value;
   const box = useRef(null);
@@ -183,7 +206,7 @@ export function ModalHost() {
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onClick=${() => answer(false)}>${m.cancel}</button>
           <button type="button" class=${`btn ${m.danger ? 'btn-danger' : 'btn-primary'}`} onClick=${() => answer(true)}>${m.ok}</button>
-        </div>` : m.body()}
+        </div>` : m.amount ? html`<${AmountBody} m=${m} answer=${answer} />` : m.body()}
     </div>
   </div>`;
 }

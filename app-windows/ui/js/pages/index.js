@@ -4,6 +4,8 @@ import { Home } from './home.js';
 import { Journal } from './journal.js';
 import { Notifications } from './notifications.js';
 import { Settings } from './settings.js';
+import { Goals } from './goals.js';
+import { Sessions } from './sessions.js';
 
 const P = (id, label, icon, extra = {}) => ({ id, label, icon, ...extra });
 const soon = (id, label, icon, extra = {}) => P(id, label, icon, { soon: true, ...extra });
@@ -11,8 +13,8 @@ const soon = (id, label, icon, extra = {}) => P(id, label, icon, { soon: true, .
 export const NAV = [
   P('bridge', 'Pont', 'compass', { title: 'Pont de commandement', comp: Bridge }),
   P('home', 'Accueil', 'home', { comp: Home }),
-  soon('goals', 'Objectifs', 'target'),
-  soon('sessions', 'Sessions', 'calendar'),
+  P('goals', 'Objectifs', 'target', { comp: Goals }),
+  P('sessions', 'Sessions', 'calendar', { comp: Sessions }),
   P('journal', 'Journal de bord', 'logbook', { comp: Journal }),
   soon('stats', 'Stats', 'bars'),
   soon('tips', 'Bons plans', 'bulb'),
