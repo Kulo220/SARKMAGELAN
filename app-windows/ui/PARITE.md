@@ -15,12 +15,12 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Cagnotte de l'orga : dépôt, retrait, propositions et votes, annulation admin | ✅ (accueil) | ✅ (page Objectifs) | beta.4 |
 | Notifications (locations, fiches de paie, suppression) | ✅ | ✅ | beta.1 |
 | Journal de bord : synchro du jeu, missions à noter, run groupé, montant lu à l'écran, transactions, sessions | ✅ (Calendrier) | ✅ | beta.1 |
-| Calendrier de la semaine | ✅ | ⏳ | |
+| Calendrier de la semaine : tâches du joueur, sessions, glisser-déposer (ou flèches ← →) pour changer la date d'une tâche, gardé hors ligne | ✅ | ✅ | beta.6 |
 | Objectifs : liste, filtres, tri, prioritaires, cartes, contributions, ＋ mon argent, dons, confirmation, terminé (vaisseaux ajoutés à la flotte), suppression | ✅ | ✅ | beta.4 |
 | Création d'objectif : vaisseau (catalogue UEX, achat / location, quantité), missions, salvage, montant libre, perso | ✅ | ✅ | beta.4 |
 | Création d'objectif minage avec le planificateur (raffineries, rendement) | ✅ | ⏳ (minage simplifié) | |
 | Sessions : à venir / passées, présent / peut-être / absent, places, annulation, suppression, création (organisateur inscrit d'office) | ✅ | ✅ | beta.4 |
-| Stats | ✅ | ⏳ | |
+| Stats : chiffres clés, gains et heures par semaine, rendement et gains par activité, gains par joueur, jours actifs, saisons passées (période, joueur, gains perso) | ✅ | ✅ | beta.6 |
 | Bons plans | ✅ | ⏳ | |
 | Patch notes | ✅ | ⏳ | |
 | Membres, Profils, Flotte (locations), Historique | ✅ | ⏳ | |

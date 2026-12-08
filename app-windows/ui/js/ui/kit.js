@@ -9,6 +9,8 @@ const P = {
   home: () => html`<path d="M4 11l8-7 8 7"/><path d="M6 9.8V20h12V9.8"/><path d="M10 20v-5h4v5"/>`,
   target: () => html`<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>`,
   calendar: () => html`<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="M9 15l2 2 4-4"/>`,
+  week: () => html`<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 16.8h2M11 16.8h2"/>`,
+  clock: () => html`<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`,
   logbook: () => html`<path d="M6 4h11a1 1 0 0 1 1 1v15H7.5A1.5 1.5 0 0 1 6 18.5z"/><path d="M6 18.5A1.5 1.5 0 0 1 7.5 17H18"/><path d="M10 4v6l1.5-1.2L13 10V4"/>`,
   bars: () => html`<path d="M6 17v-5M11 17V7M16 17v-8M3.5 20.5h17"/>`,
   bulb: () => html`<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>`,
@@ -57,6 +59,10 @@ export function Panel({ title, aside, class: cls = '', children }) {
   </section>`;
 }
 export const Empty = ({ children }) => html`<p class="empty">${children}</p>`;
+/** tuile de chiffre (plaque colorée ; tone = 1 à 8) */
+export function Kpi({ label, value, sub, tone }) {
+  return html`<div class=${`kpi k-${tone}`}><span class="kpi-l">${label}</span><span class="kpi-v">${value}</span>${sub ? html`<span class="kpi-s">${sub}</span>` : null}</div>`;
+}
 
 export function Seg({ value, options, onChange, label }) {
   return html`<div class="seg" role="group" aria-label=${label}>

@@ -14,7 +14,7 @@ import { submitGain, lastTarget } from '../lib/gains.js';
 import {
   fmt, fmtShort, fmtPct, localDate, daysAgo, nowHHMM, hhmm, minutesBetween, fmtDuration, parseAmount, ACTIVITIES, SPECIALTIES, timeAgo, store, cap,
 } from '../lib/util.js';
-import { Panel, Empty, Seg, Who, Icon } from '../ui/kit.js';
+import { Panel, Empty, Seg, Who, Icon, Kpi } from '../ui/kit.js';
 import { LineChart, Donut, actColor, chartColors } from '../ui/charts.js';
 
 // ---------------------------------------------------------------- tableau de bord (vue d'ensemble)
@@ -36,10 +36,6 @@ function rangeOf(f) {
 }
 const timed = (g) => (g.started_at && g.ended_at ? minutesBetween(hhmm(g.started_at), hhmm(g.ended_at)) || 0 : 0);
 const monthKey = (d) => d.slice(0, 7);
-
-function Kpi({ label, value, sub, tone }) {
-  return html`<div class=${`kpi k-${tone}`}><span class="kpi-l">${label}</span><span class="kpi-v">${value}</span>${sub ? html`<span class="kpi-s">${sub}</span>` : null}</div>`;
-}
 
 function Filters({ f, set }) {
   const r = rangeOf(f);

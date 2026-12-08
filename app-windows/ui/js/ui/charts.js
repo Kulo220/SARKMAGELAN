@@ -1,6 +1,6 @@
 // Graphiques de la console (SVG, sans bibliothèque) : courbes avec repère au survol, anneaux
 // Couleurs vérifiées pour le fond sombre (contraste, daltonisme) ; identité jamais portée par la couleur seule
-import { useState } from 'preact/hooks';
+import { useState, useRef, useEffect, useCallback } from 'preact/hooks';
 import { html } from '../lib/html.js';
 import { fmt, fmtShort } from '../lib/util.js';
 import { theme } from '../lib/store.js';
@@ -97,5 +97,106 @@ export function Donut({ items, label, empty = 'Rien sur cette période.' }) {
     <ul class="d-legend">${list.map((it, i) => html`<li key=${it.name} class=${hi === i ? 'on' : ''} onMouseEnter=${() => setHi(i)} onMouseLeave=${() => setHi(null)}>
       <i style=${`--c:${it.color}`}></i><span class="d-name">${it.name}</span><span class="d-val">${fmtShort(it.value)}</span><span class="d-pct">${Math.round((it.value / total) * 100)} %</span>
     </li>`)}</ul>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- colonnes et barres (page Stats)
+// échelle « ronde » : pas de 1, 2, 2,5 ou 5 × 10^n, 4 graduations au plus
+function niceScale(maxVal, ticks = 4) {
+  if (!(maxVal > 0)) return { max: 1, step: 0.25 };
+  const raw = maxVal / ticks;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / p;
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+  return { max: step * Math.ceil(maxVal / step - 1e-9), step };
+}
+const tickTxt = (v) => (v >= 1e4 ? fmtShort(v) : Number.isInteger(v) ? fmt(v) : v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }));
+// colonne arrondie côté donnée (4 px), carrée côté base
+function colPath(x, y, w, h) {
+  const r = Math.min(4, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+
+/** tableau des valeurs d'un graphique (lecture sans la couleur ni le survol) */
+function ValueTable({ data, fmtVal, unit }) {
+  return html`<details class="vt"><summary>Voir le tableau</summary>
+    <table class="table"><tbody>${data.map((d) => html`<tr key=${d.label}><td>${d.label}</td><td class="num">${fmtVal(d.value)}${unit ? ` ${unit}` : ''}</td></tr>`)}</tbody></table>
+  </details>`;
+}
+
+/** largeur réelle d'un bloc (le graphique est dessiné à l'échelle 1 : textes nets, taille constante) */
+function useWidth(def = 600) {
+  const [w, setW] = useState(def);
+  const ro = useRef(null);
+  // référence « rappel » : suit aussi un graphique qui apparaît plus tard (période vide puis remplie)
+  const ref = useCallback((el) => {
+    ro.current?.disconnect();
+    ro.current = null;
+    if (!el) return;
+    ro.current = new ResizeObserver(([e]) => { const v = Math.round(e.contentRect.width); if (v > 0) setW(v); });
+    ro.current.observe(el);
+  }, []);
+  useEffect(() => () => ro.current?.disconnect(), []);
+  return [ref, w];
+}
+
+/** colonnes (une série) : data = [{ label, value, title, tip }] ; la plus haute est chiffrée, les autres au survol */
+export function Columns({ data, label, fmtVal = fmt, unit = 'aUEC', height = 210, color, empty = 'Pas encore de données sur cette période.' }) {
+  const [hi, setHi] = useState(null);
+  const [box, width] = useWidth();
+  if (!data.some((d) => d.value > 0)) return html`<p class="empty">${empty}</p>`;
+  const W = Math.max(260, width);
+  const H = height;
+  const pl = 50; const pr = 8; const pt = 20; const pb = 26;
+  const { max, step } = niceScale(Math.max(...data.map((d) => d.value)));
+  const n = data.length;
+  const slot = (W - pl - pr) / n;
+  const bw = Math.max(6, Math.min(44, slot * 0.6));
+  const x = (i) => pl + i * slot + (slot - bw) / 2;
+  const y = (v) => pt + (H - pt - pb) * (1 - v / max);
+  const every = Math.max(1, Math.ceil(n / Math.max(3, Math.floor((W - pl) / 64))));
+  const top = data.reduce((m, d, i) => (d.value > data[m].value ? i : m), 0);
+  const c = color || chartColors().group;
+  const ticks = [];
+  for (let v = 0; v <= max + step / 1000; v += step) ticks.push(v);
+  const cur = hi != null ? data[hi] : null;
+  return html`<div class="chart colchart">
+    <div class="chart-box" ref=${box} onMouseLeave=${() => setHi(null)}>
+      <svg viewBox=${`0 0 ${W} ${H}`} width=${W} height=${H} role="img" aria-label=${label}>
+        ${ticks.map((v, i) => html`<g key=${v}>
+          <line class=${i ? 'grid' : 'base'} x1=${pl} x2=${W - pr} y1=${y(v)} y2=${y(v)} />
+          <text class="ax" x=${pl - 8} y=${y(v) + 4} text-anchor="end">${tickTxt(v)}</text>
+        </g>`)}
+        ${data.map((d, i) => (d.value > 0 ? html`<path key=${`b${i}`} d=${colPath(x(i), y(d.value), bw, y(0) - y(d.value))} fill=${c} class=${hi != null && hi !== i ? 'mk dim' : 'mk'} />` : null))}
+        ${hi == null && data[top].value > 0 ? html`<text class="ax strong" x=${x(top) + bw / 2} y=${y(data[top].value) - 6} text-anchor="middle">${fmtVal(data[top].value)}</text>` : null}
+        ${data.map((d, i) => (i % every === 0 || i === n - 1 ? html`<text key=${`l${i}`} class="ax" x=${x(i) + bw / 2} y=${H - 8} text-anchor="middle">${d.label}</text>` : null))}
+        ${data.map((d, i) => html`<rect key=${`h${i}`} class="hit" x=${pl + i * slot} y=${pt} width=${slot} height=${H - pt - pb} fill="transparent" tabindex="0"
+          aria-label=${d.tip || `${d.label} : ${fmtVal(d.value)} ${unit}`} onMouseEnter=${() => setHi(i)} onFocus=${() => setHi(i)} onBlur=${() => setHi(null)} />`)}
+      </svg>
+      ${cur ? html`<div class=${`chart-tip ${hi > n / 2 ? 'left' : ''}`} style=${`left:${((x(hi) + bw / 2) / W) * 100}%`}>
+        <b>${cur.title || cur.label}</b><span>${cur.tip || `${fmtVal(cur.value)} ${unit}`}</span>
+      </div>` : null}
+    </div>
+    <${ValueTable} data=${data} fmtVal=${fmtVal} unit=${unit} />
+  </div>`;
+}
+
+/** barres horizontales chiffrées : data = [{ label, value, tip, color }] ; le détail s'affiche sous la liste au survol */
+export function Bars({ data, fmtVal = fmtShort, color, label, empty = 'Pas encore de données sur cette période.' }) {
+  const [hi, setHi] = useState(null);
+  const list = data.filter((d) => d.value > 0);
+  if (!list.length) return html`<p class="empty">${empty}</p>`;
+  const max = Math.max(...list.map((d) => d.value));
+  const c = color || chartColors().group;
+  return html`<div class="hbars-wrap">
+    <ul class="hbars" aria-label=${label} onMouseLeave=${() => setHi(null)}>
+      ${list.map((d, i) => html`<li key=${d.label} class=${hi != null && hi !== i ? 'dim' : ''} tabindex="0"
+        onMouseEnter=${() => setHi(i)} onFocus=${() => setHi(i)} onBlur=${() => setHi(null)}>
+        <span class="hb-l" title=${d.label}>${d.label}</span>
+        <span class="hb-track"><i style=${`width:${Math.max(1.5, (d.value / max) * 100)}%;--c:${d.color || c}`}></i></span>
+        <span class="hb-v">${fmtVal(d.value)}</span>
+      </li>`)}
+    </ul>
+    <p class="hb-detail" aria-live="polite">${hi != null ? list[hi].tip || `${list[hi].label} : ${fmtVal(list[hi].value)}` : 'Survole une barre pour le détail.'}</p>
   </div>`;
 }
