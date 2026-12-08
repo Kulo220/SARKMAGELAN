@@ -13,6 +13,11 @@ import { Profile } from './profile.js';
 import { Fleet } from './fleet.js';
 import { History } from './history.js';
 import { Chat } from './chat.js';
+import { Ships } from './ships.js';
+import { Mining, Salvage } from './mining.js';
+import { Trade } from './trade.js';
+import { Payout } from './payout.js';
+import { Equipment } from './equipment.js';
 
 const P = (id, label, icon, extra = {}) => ({ id, label, icon, ...extra });
 const soon = (id, label, icon, extra = {}) => P(id, label, icon, { soon: true, ...extra });
@@ -33,8 +38,8 @@ export const NAV = [
     P('chat', 'Chat', 'chat', { title: 'Chat de l\'orga', comp: Chat }),
   ] },
   { group: 'tools', label: 'Outils', icon: 'wrench', items: [
-    soon('ships', 'Vaisseaux', 'ship'), soon('mining', 'Minage', 'gem'), soon('salvage', 'Salvage', 'recycle'),
-    soon('trade', 'Commerce', 'crate'), soon('payout', 'Paye', 'coins'), soon('equipment', 'Équipement', 'shield'),
+    P('ships', 'Vaisseaux', 'ship', { comp: Ships }), P('mining', 'Minage', 'gem', { comp: Mining }), P('salvage', 'Salvage', 'recycle', { comp: Salvage }),
+    P('trade', 'Commerce', 'crate', { comp: Trade }), P('payout', 'Paye', 'coins', { comp: Payout }), P('equipment', 'Équipement', 'shield', { comp: Equipment }),
   ] },
   soon('admin', 'Admin', 'gear', { officer: true }),
 ];

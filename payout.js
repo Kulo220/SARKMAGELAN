@@ -182,7 +182,16 @@ function renderResult() {
       <button type="button" class="btn btn-sm" data-chat>💬 Envoyer le récap dans le chat</button>
       <button type="button" class="btn btn-sm" data-copy>📋 Copier le récap</button>
       ${r.people.some((x) => x.member === c.state.user.id) ? '<button type="button" class="btn btn-sm btn-ghost" data-mine>📝 Noter ma part comme tâche</button>' : ''}
-    </div>`;
+    </div>${myPayrolls()}`;
+}
+
+/** mes 5 dernières fiches envoyées et leur état */
+function myPayrolls() {
+  const { esc, fmt, state } = c;
+  const mine = (state.payrolls || []).filter((x) => x.created_by === state.user.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5);
+  if (!mine.length) return '';
+  const st = (x) => (x.status === 'approved' ? '<b class="good">✓ validée</b>' : x.status === 'rejected' ? '<b class="bad-text">refusée</b>' : '<b class="muted">en attente</b>');
+  return `<h3 class="ls-title">Mes fiches envoyées</h3><ul class="ls-list">${mine.map((x) => `<li><span>${esc(x.title || 'Session')} · ${fmt(x.revenue)} aUEC</span>${st(x)}</li>`).join('')}</ul>`;
 }
 
 function recap(r) {

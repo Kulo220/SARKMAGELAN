@@ -1,23 +1,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081702';
-import * as adminMod from './admin.js?v=202612081702';
-import * as sessionsMod from './sessions.js?v=202612081702';
-import * as statsMod from './stats.js?v=202612081702';
-import * as tradeMod from './trade.js?v=202612081702';
-import * as appshellMod from './appshell.js?v=202612081702';
-import * as deskappMod from './deskapp.js?v=202612081702';
-import * as tipsMod from './tips.js?v=202612081702';
-import * as piesMod from './piecharts.js?v=202612081702';
-import * as desktopMod from './desktop.js?v=202612081702';
-import * as patchMod from './patchnotes.js?v=202612081702';
-import * as notifyMod from './notify.js?v=202612081702';
-import * as profilesMod from './profiles.js?v=202612081702';
-import * as treasuryMod from './treasury.js?v=202612081702';
-import * as payoutMod from './payout.js?v=202612081702';
-import * as logsyncMod from './logsync.js?v=202612081702';
-import { openEquipment } from './equipment.js?v=202612081702';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081702';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081702';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081853';
+import * as adminMod from './admin.js?v=202612081853';
+import * as sessionsMod from './sessions.js?v=202612081853';
+import * as statsMod from './stats.js?v=202612081853';
+import * as tradeMod from './trade.js?v=202612081853';
+import * as appshellMod from './appshell.js?v=202612081853';
+import * as deskappMod from './deskapp.js?v=202612081853';
+import * as tipsMod from './tips.js?v=202612081853';
+import * as piesMod from './piecharts.js?v=202612081853';
+import * as desktopMod from './desktop.js?v=202612081853';
+import * as patchMod from './patchnotes.js?v=202612081853';
+import * as notifyMod from './notify.js?v=202612081853';
+import * as profilesMod from './profiles.js?v=202612081853';
+import * as treasuryMod from './treasury.js?v=202612081853';
+import * as payoutMod from './payout.js?v=202612081853';
+import * as logsyncMod from './logsync.js?v=202612081853';
+import { openEquipment } from './equipment.js?v=202612081853';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081853';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081853';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -2888,7 +2888,19 @@ const ctx = {
   showTab, groupGains, sum, minutesBetween, hhmm, fmtDuration, prefillTask, currentSeason, safeUrl, LOGIN_DOMAIN,
   fetchAll, renderAll, goalProgress, desk: desktopMod.desk, logsync: logsyncMod, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
 };
-setCalcHooks({ prefillTask });
+/** fiche d'un minerai (Outils → Minage) → objectif « Minage » avec ce minerai dans le planificateur */
+async function openMiningGoal(oreId, system = 'all') {
+  showTab('goals');
+  showGoalCreate(true);
+  setGoalKind('mining');
+  await initMiningGoal();
+  if ([...$('#mg-ore').options].some((o) => Number(o.value) === oreId)) $('#mg-ore').value = String(oreId);
+  if ([...$('#mg-system').options].some((o) => o.value === system)) $('#mg-system').value = system;
+  resetMiningChoices();
+  renderMiningPlan();
+  $('#goal-create').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+setCalcHooks({ prefillTask, openMiningGoal });
 [adminMod, sessionsMod, statsMod, tradeMod, logsyncMod, payoutMod, treasuryMod, notifyMod, profilesMod, patchMod, desktopMod, piesMod, tipsMod, deskappMod, appshellMod].forEach((mod) => { try { mod.init(ctx); } catch (e) { console.error(e); } });
 
 // ---------------------------------------------------------------- démarrage

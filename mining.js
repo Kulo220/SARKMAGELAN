@@ -411,6 +411,10 @@ function makeView(cfg) {
         </div>
         <div class="detail-best"><small>Meilleur prix</small><strong>${fmt(best || bestPrice(g, v.system))}</strong><small>aUEC / SCU</small></div>
       </div>
+      <div class="detail-actions">
+        <button type="button" class="btn btn-sm btn-ghost" data-calc-add="${g.id}">🧮 Ajouter au calculateur</button>
+        ${cfg.prefix === 'mining' && hooks.openMiningGoal ? `<button type="button" class="btn btn-sm btn-ghost" data-goal-ore="${g.id}">🎯 En faire un objectif</button>` : ''}
+      </div>
       <div class="detail-grid">
         <div>
           <h3>Où vendre <small class="muted">(du meilleur au pire)</small></h3>
@@ -456,6 +460,12 @@ function makeView(cfg) {
   el('system').addEventListener('change', (e) => { v.system = e.target.value; v.render(); });
   el('search').addEventListener('input', (e) => { v.search = e.target.value.trim().toLowerCase(); v.render(); });
   el('refresh').addEventListener('click', () => v.load(true));
+  el('detail').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-calc-add]');
+    if (a) { v.calc.add(Number(a.dataset.calcAdd)); return; }
+    const o = e.target.closest('[data-goal-ore]');
+    if (o && hooks.openMiningGoal) hooks.openMiningGoal(Number(o.dataset.goalOre), v.system);
+  });
   el('root').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ore]');
     if (!b) return;
@@ -502,7 +512,7 @@ const views = {
 
 
 // --------------------------------------------------------------- calculateur de vente (fin de session)
-const hooks = { prefillTask: null };
+const hooks = { prefillTask: null, openMiningGoal: null };
 /** Le site principal fournit de quoi pré-remplir une tâche */
 export function setCalcHooks(h) { Object.assign(hooks, h); }
 /** "12,5" -> 12.5 · "20k" -> 20000 · "1.5M" -> 1500000 */
@@ -665,6 +675,20 @@ function makeCalc(kind, v, cfg) {
 
   return {
     render() { if (!m.data) return; build(); },
+    /** ajoute une ressource au calculateur (depuis sa fiche) et y amène le joueur */
+    add(id) {
+      if (!m.data) return;
+      if (!c.rows.some((r) => r.id === id)) {
+        c.rows = c.rows.filter((r) => num(r.qty) || c.rows.length > 1);
+        c.rows.push({ id, qty: '', state: 'raw' });
+        save();
+      }
+      build();
+      const el = box();
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const i = c.rows.findIndex((r) => r.id === id);
+      el?.querySelectorAll('.calc-row')[i]?.querySelector('input')?.focus({ preventScroll: true });
+    },
     wire() {
       const el = box();
       if (!el) return;

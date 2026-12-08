@@ -196,7 +196,7 @@ function imageLoads(url, ms = 4000) {
     img.src = url;
   });
 }
-async function addShip(s) {
+export async function addShip(s) {
   if (missing.value.fleet) { toast('Lance le script SQL « base complète » pour activer la flotte.', true); return false; }
   let image = safeUrl(s.photo);
   if (image && !(await imageLoads(image))) image = '';

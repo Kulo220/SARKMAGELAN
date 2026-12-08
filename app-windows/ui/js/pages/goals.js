@@ -1,7 +1,7 @@
 // Objectifs : projets du groupe, objectifs perso, dons, cagnotte de l'orga et ses votes, création d'objectif
 import { useState, useEffect } from 'preact/hooks';
 import { html } from '../lib/html.js';
-import { data, user, me, pseudo, toast, ask, askAmount, isOfficer, isAdmin, missing, openProfile } from '../lib/store.js';
+import { data, user, me, pseudo, toast, ask, askAmount, isOfficer, isAdmin, missing, openProfile, goalDraft } from '../lib/store.js';
 import { reloadSoon } from '../lib/db.js';
 import { run } from '../lib/outbox.js';
 import {
@@ -9,6 +9,7 @@ import {
   myTreasuryShare, treasuryAvailable, pendingAllocations, votesOf, treasuryGoals,
 } from '../lib/rules.js';
 import { loadShips, cachedShips, filterShips, shipFacets, priceOf, RENT_DAYS, wikiImage } from '../lib/ships.js';
+import { MiningPlanner } from './mining.js';
 import { fmt, fmtShort, prettyDate, localDate, parseAmount, timeAgo, store, dateTime } from '../lib/util.js';
 import { Panel, Empty, Icon, Who } from '../ui/kit.js';
 
@@ -372,18 +373,19 @@ function shipValues(pick) {
   return { unit: s.price || 0, qty: q, target: (s.price || 0) * q, title: `${n}${s.full}`, where: s.where, days: null };
 }
 function GoalCreate({ onDone }) {
-  const [kind, setKind] = useState('money');
-  const [title, setTitle] = useState('');
-  const [titleAuto, setTitleAuto] = useState(true);
-  const [target, setTarget] = useState('');
+  // objectif proposé par une autre page (vaisseau du catalogue, minerai…) : lu une fois, puis oublié
+  const [draft] = useState(() => goalDraft.peek() || {});
+  useEffect(() => { goalDraft.value = null; }, []);
+  const [kind, setKind] = useState(draft.kind || 'money');
+  const [title, setTitle] = useState(draft.title || '');
+  const [titleAuto, setTitleAuto] = useState(!draft.title);
+  const [target, setTarget] = useState(draft.target ? fmt(draft.target) : '');
   const [personal, setPersonal] = useState(false);
   const [mType, setMType] = useState(MISSION_TYPES[0]);
   const [mOther, setMOther] = useState('');
   const [mCount, setMCount] = useState('10');
-  const [ore, setOre] = useState('');
-  const [scu, setScu] = useState('');
-  const [sell, setSell] = useState('');
-  const [pick, setPick] = useState({ ship: null, mode: 'buy', qty: 1, days: 3 });
+  const [mplan, setMplan] = useState(null); // planificateur de minage : { title, net, details }
+  const [pick, setPick] = useState({ ship: draft.ship || null, mode: draft.mode || 'buy', qty: 1, days: 3 });
   const [busy, setBusy] = useState(false);
   const missionType = mType === '__other' ? mOther.trim() : mType;
   const sv = kind === 'ship' && pick.ship ? shipValues(pick) : null;
@@ -391,7 +393,7 @@ function GoalCreate({ onDone }) {
   let autoTitle = '';
   if (kind === 'missions') { const n = Math.max(1, Math.min(999, parseInt(mCount, 10) || 0)); autoTitle = missionType ? `${n} mission${n > 1 ? 's' : ''} de ${missionType.toLowerCase()}` : ''; }
   if (kind === 'salvage') { const v = parseAmount(target); autoTitle = v > 0 ? `Générer ${fmt(v)} aUEC en salvage` : ''; }
-  if (kind === 'mining') autoTitle = ore ? `${scu ? `${scu} SCU de ` : ''}${ore}` : '';
+  if (kind === 'mining') autoTitle = mplan?.title || '';
   if (sv) autoTitle = sv.title;
   const shownTitle = titleAuto && autoTitle ? autoTitle : title;
   const choose = (k) => { setKind(k); setTitle(''); setTitleAuto(true); setTarget(''); };
@@ -419,7 +421,7 @@ function GoalCreate({ onDone }) {
     if (personal) row.personal = true;
     if (kind === 'missions') row.details = { mission_type: missionType, count: tgt };
     if (kind === 'salvage') row.details = { activity: 'Salvage', since: localDate() };
-    if (kind === 'mining') row.details = { method: ore ? `${ore}${scu ? ` · ${scu} SCU` : ''}` : 'Minage', sell: sell.trim() || null };
+    if (kind === 'mining' && mplan) row.details = mplan.details;
     if (sv) row.details = { mode: pick.mode, days: sv.days, where: sv.where || null, ship_id: pick.ship.id, qty: sv.qty, unit_price: sv.unit };
     const r = await run({ t: 'insert', table: 'goals', row, label: `objectif « ${t} »` });
     setBusy(false);
@@ -456,11 +458,7 @@ function GoalCreate({ onDone }) {
       ${mType === '__other' ? html`<label class="f">Nom du type<input type="text" maxlength="40" placeholder="ex : Escorte" value=${mOther} onInput=${(e) => setMOther(e.currentTarget.value)} /></label>` : null}
       <label class="f">Nombre de missions<input type="number" min="1" max="999" value=${mCount} onInput=${(e) => setMCount(e.currentTarget.value)} /></label>
     </div>` : null}
-    ${kind === 'mining' ? html`<div class="f-row">
-      <label class="f">Minerai<input type="text" maxlength="40" placeholder="ex : Quantainium" value=${ore} onInput=${(e) => setOre(e.currentTarget.value)} /></label>
-      <label class="f">Quantité (SCU)<input type="number" min="0" placeholder="ex : 32" value=${scu} onInput=${(e) => setScu(e.currentTarget.value)} /></label>
-      <label class="f">Où vendre<input type="text" maxlength="60" placeholder="optionnel" value=${sell} onInput=${(e) => setSell(e.currentTarget.value)} /></label>
-    </div><p class="muted small">Le planificateur de minage (raffineries, rendement) arrive avec la page Outils › Minage ; en attendant, indique le montant visé.</p>` : null}
+    ${kind === 'mining' ? html`<${MiningPlanner} oreId=${draft.oreId || null} system=${draft.system || 'all'} onPlan=${(p) => { setMplan(p); if (p) setTarget(fmt(p.net)); }} />` : null}
     <label class="f">Titre<input type="text" maxlength="80" required placeholder=${KIND[kind].ph} value=${shownTitle} onInput=${(e) => { setTitle(e.currentTarget.value); setTitleAuto(false); }} /></label>
     ${kind !== 'missions' ? html`<label class="f">${kind === 'salvage' ? 'Montant à générer en salvage (aUEC)' : 'Montant à atteindre (aUEC)'}
       <input type="text" inputmode="decimal" placeholder=${kind === 'ship' ? 'Prix repris du vaisseau choisi' : 'ex : 34M'} readonly=${kind === 'ship'} value=${sv ? fmt(sv.target) : target} onInput=${(e) => setTarget(e.currentTarget.value)} /></label>` : null}
@@ -474,7 +472,9 @@ const OWNERS = [['all', 'Tous'], ['group', 'Groupe'], ['personal', 'Perso (tous)
 const SORTS = [['recent', 'Plus récents'], ['old', 'Plus anciens'], ['pct', 'Plus avancés'], ['left', 'Bientôt atteints'], ['big', 'Plus gros montants'], ['name', 'Nom']];
 export function Goals() {
   const [ui, setUi] = useState(() => ({ type: 'all', owner: 'all', sort: 'recent', ...store.get('goal-ui-app', {}) }));
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() => !!goalDraft.peek());
+  const draftSeq = goalDraft.value?.seq;
+  useEffect(() => { if (draftSeq) setCreating(true); }, [draftSeq]);
   const set = (p) => setUi((o) => { const n = { ...o, ...p }; store.set('goal-ui-app', n); return n; });
   if (creating) return html`<div class="page goals"><${GoalCreate} onDone=${() => setCreating(false)} /></div>`;
   const all = data.goals.value;

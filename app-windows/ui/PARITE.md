@@ -18,7 +18,7 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Calendrier de la semaine : tâches du joueur, sessions, glisser-déposer (ou flèches ← →) pour changer la date d'une tâche, gardé hors ligne | ✅ | ✅ | beta.6 |
 | Objectifs : liste, filtres, tri, prioritaires, cartes, contributions, ＋ mon argent, dons, confirmation, terminé (vaisseaux ajoutés à la flotte), suppression | ✅ | ✅ | beta.4 |
 | Création d'objectif : vaisseau (catalogue UEX, achat / location, quantité), missions, salvage, montant libre, perso | ✅ | ✅ | beta.4 |
-| Création d'objectif minage avec le planificateur (raffineries, rendement) | ✅ | ⏳ (minage simplifié) | |
+| Création d'objectif minage avec le planificateur (raffineries, méthodes, rendement, gain net) | ✅ | ✅ | beta.8 |
 | Sessions : à venir / passées, présent / peut-être / absent, places, annulation, suppression, création (organisateur inscrit d'office) | ✅ | ✅ | beta.4 |
 | Stats : chiffres clés, gains et heures par semaine, rendement et gains par activité, gains par joueur, jours actifs, saisons passées (période, joueur, gains perso) | ✅ | ✅ | beta.6 |
 | Bons plans | ✅ | ⏳ | |
@@ -29,7 +29,12 @@ Tant qu'une page n'est pas refaite, l'appli affiche un lien « Ouvrir sur le sit
 | Flotte de l'orga : recherche, membre, rôles, tri, rentabilité de ma flotte, location entre membres (tous les deux en jeu) | ✅ | ✅ | beta.7 |
 | Historique : gains (filtre joueur, suppression) et journal d'activité | ✅ | ✅ | beta.7 |
 | Journal d'activité : actions des officiers écrites en clair (rang, solde, blocage, compte créé, mot de passe) | ✅ | ✅ | beta.7 |
-| Outils : Vaisseaux, Minage, Salvage, Commerce, Paye, Équipement | ✅ | ⏳ | |
+| Outils › Vaisseaux : catalogue UEX, filtres, fiche du wiki, « ＋ Ma flotte », « En faire un objectif » | ✅ | ✅ | beta.8 |
+| Outils › Minage et Salvage : tier list, où vendre et raffiner, calculateur de vente, « Noter comme tâche » | ✅ | ✅ | beta.8 |
+| Fiche d'un minerai : « Ajouter au calculateur » et « En faire un objectif » | ✅ | ✅ | beta.8 |
+| Outils › Commerce : meilleures routes selon soute, capital, système, départ, illégal | ✅ | ✅ | beta.8 |
+| Outils › Paye : partage d'une session, qui donne combien à qui, validation par un admin, récap dans le chat, mes fiches envoyées | ✅ | ✅ | beta.8 |
+| Outils › Équipement : catalogue du wiki par catégorie, filtres, fiche et prix des magasins | ✅ | ✅ | beta.8 |
 | Admin | ✅ | ⏳ | |
 | Chat de l'orga : 7 jours de messages, non lus sur l'icône de la barre du haut et le groupe Orga, envoi gardé hors ligne | ✅ | ✅ | beta.7 |
 | Mon appli et mon compte (mises à jour, réglages, raccourcis) | appli 1.2 | ✅ | beta.1 |

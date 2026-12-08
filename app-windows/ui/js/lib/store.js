@@ -100,3 +100,9 @@ export function prefillGain(d) {
   homeTab.value = 'form';
   route.value = 'home';
 }
+// ---------------------------------------------------------------- objectif pré-rempli (depuis Vaisseaux, Minage…)
+export const goalDraft = signal(null); // { kind, ship, mode, ore, scu, sell, target, title }
+export function openGoalDraft(d) {
+  goalDraft.value = { ...d, seq: ++draftSeq };
+  route.value = 'goals';
+}

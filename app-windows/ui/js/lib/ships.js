@@ -85,7 +85,7 @@ export function loadShips() {
 }
 export const cachedShips = () => readCache(true);
 export const priceOf = (s, mode) => (mode === 'rent' ? s.rent : s.price);
-/** filtre + tri. f = { q, maker, role, max, available, sort, mode } */
+/** filtre + tri. f = { q, maker, role, min, max, scu, available, sort, mode } */
 export function filterShips(ships, f) {
   const q = (f.q || '').trim().toLowerCase();
   const pr = (s) => priceOf(s, f.mode);
@@ -94,7 +94,12 @@ export function filterShips(ships, f) {
     if (f.maker && s.maker !== f.maker) return false;
     if (f.role && !s.roles.includes(f.role)) return false;
     if (f.available && !pr(s)) return false;
+    if (f.min && (!pr(s) || pr(s) < f.min)) return false;
     if (f.max && (!pr(s) || pr(s) > f.max)) return false;
+    if (f.scu && f.scu !== '0') {
+      const [lo, hi] = String(f.scu).split('-').map(Number);
+      if (s.scu < lo || (hi && s.scu > hi)) return false;
+    }
     return true;
   });
   const byPrice = (dir) => (a, b) => {
@@ -106,6 +111,8 @@ export function filterShips(ships, f) {
   if (f.sort === 'price-asc') out = out.sort(byPrice(1));
   else if (f.sort === 'price-desc') out = out.sort(byPrice(-1));
   else if (f.sort === 'scu-desc') out = out.sort((a, b) => b.scu - a.scu || a.full.localeCompare(b.full, 'fr'));
+  else if (f.sort === 'scu-asc') out = out.sort((a, b) => (a.scu || Infinity) - (b.scu || Infinity) || a.full.localeCompare(b.full, 'fr'));
+  else if (f.sort === 'rent-asc') out = out.sort((a, b) => (a.rent || Infinity) - (b.rent || Infinity) || a.full.localeCompare(b.full, 'fr'));
   return out;
 }
 export function shipFacets(ships) {
@@ -114,14 +121,27 @@ export function shipFacets(ships) {
     roles: [...new Set(ships.flatMap((s) => s.roles))].sort((a, b) => a.localeCompare(b, 'fr')),
   };
 }
-/** photo de secours (Star Citizen Wiki) quand UEX n'en a pas */
-export async function wikiImage(name) {
+// ---------------------------------------------------------------- fiche Star Citizen Wiki
+const wikiFound = new Map(); // nom -> fiche (ou null si le wiki ne la connaît pas)
+/** fiche du wiki ; undefined = wiki injoignable (on réessaiera), null = vaisseau inconnu du wiki */
+async function wikiLookup(name) {
+  if (wikiFound.has(name)) return wikiFound.get(name);
   try {
     const res = await fetch(`${WIKI}?${new URLSearchParams({ 'filter[name]': name })}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) return '';
+    if (!res.ok) return undefined;
     const list = (await res.json()).data || [];
     const n = name.toLowerCase();
-    const v = list.find((x) => String(x.name).toLowerCase() === n) || list.find((x) => n.includes(String(x.name).toLowerCase())) || list[0];
-    return v?.images?.[0]?.thumbnail_url || v?.images?.[0]?.original_url || '';
-  } catch { return ''; }
+    const low = (x) => String(x.name || '').toLowerCase();
+    const v = list.find((x) => low(x) === n) || list.find((x) => low(x) && (n.includes(low(x)) || low(x).includes(n))) || list[0] || null;
+    wikiFound.set(name, v);
+    return v;
+  } catch { return undefined; }
+}
+/** fiche détaillée (description, dimensions, vitesse…) ; null si indisponible */
+export const wikiShip = async (name) => (await wikiLookup(name)) ?? null;
+/** photo de secours quand UEX n'en a pas : '' si le wiki n'en a pas, null si le wiki ne répond pas */
+export async function wikiImage(name) {
+  const v = await wikiLookup(name);
+  if (v === undefined) return null;
+  return v?.images?.[0]?.thumbnail_url || v?.images?.[0]?.original_url || '';
 }
