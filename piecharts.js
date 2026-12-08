@@ -6,9 +6,17 @@
 let c;
 const VIEW_KEY = 'sark-home-view';
 const PERIOD_KEY = 'sark-pies-period';
-// palette catégorielle (fond sombre), toujours dans cet ordre ; validée daltonisme / contraste
-const PALETTE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'];
-const OTHER = '#5b6b7f';
+// palettes catégorielles, toujours dans cet ordre ; validées daltonisme / contraste sur leur surface :
+// appli Windows 1.2 = fond sombre ; site = thème clair « atelier » (papier #f7f7f2), même ordre que les spécialités
+const DESK = document.documentElement.classList.contains('desktop');
+const PALETTE = DESK
+  ? ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23']
+  : ['#17845a', '#2369b5', '#9a7a00', '#b5203a', '#5f55d8', '#b44a95'];
+const OTHER = DESK ? '#5b6b7f' : '#7b7e83';
+// destination de l'argent (3 parts, toutes voisines) : groupe / cagnotte / perso
+const DEST = DESK
+  ? { goal: PALETTE[0], pot: PALETTE[1], perso: PALETTE[2] }
+  : { goal: '#2a72a6', pot: '#a05e0c', perso: '#7448cf' };
 const PERIODS = [['today', 'Jour'], ['week', '7 jours'], ['month', 'Mois'], ['all', 'Saison']];
 const ui = { view: 'tiles', period: 'all', hover: {} };
 
@@ -143,7 +151,7 @@ export function render() {
     donut({
       id: 'dest', title: 'Où va l\'argent', unit: 'aUEC', totalLabel: 'au total', fmtVal: fmt, shortVal: c.fmtShort,
       data: slices(gains.map((g) => [g.personal ? 'perso' : g.goal_id ? 'goal' : 'pot', Number(g.amount)]),
-        (k) => ({ goal: PALETTE[0], pot: PALETTE[1], perso: PALETTE[2] })[k],
+        (k) => DEST[k],
         (k) => ({ goal: 'Projets groupe', pot: 'Cagnotte', perso: 'Projets perso' })[k]),
     }),
     donut({

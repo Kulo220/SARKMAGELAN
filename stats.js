@@ -1,14 +1,16 @@
 // =====================================================================
 //  Page Statistiques : graphiques SVG (barres), indicateurs, saisons passées
-//  Couleur des barres validée sur la surface sombre (#2aa9e6, L dans la bande, contraste ≥ 3:1)
+//  Appli Windows 1.2 (fond sombre) : barres #2aa9e6, validées sur la surface sombre (contraste ≥ 3:1).
+//  Site (thème clair « atelier ») : barres graphite (12:1 sur le papier), survol jaune cerclé de graphite.
 // =====================================================================
 let c;
-const BAR = '#2aa9e6';
-const BAR_HOVER = '#5cc3f0';
-const INK = '#dbe7f3';
-const INK2 = '#8a9db3';
-const GRID = 'rgba(110, 200, 255, 0.10)';
-const BASE = 'rgba(110, 200, 255, 0.28)';
+const DESK = document.documentElement.classList.contains('desktop');
+const BAR = DESK ? '#2aa9e6' : '#2f3236';
+const BAR_HOVER = DESK ? '#5cc3f0' : '#f2c200';
+const INK = DESK ? '#dbe7f3' : '#1d1e20';
+const INK2 = DESK ? '#8a9db3' : '#505357';
+const GRID = DESK ? 'rgba(110, 200, 255, 0.10)' : 'rgba(29, 30, 32, 0.10)';
+const BASE = DESK ? 'rgba(110, 200, 255, 0.28)' : 'rgba(29, 30, 32, 0.45)';
 const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 const tables = {}; // vue tableau de chaque graphique
 

@@ -38,7 +38,10 @@ const GROUPS = [
 const OTHER = { id: 'other', label: 'Autres', icon: '📦' };
 const groupOf = (type) => GROUPS.find((g) => g.test(type)) || OTHER;
 
-const RARITY_COLORS = { Common: '#c9d6e3', Uncommon: '#3ddc97', Rare: '#39c6ff', Epic: '#b98cff', Legendary: '#ffb547' };
+// couleurs de rareté : appli Windows 1.2 (fond sombre) / site (thème clair, lisibles en texte : contraste ≥ 4,5:1)
+const RARITY_COLORS = document.documentElement.classList.contains('desktop')
+  ? { Common: '#c9d6e3', Uncommon: '#3ddc97', Rare: '#39c6ff', Epic: '#b98cff', Legendary: '#ffb547' }
+  : { Common: '#5b5f66', Uncommon: '#136b48', Rare: '#1f5ba0', Epic: '#5247c4', Legendary: '#8a5200' };
 const GRADE_LABEL = { 1: 'A', 2: 'B', 3: 'C', 4: 'D', A: 'A', B: 'B', C: 'C', D: 'D' };
 
 const st = {

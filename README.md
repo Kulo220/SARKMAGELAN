@@ -22,7 +22,8 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | Fichier | Rôle |
 |---|---|
 | `index.html` | Page unique du site |
-| `style.css` | Thème |
+| `style.css` | Mise en page et composants (couleurs en variables) |
+| `site-theme.css`, `logo-atelier.svg`, `fonts/` (Archivo, Big Shoulders) | Thème « atelier » du site dans un navigateur : tôle alu, graphite, jaune sécurité, titres au pochoir. Sans effet dans l'appli Windows |
 | `app.js` | Connexion, état, temps réel, navigation, accueil, objectifs, calendrier, profil, flotte, chat |
 | `admin.js` | Page Admin : comptes, sauvegardes, saisons |
 | `sessions.js` | Sessions planifiées et rappels |
@@ -35,7 +36,7 @@ Site privé de l'organisation SARK MAGELAN (Star Citizen), réservé aux membres
 | `logsync.js` | Synchronisation avec le `Game.log` du jeu (Chrome, Edge, Opera, Brave, ou l'appli Windows) |
 | `patchnotes.js` | Page Patch notes (comm-links RSI via api.star-citizen.wiki) |
 | `desktop.js` | Bouton « Installer l'appli » et réglages de l'appli Windows |
-| `appshell.js`, `app-theme.css`, `fonts/` | Interface de l'appli Windows 1.2 (console de bord posée sur le site) : sans effet dans un navigateur. La 1.3 a sa propre interface dans `app-windows/ui/` |
+| `appshell.js`, `app-theme.css`, `fonts/` (Saira) | Interface de l'appli Windows 1.2 (console de bord posée sur le site) : sans effet dans un navigateur. La 1.3 a sa propre interface dans `app-windows/ui/` |
 | `deskapp.js` | Lien avec l'appli Windows : session de jeu, saisie rapide, overlay, boutons des notifications, rappels, gains hors ligne |
 | `tips.js` | Page Bons plans |
 | `piecharts.js` | Accueil : vue camemberts |

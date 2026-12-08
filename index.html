@@ -6,15 +6,23 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Tracker</title>
-  <link rel="icon" type="image/svg+xml" href="logo.svg">
-  <meta name="theme-color" content="#070b12">
-  <!-- dans l'appli Windows : barre de titre intégrée (avant l'affichage, pour éviter un saut) -->
-  <script>if (window.sarkDesktop) document.documentElement.classList.add('desktop');</script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612080924">
-  <link rel="stylesheet" href="app-theme.css?v=202612080924">
+  <link rel="icon" type="image/svg+xml" href="logo-atelier.svg">
+  <meta name="theme-color" content="#1d1e20">
+  <!-- dans l'appli Windows : barre de titre intégrée et polices de l'appli (avant l'affichage, pour éviter un saut).
+       Dans un navigateur : thème « atelier » du site (site-theme.css) et ses polices auto-hébergées. -->
+  <script>
+    if (window.sarkDesktop) {
+      document.documentElement.classList.add('desktop');
+      document.write('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        + '<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">');
+    } else {
+      document.write(['archivo-latin', 'big-shoulders-stencil-latin', 'big-shoulders-latin']
+        .map((f) => '<link rel="preload" href="fonts/' + f + '.woff2" as="font" type="font/woff2" crossorigin>').join(''));
+    }
+  </script>
+  <link rel="stylesheet" href="style.css?v=202612081510">
+  <link rel="stylesheet" href="app-theme.css?v=202612081510">
+  <link rel="stylesheet" href="site-theme.css?v=202612081510">
 </head>
 <body>
   <!-- barre de titre de l'appli Windows (cachée dans un navigateur) -->
@@ -27,7 +35,7 @@
   <!-- ===================== CONNEXION ===================== -->
   <section id="login-view" class="login-view" hidden>
     <form id="login-form" class="login-card">
-      <img class="logo-img" src="logo.svg" alt="" width="96" height="96">
+      <img class="logo-img logo-desk" src="logo.svg" alt="" width="96" height="96"><img class="logo-img logo-site" src="logo-atelier.svg" alt="" width="96" height="96">
       <h1 class="group-name">Mon Orga</h1>
       <p class="muted">Accès réservé aux membres</p>
       <label>Pseudo
@@ -47,7 +55,7 @@
   <section id="app-view" hidden>
     <header class="topbar">
       <button type="button" class="menu-btn" id="menu-btn" aria-controls="sidebar" aria-expanded="false" title="Menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-btn-text">Menu</span></button>
-      <div class="brand"><img class="logo-sm-img" src="logo.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
+      <div class="brand"><img class="logo-sm-img logo-desk" src="logo.svg" alt="" width="28" height="28"><img class="logo-sm-img logo-site" src="logo-atelier.svg" alt="" width="28" height="28"> <span class="group-name">Mon Orga</span></div>
       <div class="user">
         <button type="button" id="ingame-btn" class="ingame-btn" title="Indiquer que je suis connecté en jeu"><span class="ig-dot"></span><span class="ig-text">Hors jeu</span></button>
         <button type="button" id="bell-btn" class="bell-btn" title="Notifications">🔔<span class="tab-badge" id="bell-count" hidden></span></button>
@@ -233,7 +241,7 @@
               <button type="button" data-kind="mining">⛏ Minage</button>
               <button type="button" data-kind="missions">📜 Missions</button>
               <button type="button" data-kind="salvage">♻ Salvage</button>
-              <button type="button" data-kind="money">¤ Montant libre</button>
+              <button type="button" data-kind="money">💰 Montant libre</button>
             </div>
           </div>
 
@@ -1011,6 +1019,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612080924"></script>
+  <script type="module" src="app.js?v=202612081510"></script>
 </body>
 </html>

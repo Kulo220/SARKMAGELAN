@@ -1,23 +1,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612080924';
-import * as adminMod from './admin.js?v=202612080924';
-import * as sessionsMod from './sessions.js?v=202612080924';
-import * as statsMod from './stats.js?v=202612080924';
-import * as tradeMod from './trade.js?v=202612080924';
-import * as appshellMod from './appshell.js?v=202612080924';
-import * as deskappMod from './deskapp.js?v=202612080924';
-import * as tipsMod from './tips.js?v=202612080924';
-import * as piesMod from './piecharts.js?v=202612080924';
-import * as desktopMod from './desktop.js?v=202612080924';
-import * as patchMod from './patchnotes.js?v=202612080924';
-import * as notifyMod from './notify.js?v=202612080924';
-import * as profilesMod from './profiles.js?v=202612080924';
-import * as treasuryMod from './treasury.js?v=202612080924';
-import * as payoutMod from './payout.js?v=202612080924';
-import * as logsyncMod from './logsync.js?v=202612080924';
-import { openEquipment } from './equipment.js?v=202612080924';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612080924';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612080924';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081510';
+import * as adminMod from './admin.js?v=202612081510';
+import * as sessionsMod from './sessions.js?v=202612081510';
+import * as statsMod from './stats.js?v=202612081510';
+import * as tradeMod from './trade.js?v=202612081510';
+import * as appshellMod from './appshell.js?v=202612081510';
+import * as deskappMod from './deskapp.js?v=202612081510';
+import * as tipsMod from './tips.js?v=202612081510';
+import * as piesMod from './piecharts.js?v=202612081510';
+import * as desktopMod from './desktop.js?v=202612081510';
+import * as patchMod from './patchnotes.js?v=202612081510';
+import * as notifyMod from './notify.js?v=202612081510';
+import * as profilesMod from './profiles.js?v=202612081510';
+import * as treasuryMod from './treasury.js?v=202612081510';
+import * as payoutMod from './payout.js?v=202612081510';
+import * as logsyncMod from './logsync.js?v=202612081510';
+import { openEquipment } from './equipment.js?v=202612081510';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081510';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081510';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -83,6 +83,11 @@ const SPECIALTIES = [
   { id: 'Missions', label: 'Missions', icon: '📜', color: '#b98cff' },
   { id: 'Récupération / Loot', label: 'Récupération', icon: '🧰', color: '#c9d6e3' },
 ];
+// site (thème clair « atelier ») : mêmes familles de teintes, foncées pour le fond clair ;
+// palette validée daltonisme / contraste, identique à celle des camemberts (même ordre)
+if (!document.documentElement.classList.contains('desktop')) {
+  ['#17845a', '#2369b5', '#9a7a00', '#b5203a', '#5f55d8', '#b44a95'].forEach((col, i) => { SPECIALTIES[i].color = col; });
+}
 // seuils = aUEC gagnés au total dans les tâches de ce secteur
 const LEVELS = [
   { n: 1, name: 'Recrue', min: 0 },
@@ -1377,7 +1382,7 @@ const goalForm = { ships: null, shown: 48, miningReady: false, mining: { method:
 const KIND = {
   ship: { label: 'Vaisseau', sym: '🚀', hint: 'Choisis un vaisseau dans la liste ci-dessus : le prix en jeu est repris automatiquement.', ph: 'ex : Anvil Carrack' },
   mining: { label: 'Minage', sym: '⛏', hint: 'Titre et montant calculés à partir du plan de minage ci-dessus (modifiables).', ph: 'ex : 32 SCU de Quantainium' },
-  money: { label: 'Objectif', sym: '¤', hint: 'Donne un titre et le montant à atteindre.', ph: 'ex : Fonds pour le prochain vaisseau' },
+  money: { label: 'Objectif', sym: '💰', hint: 'Donne un titre et le montant à atteindre.', ph: 'ex : Fonds pour le prochain vaisseau' },
   missions: { label: 'Missions', sym: '📜', hint: 'Choisis le type et le nombre de missions ci-dessus : le titre se remplit tout seul.', ph: 'ex : 12 missions de cargo planétaire' },
   salvage: { label: 'Salvage', sym: '♻', hint: 'Indique le montant à générer en salvage.', ph: 'ex : Générer 130 000 aUEC en salvage' },
 };
