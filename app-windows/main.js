@@ -19,6 +19,7 @@ const {
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
+const crypto = require('node:crypto');
 const { watchGame, findLauncher } = require('./lib/game');
 const { createTools } = require('./lib/tools');
 const { createQueue } = require('./lib/offline');
@@ -125,6 +126,8 @@ async function ready() {
 
   const ALLOWED = new Set(['notifications', 'clipboard-sanitized-write', 'fullscreen']);
   const ses = session.defaultSession;
+  // agent ordinaire (sans « Electron » ni le nom de l'appli) : certains serveurs d'images et d'API refusent les applis
+  ses.setUserAgent(ses.getUserAgent().replace(/\s+(Electron|sark-magelan|SARK[ _-]?MAGELAN)\/\S+/gi, ''));
   ses.setPermissionRequestHandler((wc, perm, cb, details) => cb(ALLOWED.has(perm) && trustedUrl(details?.requestingUrl || wc.getURL())));
   ses.setPermissionCheckHandler((_wc, perm, origin) => ALLOWED.has(perm) && trustedOrigin(origin));
 
@@ -169,6 +172,7 @@ async function serveUi(req) {
     if (u.host !== 'app') return new Response('Introuvable', { status: 404 });
     rel = decodeURIComponent(u.pathname);
   } catch { return new Response('Adresse invalide', { status: 400 }); }
+  if (rel === '/img') return serveImage(new URL(req.url).searchParams.get('u'));
   if (!rel || rel === '/') rel = '/index.html';
   const file = path.normalize(path.join(UI_DIR, rel));
   // rien en dehors du dossier de l'interface
@@ -179,6 +183,47 @@ async function serveUi(req) {
     const body = await fsp.readFile(file);
     return new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
   } catch { return new Response('Introuvable', { status: 404 }); }
+}
+
+// ---------------------------------------------------------------- photos (vaisseaux, objets, objectifs)
+// Les photos d'UEX et du wiki passent par l'appli (sark://app/img?u=…) : elles sont téléchargées avec un
+// navigateur ordinaire (certains serveurs refusent l'appli), gardées sur le PC et donc visibles hors ligne.
+const IMG_MAX = 8 * 1024 * 1024;
+const imgDir = () => path.join(app.getPath('userData'), 'img-cache');
+const imgLoading = new Map();
+function imageAllowed(raw) {
+  try {
+    const u = new URL(String(raw || ''));
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    const h = u.hostname.toLowerCase();
+    if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.')) return null;
+    return u;
+  } catch { return null; }
+}
+async function serveImage(raw) {
+  const u = imageAllowed(raw);
+  if (!u) return new Response('Adresse refusée', { status: 400 });
+  const key = crypto.createHash('sha1').update(u.href).digest('hex');
+  const file = path.join(imgDir(), key);
+  try {
+    const [body, type] = await Promise.all([fsp.readFile(file), fsp.readFile(`${file}.type`, 'utf8')]);
+    return new Response(body, { headers: { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' } });
+  } catch { /* pas encore sur le PC */ }
+  if (!imgLoading.has(key)) {
+    imgLoading.set(key, (async () => {
+      const res = await net.fetch(u.href, { headers: { Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8' }, redirect: 'follow' });
+      const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!res.ok || !type.startsWith('image/') || type.includes('svg')) throw new Error(`image ${res.status} ${type}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > IMG_MAX) throw new Error('image trop grande');
+      try { await fsp.mkdir(imgDir(), { recursive: true }); await fsp.writeFile(file, buf); await fsp.writeFile(`${file}.type`, type); } catch { /* disque plein : on sert quand même */ }
+      return { buf, type };
+    })().finally(() => imgLoading.delete(key)));
+  }
+  try {
+    const { buf, type } = await imgLoading.get(key);
+    return new Response(buf, { headers: { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' } });
+  } catch { return new Response('Image indisponible', { status: 502 }); }
 }
 
 // ---------------------------------------------------------------- raccourcis clavier globaux (même en jeu)

@@ -6,7 +6,7 @@ import { data, user, me, toast, live, missing, openModal, closeModal, openProfil
 import { reloadSoon } from '../lib/db.js';
 import { run } from '../lib/outbox.js';
 import {
-  activeFleet, fleetModels, fleetKey, activeRentalOf, timeLeft, inGame, roiOf, safeUrl, RENT_HOURS, hLabel,
+  activeFleet, fleetModels, fleetKey, activeRentalOf, timeLeft, inGame, roiOf, safeUrl, imgSrc, RENT_HOURS, hLabel,
 } from '../lib/rules.js';
 import { fmt, parseAmount, store, dateTime } from '../lib/util.js';
 import { Panel, Empty, Kpi, Who, Icon } from '../ui/kit.js';
@@ -98,7 +98,7 @@ function RentLines({ m }) {
 function ShipImg({ url }) {
   const [broken, setBroken] = useState(false);
   const u = safeUrl(url);
-  return u && !broken ? html`<img src=${u} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />` : html`<span class="fl-noimg">🚀</span>`;
+  return u && !broken ? html`<img src=${imgSrc(u)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />` : html`<span class="fl-noimg">🚀</span>`;
 }
 
 function FleetCard({ m }) {

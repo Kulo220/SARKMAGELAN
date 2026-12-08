@@ -33,7 +33,7 @@ L'interface est une application à part entière dans `ui/`, servie par l'appli 
 - `ui/vendor/` : bibliothèques embarquées (Preact, htm, signaux, supabase-js ; versions dans `VERSIONS.txt`)
 - `ui/PARITE.md` : avancement page par page par rapport au site
 
-Les versions de test (`1.3.0-beta.N`) sont publiées en « pré-version » : les applis 1.2 ne les reçoivent pas, celles qui ont installé une version de test reçoivent les suivantes puis la 1.3 finale. Le nom garde « beta » jusqu'au bout (la pré-version de la 1.3 est la beta.9) : electron-updater ne propose pas les versions « rc » aux applis en « beta ».
+Les versions de test (`1.3.0-beta.N`) sont publiées en « pré-version » : les applis 1.2 ne les reçoivent pas, celles qui ont installé une version de test reçoivent les suivantes puis la 1.3 finale. Le nom garde « beta » jusqu'au bout (la pré-version de la 1.3 a commencé à la beta.9) : electron-updater ne propose pas les versions « rc » aux applis en « beta ».
 
 ## Installer
 

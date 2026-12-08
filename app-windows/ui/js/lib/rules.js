@@ -190,6 +190,12 @@ export const KIND = {
 };
 export const MISSION_TYPES = ['Cargo planétaire', 'Cargo stellaire', 'Cargo interstellaire', 'Livraison de colis', 'Chasse de primes', 'Mercenaire', 'Contrat de salvage', 'Contrat de minage', 'Investigation'];
 /** adresse d'image sûre (http/https seulement) */
+/** adresse d'une photo à afficher : dans l'appli, elle passe par sark://app/img (téléchargée par l'appli et gardée sur le PC) */
+export function imgSrc(u) {
+  const s = safeUrl(u);
+  if (!s || !s.startsWith('https:') || typeof location === 'undefined' || location.protocol !== 'sark:') return s;
+  return `/img?u=${encodeURIComponent(s)}`;
+}
 export function safeUrl(u) {
   try {
     const url = new URL(String(u || '').trim());

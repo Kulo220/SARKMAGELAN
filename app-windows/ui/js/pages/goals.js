@@ -5,7 +5,7 @@ import { data, user, me, pseudo, toast, ask, askAmount, isOfficer, isAdmin, miss
 import { reloadSoon } from '../lib/db.js';
 import { run } from '../lib/outbox.js';
 import {
-  goalProgress, goalGains, isCount, isOwner, lockedFor, sum, KIND, MISSION_TYPES, safeUrl, treasuryCash, treasuryPledges,
+  goalProgress, goalGains, isCount, isOwner, lockedFor, sum, KIND, MISSION_TYPES, safeUrl, imgSrc, treasuryCash, treasuryPledges,
   myTreasuryShare, treasuryAvailable, pendingAllocations, votesOf, treasuryGoals,
 } from '../lib/rules.js';
 import { loadShips, cachedShips, filterShips, shipFacets, priceOf, RENT_DAYS, wikiImage } from '../lib/ships.js';
@@ -118,7 +118,7 @@ async function toggleGoal(g) {
 function GoalImage({ goal, k }) {
   const [broken, setBroken] = useState(false);
   const url = safeUrl(goal.image_url);
-  if (url && !broken) return html`<div class="gc-img"><img src=${url} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} /><span class="gc-kind">${k.label}</span></div>`;
+  if (url && !broken) return html`<div class="gc-img"><img src=${imgSrc(url)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} /><span class="gc-kind">${k.label}</span></div>`;
   return html`<div class=${`gc-img sym k-${goal.kind}`}><span class="gc-sym">${k.sym}</span><span class="gc-kind">${k.label}</span></div>`;
 }
 function ContribList({ goal }) {
@@ -352,7 +352,7 @@ function ShipPicker({ pick, setPick }) {
       const price = priceOf(s, pick.mode);
       const on = pick.ship?.id === s.id;
       return html`<button type="button" key=${s.id} class=${`sp-card ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => setPick({ ...pick, ship: s })}>
-        <span class="sp-img">${safeUrl(s.photo) ? html`<img src=${safeUrl(s.photo)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />` : html`<span>🚀</span>`}</span>
+        <span class="sp-img">${safeUrl(s.photo) ? html`<img src=${imgSrc(s.photo)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />` : html`<span>🚀</span>`}</span>
         <span class="sp-maker">${s.maker}</span><span class="sp-name">${s.name}</span>
         <span class="sp-meta">${s.roles.slice(0, 2).join(' · ')}${s.scu ? ` · ${fmt(s.scu)} SCU` : ''}</span>
         <span class="sp-price">${price ? `${fmt(price)} aUEC${rent ? ' / jour' : ''}` : rent ? 'Pas en location' : 'Pas en vente'}</span>

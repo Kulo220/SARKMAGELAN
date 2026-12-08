@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { html } from '../lib/html.js';
 import { openModal } from '../lib/store.js';
-import { safeUrl } from '../lib/rules.js';
+import { safeUrl, imgSrc } from '../lib/rules.js';
 import { fmt, store } from '../lib/util.js';
 import { Panel, Empty, Icon } from '../ui/kit.js';
 
@@ -111,7 +111,7 @@ async function fetchPage(url) {
 function Thumb({ i }) {
   const [broken, setBroken] = useState(false);
   const u = safeUrl(i.thumb);
-  return u && !broken ? html`<img src=${u} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />` : html`<span>${groupOf(i.type).icon}</span>`;
+  return u && !broken ? html`<img src=${imgSrc(u)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />` : html`<span>${groupOf(i.type).icon}</span>`;
 }
 const Rarity = ({ r }) => (RARITY[r] ? html`<span class="chip" style=${`color:${RARITY[r]};border-color:color-mix(in srgb, ${RARITY[r]} 40%, transparent)`}>${r}</span>` : null);
 
@@ -182,7 +182,7 @@ function ItemSheet({ uuid }) {
   const wiki = safeUrl(item.web_url) || 'https://starcitizen.tools';
   return html`<div class="eq-sheet">
     <div class="eq-sheet-head">
-      ${hero ? html`<img class="eq-hero" src=${hero} alt="" referrerpolicy="no-referrer" />` : null}
+      ${hero ? html`<img class="eq-hero" src=${imgSrc(hero)} alt="" referrerpolicy="no-referrer" />` : null}
       <div>
         <span class="fl-maker">${item.manufacturer?.name || ''}</span>
         <div class="fl-roles">
@@ -190,7 +190,7 @@ function ItemSheet({ uuid }) {
           ${item.sub_type_label && item.sub_type_label !== 'Undefined' ? html`<span class="chip">${item.sub_type_label}</span>` : null}
           <${Rarity} r=${item.rarity} />
         </div>
-        ${gallery.length > 1 ? html`<div class="eq-gallery">${gallery.map((u) => html`<button key=${u} type="button" onClick=${() => setHero(u)} aria-label="Voir cette image"><img src=${u} alt="" loading="lazy" referrerpolicy="no-referrer" /></button>`)}</div>` : null}
+        ${gallery.length > 1 ? html`<div class="eq-gallery">${gallery.map((u) => html`<button key=${u} type="button" onClick=${() => setHero(u)} aria-label="Voir cette image"><img src=${imgSrc(u)} alt="" loading="lazy" referrerpolicy="no-referrer" /></button>`)}</div>` : null}
       </div>
     </div>
     <h3 class="sub-h">Description</h3>

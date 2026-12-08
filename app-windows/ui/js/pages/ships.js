@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'preact/hooks';
 import { html } from '../lib/html.js';
 import { data, user, missing, openModal, closeModal, openGoalDraft, pseudo } from '../lib/store.js';
-import { activeFleet, safeUrl } from '../lib/rules.js';
+import { activeFleet, safeUrl, imgSrc } from '../lib/rules.js';
 import { loadShips, cachedShips, filterShips, shipFacets, wikiShip, wikiImage } from '../lib/ships.js';
 import { fmt, store } from '../lib/util.js';
 import { Panel, Empty, Icon } from '../ui/kit.js';
@@ -50,7 +50,7 @@ function ShipPhoto({ s }) {
     return () => { alive = false; };
   }, [s.id, p.src, p.stage]);
   const onError = () => setP((o) => (o.stage === 'uex' ? { src: photos[s.name] || '', stage: 'wiki' } : { src: '', stage: 'none' }));
-  return p.src ? html`<img src=${p.src} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${onError} />` : html`<span class="sh-rocket">🚀</span>`;
+  return p.src ? html`<img src=${imgSrc(p.src)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${onError} />` : html`<span class="sh-rocket">🚀</span>`;
 }
 
 const myCount = (id) => activeFleet().filter((r) => r.ship_id === id && r.owner_id === user.value?.id).length;
