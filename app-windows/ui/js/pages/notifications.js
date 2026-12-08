@@ -2,7 +2,8 @@
 import { useEffect } from 'preact/hooks';
 import { html } from '../lib/html.js';
 import { data, user, toast, ask, missing, isAdmin, route } from '../lib/store.js';
-import { sb, reloadSoon, patchRows } from '../lib/db.js';
+import { reloadSoon } from '../lib/db.js';
+import { run } from '../lib/outbox.js';
 import { hLabel } from '../lib/rules.js';
 import { fmt, timeAgo, dateTime } from '../lib/util.js';
 import { Empty, Icon } from '../ui/kit.js';
@@ -10,16 +11,16 @@ import { Empty, Icon } from '../ui/kit.js';
 const ICON = { rental_request: '🔑', rental_accepted: '✅', rental_refused: '❌', rental_ended: '⏹', rental_share: '💰', payroll_pending: '📨', payslip: '💵', payroll_rejected: '❌', payroll_approved: '✅', allocation_reverted: '↩' };
 
 async function respond(r, accept) {
-  const { data: res, error } = await sb.rpc('respond_ship_rental', { p_id: r.id, p_accept: accept });
-  if (error) { toast(error.message, true); return; }
-  toast(res === 'active' ? 'Location acceptée 🔑' : 'Demande refusée');
+  const x = await run({ t: 'rpc', fn: 'respond_ship_rental', args: { p_id: r.id, p_accept: accept }, label: accept ? 'location acceptée' : 'location refusée' });
+  if (!x.ok) { toast(x.error?.message || 'Erreur', true); return; }
+  toast(`${accept ? 'Location acceptée 🔑' : 'Demande refusée'}${x.offline ? ' (envoyé dès que la base répond)' : ''}`);
   reloadSoon(200);
 }
 async function endRental(r) {
   if (!await ask({ title: 'Terminer la location ?', text: `Le ${r.ship_name || 'vaisseau'} est rendu maintenant.`, ok: 'Terminer la location' })) return;
-  const { error } = await sb.rpc('cancel_ship_rental', { p_id: r.id });
-  if (error) { toast(error.message, true); return; }
-  toast('Location terminée');
+  const x = await run({ t: 'rpc', fn: 'cancel_ship_rental', args: { p_id: r.id }, label: 'fin de location' });
+  if (!x.ok) { toast(x.error?.message || 'Erreur', true); return; }
+  toast(`Location terminée${x.offline ? ' (envoyé dès que la base répond)' : ''}`);
   reloadSoon(200);
 }
 
@@ -75,20 +76,14 @@ function Extra({ n }) {
 }
 
 async function markAllRead() {
-  const now = new Date().toISOString();
-  const meId = user.value.id;
-  patchRows('notifications', (list) => list.map((n) => (n.read_at || n.user_id !== meId ? n : { ...n, read_at: now })));
-  await sb.from('notifications').update({ read_at: now }).eq('user_id', meId).is('read_at', null);
+  await run({ t: 'update', table: 'notifications', row: { read_at: new Date().toISOString() }, match: { user_id: user.value.id }, isNull: ['read_at'], label: 'notifications lues' });
 }
 async function remove(id) {
-  patchRows('notifications', (list) => list.filter((n) => n.id !== id));
-  await sb.from('notifications').delete().eq('id', id);
+  await run({ t: 'delete', table: 'notifications', match: { id }, label: 'notification supprimée' });
 }
 async function clearAll() {
   if (!await ask({ title: 'Tout supprimer ?', text: 'Toutes tes notifications seront effacées.', ok: 'Tout supprimer', danger: true })) return;
-  const meId = user.value.id;
-  patchRows('notifications', (list) => list.filter((n) => n.user_id !== meId));
-  await sb.from('notifications').delete().eq('user_id', meId);
+  await run({ t: 'delete', table: 'notifications', match: { user_id: user.value.id }, label: 'notifications supprimées' });
 }
 
 export function Notifications() {

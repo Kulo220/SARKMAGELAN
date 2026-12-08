@@ -1,25 +1,32 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612080856';
-import * as adminMod from './admin.js?v=202612080856';
-import * as sessionsMod from './sessions.js?v=202612080856';
-import * as statsMod from './stats.js?v=202612080856';
-import * as tradeMod from './trade.js?v=202612080856';
-import * as appshellMod from './appshell.js?v=202612080856';
-import * as deskappMod from './deskapp.js?v=202612080856';
-import * as tipsMod from './tips.js?v=202612080856';
-import * as piesMod from './piecharts.js?v=202612080856';
-import * as desktopMod from './desktop.js?v=202612080856';
-import * as patchMod from './patchnotes.js?v=202612080856';
-import * as notifyMod from './notify.js?v=202612080856';
-import * as profilesMod from './profiles.js?v=202612080856';
-import * as treasuryMod from './treasury.js?v=202612080856';
-import * as payoutMod from './payout.js?v=202612080856';
-import * as logsyncMod from './logsync.js?v=202612080856';
-import { openEquipment } from './equipment.js?v=202612080856';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612080856';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612080856';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612080924';
+import * as adminMod from './admin.js?v=202612080924';
+import * as sessionsMod from './sessions.js?v=202612080924';
+import * as statsMod from './stats.js?v=202612080924';
+import * as tradeMod from './trade.js?v=202612080924';
+import * as appshellMod from './appshell.js?v=202612080924';
+import * as deskappMod from './deskapp.js?v=202612080924';
+import * as tipsMod from './tips.js?v=202612080924';
+import * as piesMod from './piecharts.js?v=202612080924';
+import * as desktopMod from './desktop.js?v=202612080924';
+import * as patchMod from './patchnotes.js?v=202612080924';
+import * as notifyMod from './notify.js?v=202612080924';
+import * as profilesMod from './profiles.js?v=202612080924';
+import * as treasuryMod from './treasury.js?v=202612080924';
+import * as payoutMod from './payout.js?v=202612080924';
+import * as logsyncMod from './logsync.js?v=202612080924';
+import { openEquipment } from './equipment.js?v=202612080924';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612080924';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612080924';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
+const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
+const authStorage = {
+  getItem: (k) => { try { return (remembered() ? localStorage : sessionStorage).getItem(k); } catch { return null; } },
+  setItem: (k, v) => { try { (remembered() ? localStorage : sessionStorage).setItem(k, v); } catch { /* indisponible */ } },
+  removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* indisponible */ } },
+};
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storage: authStorage, persistSession: true, autoRefreshToken: true } });
 const SC_API = 'https://api.star-citizen.wiki/api/vehicles';
 
 // ---------------------------------------------------------------- état
@@ -179,12 +186,14 @@ function toEmail(id) {
   return v.includes('@') ? v : `${v}@${LOGIN_DOMAIN || 'sark.local'}`;
 }
 
+$('#login-remember').checked = remembered();
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('#login-btn');
   const err = $('#login-error');
   btn.disabled = true;
   err.hidden = true;
+  try { localStorage.setItem('sark-remember', $('#login-remember').checked ? '1' : '0'); } catch { /* indisponible */ }
   const { error } = await sb.auth.signInWithPassword({
     email: toEmail($('#login-email').value),
     password: $('#login-password').value,

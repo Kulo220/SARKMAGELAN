@@ -8,7 +8,8 @@
 // =====================================================================
 import { signal } from '@preact/signals';
 import { user, toast, ask, prefillGain } from './store.js';
-import { sb, reloadSoon } from './db.js';
+import { reloadSoon } from './db.js';
+import { run } from './outbox.js';
 import { bridge } from './bridge.js';
 import { fmt, localDate } from './util.js';
 
@@ -376,7 +377,7 @@ function transaction(tx) {
   const entry = { kind: tx.kind, item: tx.item, shop: tx.shop, qty: tx.qty, price: tx.price, at: tx.at.toISOString(), commodity: tx.commodity };
   if (tx.kind === 'Buy') {
     if (tx.commodity) addBasis(tx.item, tx.qty, tx.price);
-    if (st.balance) enqueue(() => sb.rpc('adjust_my_balance', { p_delta: -tx.price, p_reason: `Achat ${tx.item}` }));
+    if (st.balance) enqueue({ t: 'rpc', fn: 'adjust_my_balance', args: { p_delta: -tx.price, p_reason: `Achat ${tx.item}` }, label: `achat ${tx.item}` });
   } else {
     const cost = tx.commodity ? takeBasis(tx.item, tx.qty) : 0;
     const profit = tx.price - cost;
@@ -385,16 +386,16 @@ function transaction(tx) {
     if (st.sells && profit > 0) {
       const t = tx.at;
       const activity = !tx.commodity ? 'Récupération / Loot' : SALVAGE.test(tx.item) ? 'Salvage' : ORE.test(tx.item) && !cost ? 'Minage' : 'Cargo / Commerce';
-      enqueue(() => sb.from('gains').insert({
+      enqueue({ t: 'insert', table: 'gains', label: `vente ${tx.item}`, row: {
         player_id: user.value.id, amount: profit, personal: true, source: 'gamelog', activity,
         task: `${cost ? 'Revente' : 'Vente'} : ${tx.item}${!tx.commodity && tx.qty > 1 ? ` ×${tx.qty}` : ''}`.slice(0, 80),
         note: `Synchro jeu${tx.shop ? ` · ${tx.shop}` : ''}${cost ? ` · vendu ${fmt(tx.price)} − acheté ${fmt(cost)}` : ''}`,
         earned_on: localDate(t), ended_at: hm(t),
-      }));
+      } });
       // le gain (bénéfice) est ajouté au solde par la base ; on rend aussi l'argent de l'achat
-      if (cost > 0 && st.balance) enqueue(() => sb.rpc('adjust_my_balance', { p_delta: cost, p_reason: `Revente ${tx.item}` }));
+      if (cost > 0 && st.balance) enqueue({ t: 'rpc', fn: 'adjust_my_balance', args: { p_delta: cost, p_reason: `Revente ${tx.item}` }, label: `revente ${tx.item}` });
     } else if (st.balance) {
-      enqueue(() => sb.rpc('adjust_my_balance', { p_delta: tx.price, p_reason: `Vente ${tx.item}` }));
+      enqueue({ t: 'rpc', fn: 'adjust_my_balance', args: { p_delta: tx.price, p_reason: `Vente ${tx.item}` }, label: `vente ${tx.item}` });
     }
   }
   const log = [entry, ...load('tx', [])].slice(0, 200);
@@ -402,10 +403,11 @@ function transaction(tx) {
   txs.value = log;
 }
 
-// envois à la base l'un après l'autre, puis rafraîchissement
-function enqueue(fn) {
+// envois à la base l'un après l'autre (gardés hors ligne si la base ne répond pas), puis rafraîchissement
+function enqueue(op) {
   s.queue = s.queue.then(async () => {
-    const { error } = await fn();
+    const r = await run(op);
+    const error = r.ok ? null : r.error;
     if (error) toast(/adjust_my_balance|source/i.test(error.message) ? 'Synchro : lance le script SQL « base complète » pour mettre à jour la base.' : `Synchro : ${error.message}`, true);
   }).catch((e) => console.error(e));
   reloadSoon(1500);

@@ -4,7 +4,8 @@ import { html } from '../lib/html.js';
 import { data, user, me, pseudo, gainDraft, toast, ask, missing, homeTab } from '../lib/store.js';
 import { openQuick } from '../lib/desk.js';
 import { bridge } from '../lib/bridge.js';
-import { sb, reloadSoon } from '../lib/db.js';
+import { reloadSoon } from '../lib/db.js';
+import { run } from '../lib/outbox.js';
 import {
   sum, totalsByPlayer, gainsForPeriod, PERIODS, goalById, currentSeasonStart, isCount, forcedActivity, gainTargets,
   gainShipOptions, roiOf, myPendingDonations, taskSuggestions,
@@ -273,9 +274,9 @@ function Donations() {
       ? { title: 'Confirmer le don ?', text: `Tu as bien reçu ${fmt(c.amount)} aUEC de ${pseudo(c.from_id)} dans le jeu ?`, ok: '✓ Reçu' }
       : { title: 'Refuser le don ?', text: `Refuser le don de ${fmt(c.amount)} aUEC de ${pseudo(c.from_id)} (pas reçu) ?`, ok: 'Refuser', danger: true });
     if (!yes) return;
-    const { error } = await sb.from('goal_contributions').update({ status: ok ? 'confirmed' : 'rejected' }).eq('id', c.id);
-    if (error) { toast(error.message, true); return; }
-    toast(ok ? 'Don confirmé, merci ! 🎉' : 'Don refusé');
+    const r = await run({ t: 'update', table: 'goal_contributions', row: { status: ok ? 'confirmed' : 'rejected' }, match: { id: c.id }, label: ok ? 'don confirmé' : 'don refusé' });
+    if (!r.ok) { toast(r.error?.message || 'Erreur', true); return; }
+    toast(`${ok ? 'Don confirmé, merci ! 🎉' : 'Don refusé'}${r.offline ? ' (envoyé dès que la base répond)' : ''}`);
     reloadSoon(300);
   };
   return html`<${Panel} class="don attn" title=${`🎁 Dons à confirmer (${list.length})`} aside="Vérifie en jeu que tu as bien reçu l'argent avant de confirmer.">

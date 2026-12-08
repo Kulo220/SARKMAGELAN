@@ -12,7 +12,8 @@ Application de bureau (Electron) de l'orga, avec **sa propre interface** (« con
 - **Overlay** (1.1) : mini panneau semi-transparent toujours au premier plan (chrono, argent noté, achats/ventes, missions à noter), affiché tout seul quand le jeu tourne (Ctrl+Alt+O), déplaçable.
 - **Notifications à boutons** (1.1) : accepter/refuser une location, valider une fiche de paie, voter pour la cagnotte depuis la notification Windows ; rappel 15 min avant une session avec « Lancer le jeu ».
 - **Menu de l'icône** (1.1) : solde, prochaine session, temps de jeu, raccourcis (noter un gain, overlay, RSI Launcher, bons plans).
-- **Mode hors ligne** (1.1) : sans internet, les gains (formulaire, saisie rapide) sont gardés sur le PC et envoyés au retour du réseau.
+- **Mode hors ligne** (1.3) : la base est copiée sur le PC à chaque lancement et au moins une fois par jour. Sans internet ou si la base est en panne, on peut se connecter hors ligne (le mot de passe est vérifié avec une empreinte PBKDF2 gardée sur le PC, jamais le mot de passe lui-même) et la console affiche cette copie. **Toutes les actions** (gains, dons, réponses aux sessions, votes, locations, achats et ventes du jeu) sont gardées dans la file `offline-queue.json`, affichées tout de suite et envoyées dans l'ordre au retour de la connexion.
+- **Se souvenir de moi** (1.3) : connexion automatique au lancement, même hors ligne ; sinon la session dure le temps que l'appli est ouverte.
 - **Lecture des récompenses à l'écran** (1.1, expérimental, désactivé par défaut) : capture juste après « Contract Complete », lecture du montant (Tesseract, hors ligne), proposé à valider. Les captures restent en mémoire.
 
 ## Interface de l'appli (1.2)
@@ -27,7 +28,7 @@ Les fonctions restent celles du site (mêmes données, mises à jour en même te
 L'interface est une application à part entière dans `ui/`, servie par l'appli sous l'adresse `sark://app/` (protocole propre à l'appli, fichiers locaux, politique de sécurité stricte : seules la base de l'orga et quelques API publiques sont joignables).
 
 - `ui/index.html`, `ui/css/console.css` : page et thème « console de bord »
-- `ui/js/lib/` : accès à la base (`db.js`, copie locale `cache.js`), règles de l'orga (`rules.js`), enregistrement des gains (`gains.js`), synchro du jeu (`logsync.js`), fonctions de l'appli Windows (`desk.js`)
+- `ui/js/lib/` : accès à la base et connexion hors ligne (`db.js`, copie locale `cache.js`), boîte d'envoi des actions (`outbox.js`), règles de l'orga (`rules.js`), enregistrement des gains (`gains.js`), synchro du jeu (`logsync.js`), fonctions de l'appli Windows (`desk.js`)
 - `ui/js/ui/`, `ui/js/pages/` : cadre (barre, rail, palette Ctrl+K) et pages
 - `ui/vendor/` : bibliothèques embarquées (Preact, htm, signaux, supabase-js ; versions dans `VERSIONS.txt`)
 - `ui/PARITE.md` : avancement page par page par rapport au site

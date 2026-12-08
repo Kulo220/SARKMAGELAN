@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202612080856">
-  <link rel="stylesheet" href="app-theme.css?v=202612080856">
+  <link rel="stylesheet" href="style.css?v=202612080924">
+  <link rel="stylesheet" href="app-theme.css?v=202612080924">
 </head>
 <body>
   <!-- barre de titre de l'appli Windows (cachée dans un navigateur) -->
@@ -36,6 +36,7 @@
       <label>Mot de passe
         <input type="password" id="login-password" autocomplete="current-password" required>
       </label>
+      <label class="check login-remember"><input type="checkbox" id="login-remember" checked> <span>Se souvenir de moi <small class="muted">(connexion automatique sur cet appareil)</small></span></label>
       <button type="submit" class="btn btn-primary" id="login-btn">Se connecter</button>
       <p id="login-error" class="error" hidden></p>
       <button type="button" class="link login-app" data-app-install>💻 Télécharger l'appli Windows</button>
@@ -1010,6 +1011,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612080856"></script>
+  <script type="module" src="app.js?v=202612080924"></script>
 </body>
 </html>

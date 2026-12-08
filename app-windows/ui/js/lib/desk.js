@@ -9,8 +9,9 @@
 import { signal, effect } from '@preact/signals';
 import { bridge } from './bridge.js';
 import { user, data, me, pseudo, unread, route, toast, loaded } from './store.js';
-import { sb, reloadSoon } from './db.js';
-import { saveQuick, flushOffline, lastTarget } from './gains.js';
+import { sb, reloadSoon, sessionLive } from './db.js';
+import { saveQuick, lastTarget } from './gains.js';
+import { run, flush as flushOutbox, refreshPending, pendingOps } from './outbox.js';
 import { sync, pending, sessionStats, autoStartForGame, bootSync, resetSync } from './logsync.js';
 import { gainTargets, isCount, nextEvent, inGame } from './rules.js';
 import { SPECIALTIES, fmt, durMs, localDate } from './util.js';
@@ -43,7 +44,7 @@ export function initDesk() {
   bridge.onGoto((tab) => go(tab));
   bridge.onQuickSubmit(async ({ id, payload }) => bridge.quickResult(id, await saveQuick(payload)));
   bridge.onNotifAction((a) => onAction(a));
-  bridge.onOffline((n) => { offlineCount.value = Number(n) || 0; if (n) flush(); });
+  bridge.onOffline((n) => { offlineCount.value = Number(n) || 0; refreshPending(); });
   window.addEventListener('online', () => flush());
   bridge.setTitlebar?.({ color: '#070b12', symbolColor: '#d8c7a6', height: 44 })?.catch?.(() => {});
   refreshPrefs();
@@ -148,7 +149,7 @@ async function endSession() {
   const entry = { start: cur.start, end, minutes, missions: st.missionsDone || 0, pending: st.pendingSession || 0, earned, buys: st.buys || 0, sells: st.sells || 0 };
   if (minutes >= 1) { sessions.value = [entry, ...load('sessions', [])].slice(0, 30); save('sessions', sessions.value); }
   // statut « en jeu » retiré (le jeu est fermé)
-  if (me.value.in_game_until) await sb.from('profiles').update({ in_game_until: null }).eq('id', uid());
+  if (me.value.in_game_until && sessionLive()) await sb.from('profiles').update({ in_game_until: null }).eq('id', uid());
   if (minutes < 1) return;
   const parts = [
     `${entry.missions} mission${entry.missions > 1 ? 's' : ''}${entry.pending ? ` (${entry.pending} à noter)` : ''}`,
@@ -162,7 +163,7 @@ async function endSession() {
 /** prolonge le statut « en jeu » tant que Star Citizen tourne */
 async function keepInGame() {
   const p = me.value;
-  if (!p?.id || (inGame(p) && new Date(p.in_game_until) - new Date() > 3 * 3600000)) return;
+  if (!p?.id || !sessionLive() || (inGame(p) && new Date(p.in_game_until) - new Date() > 3 * 3600000)) return;
   await sb.from('profiles').update({ in_game_until: new Date(Date.now() + 4 * 3600000).toISOString() }).eq('id', uid());
 }
 
@@ -239,8 +240,7 @@ function wireEffects() {
 }
 
 async function flush() {
-  const left = await flushOffline();
-  if (typeof left === 'number') offlineCount.value = left;
+  await flushOutbox();
 }
 
 // ---------------------------------------------------------------- boutons des notifications Windows
@@ -250,17 +250,17 @@ async function onAction({ ref, index }) {
   const report = (ok, msg) => { bridge.notify(ok ? '✓ C\'est fait' : '⚠ Action impossible', msg, 'notifications'); toast(msg, !ok); };
   if (kind === 'rental' && id) {
     const accept = index === 0;
-    const { error } = await sb.rpc('respond_ship_rental', { p_id: id, p_accept: accept });
-    report(!error, error ? error.message : accept ? 'Location acceptée 🔑' : 'Location refusée');
+    const r = await run({ t: 'rpc', fn: 'respond_ship_rental', args: { p_id: id, p_accept: accept }, label: accept ? 'location acceptée' : 'location refusée' });
+    report(r.ok, r.ok ? `${accept ? 'Location acceptée 🔑' : 'Location refusée'}${r.offline ? ' (envoyé dès que la base répond)' : ''}` : r.error?.message);
   } else if (kind === 'payroll' && id) {
     if (index === 0) {
-      const { error } = await sb.rpc('review_payroll', { p_id: id, p_approve: true, p_data: null, p_note: null });
-      report(!error, error ? error.message : 'Fiche de paie validée ✓');
+      const r = await run({ t: 'rpc', fn: 'review_payroll', args: { p_id: id, p_approve: true, p_data: null, p_note: null }, label: 'fiche de paie validée' });
+      report(r.ok, r.ok ? `Fiche de paie validée ✓${r.offline ? ' (envoyé dès que la base répond)' : ''}` : r.error?.message);
     } else bridge.show('admin');
   } else if (kind === 'alloc' && id) {
     const yes = index === 0;
-    const { error } = await sb.rpc('vote_allocation', { p_id: id, p_vote: yes });
-    report(!error, error ? error.message : yes ? 'Vote « oui » enregistré pour la cagnotte' : 'Vote « non » enregistré');
+    const r = await run({ t: 'rpc', fn: 'vote_allocation', args: { p_id: id, p_vote: yes }, label: `vote « ${yes ? 'oui' : 'non'} » cagnotte` });
+    report(r.ok, r.ok ? `${yes ? 'Vote « oui » enregistré pour la cagnotte' : 'Vote « non » enregistré'}${r.offline ? ' (envoyé dès que la base répond)' : ''}` : r.error?.message);
   } else if (kind === 'session' && id) {
     if (index === 0 && !game.value.running) bridge.launchGame();
     else bridge.show('sessions');

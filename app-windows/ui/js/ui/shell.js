@@ -4,9 +4,10 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { useSignal } from '@preact/signals';
 import { html } from '../lib/html.js';
 import {
-  route, user, me, unread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab,
+  route, user, me, unread, toasts, modal, closeModal, ask, online, fresh, lastSync, syncError, isOfficer, homeTab, offlineSession,
 } from '../lib/store.js';
-import { signOut, loadAll } from '../lib/db.js';
+import { signOut, loadAll, reconnect, canReconnect } from '../lib/db.js';
+import { pendingOps, flushing } from '../lib/outbox.js';
 import { bridge } from '../lib/bridge.js';
 import { prefs, game, offlineCount, openQuick, toggleOverlay, launchGame } from '../lib/desk.js';
 import { sync } from '../lib/logsync.js';
@@ -188,15 +189,21 @@ export function ModalHost() {
 }
 export function Banner() {
   const off = !online.value;
-  const n = offlineCount.value;
+  const n = pendingOps.value.length;
   const t = lastSync.value ? new Date(lastSync.value).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const waiting = n ? ` ${n} action${n > 1 ? 's' : ''} en attente d'envoi.` : '';
+  if (offlineSession.value) {
+    return html`<div class="banner off"><${Icon} name="wifi" size=${18} />
+      <span><strong>Mode hors ligne</strong> : données du ${t || '…'}. Tout ce que tu fais est gardé sur ce PC et envoyé dès que la connexion revient.${waiting}</span>
+      ${!off ? html`<button type="button" class="btn btn-sm" onClick=${async () => { if (!(await reconnect()) && !canReconnect()) signOut(); }}>${canReconnect() ? 'Se reconnecter' : 'Se reconnecter (mot de passe)'}</button>` : null}</div>`;
+  }
   if (off) {
     return html`<div class="banner off"><${Icon} name="wifi" size=${18} />
-      <span>Pas de connexion${t ? ` : tu vois les données du ${t}` : ''}. Tes gains sont gardés sur ce PC et envoyés tout seuls au retour du réseau${n ? ` (${n} en attente)` : ''}.</span></div>`;
+      <span>Pas de connexion${t ? ` : tu vois les données du ${t}` : ''}. Tout ce que tu fais est gardé sur ce PC et envoyé dès que la connexion revient.${waiting}</span></div>`;
   }
-  if (n) return html`<div class="banner"><span>Envoi de ${n} gain${n > 1 ? 's' : ''} noté${n > 1 ? 's' : ''} hors ligne…</span></div>`;
+  if (n) return html`<div class="banner"><span>${flushing.value ? 'Envoi' : 'En attente d\'envoi'} de ${n} action${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''} hors ligne…</span></div>`;
   if (syncError.value && !fresh.value) {
-    return html`<div class="banner off"><span>Base de l'orga injoignable${t ? ` : tu vois la copie du ${t}` : ''} (${syncError.value}).</span>
+    return html`<div class="banner off"><span>Base de l'orga injoignable${t ? ` : tu vois la copie du ${t}` : ''} (${syncError.value}). Tes actions sont gardées et envoyées dès qu'elle répond.</span>
       <button type="button" class="btn btn-sm" onClick=${() => loadAll().catch(() => {})}>Réessayer</button></div>`;
   }
   return null;

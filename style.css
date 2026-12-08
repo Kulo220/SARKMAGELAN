@@ -1243,3 +1243,5 @@ html.desktop .login-app, html.desktop [data-notif-perm] { display: none; }
 .app-beta .btn { margin-right: 8px; }
 
 .app-beta .btn { text-decoration: none; }
+.login-remember { white-space: normal; align-items: flex-start; margin: 2px 0 12px; text-align: left; font-size: 0.9rem; }
+.login-remember input { margin-top: 3px; }

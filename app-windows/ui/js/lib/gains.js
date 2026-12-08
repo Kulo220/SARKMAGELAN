@@ -1,34 +1,36 @@
 // Enregistrer un gain : formulaire de l'accueil, saisie rapide (raccourci global),
 // montant lu à l'écran, file hors ligne. Mêmes règles que le site.
 import { data, user, pseudo, toast } from './store.js';
-import { sb, reloadSoon } from './db.js';
-import { bridge } from './bridge.js';
+import { reloadSoon } from './db.js';
+import { run } from './outbox.js';
 import { goalById, isCount, lockedFor, forcedActivity, fleetEarned } from './rules.js';
-import { fmt, fmtPct, localDate, nowHHMM, isNetErr, store } from './util.js';
+import { fmt, fmtPct, localDate, nowHHMM, store } from './util.js';
 import { removePending } from './logsync.js';
 
 const uid = () => user.value?.id;
 export const rememberTarget = (target) => store.setRaw('gain-target', ['personal', 'pot'].includes(target) ? target : 'pot');
 export const lastTarget = () => store.raw('gain-target', 'personal') || 'personal';
 
-/** insertion avec les mêmes replis que le site si la base n'est pas à jour */
+/** insertion (directe ou gardée hors ligne) avec les mêmes replis que le site si la base n'est pas à jour */
 async function insertRow(row) {
-  let { error } = await sb.from('gains').insert(row);
+  const ins = (r) => run({ t: 'insert', table: 'gains', row: r, label: `gain « ${r.task || 'Gain'} »` });
+  let r = await ins(row);
   let warn = '';
-  if (error && row.fleet_id && /fleet_id/i.test(error.message)) {
+  const msg = () => String(r.error?.message || '');
+  if (!r.ok && row.fleet_id && /fleet_id/i.test(msg())) {
     const { fleet_id: _f, ...rest } = row;
-    ({ error } = await sb.from('gains').insert(rest));
+    r = await ins(rest);
     warn = 'Lance le script SQL « base complète » pour suivre la rentabilité des vaisseaux.';
   }
-  if (error && row.missions && /missions/i.test(error.message)) return { error: new Error('La base doit être mise à jour pour les objectifs de missions (script SQL dans le chat).') };
-  if (error && row.personal && /personal/i.test(error.message)) return { error: new Error('La base doit être mise à jour pour les gains personnels (script SQL dans le chat).') };
-  if (error && /task|started_at|ended_at/i.test(error.message)) {
+  if (!r.ok && row.missions && /missions/i.test(msg())) return { error: new Error('La base doit être mise à jour pour les objectifs de missions (script SQL dans le chat).') };
+  if (!r.ok && row.personal && /personal/i.test(msg())) return { error: new Error('La base doit être mise à jour pour les gains personnels (script SQL dans le chat).') };
+  if (!r.ok && /task|started_at|ended_at/i.test(msg())) {
     const { task, started_at: _s, ended_at: _e, ...old } = row;
     old.note = [task, row.note].filter(Boolean).join(' — ');
-    ({ error } = await sb.from('gains').insert(old));
+    r = await ins(old);
     warn = 'Horaires non enregistrés : base à mettre à jour.';
   }
-  return { error, warn };
+  return { error: r.ok ? null : r.error, warn, offline: !!r.offline };
 }
 
 /**
@@ -73,20 +75,19 @@ export async function submitGain(f) {
   }
   let res;
   try { res = await insertRow(row); } catch (e) { res = { error: e }; }
-  // sans connexion : le gain est gardé sur ce PC et envoyé au retour du réseau
-  if (res.error && !donationTo && bridge?.offline && isNetErr(res.error)) {
-    await bridge.offline.add({ kind: 'row', row });
-    toast(`📴 Pas de connexion : +${fmt(amount)} aUEC gardés, envoyés tout seuls au retour du réseau`);
+  if (res.error) { toast(res.error.message || String(res.error), true); return false; }
+  const kept = res.offline ? ' (gardé sur ce PC : envoyé dès que la base répond)' : '';
+  if (donationTo) {
+    const d = await run({ t: 'insert', table: 'goal_contributions', label: `don à ${pseudo(donationTo.created_by)}`, row: {
+      goal_id: donationTo.id, from_id: uid(), amount, kind: 'donation', status: 'pending', note: task,
+    } });
+    if (!d.ok) toast(`Tâche enregistrée, mais le don n'a pas pu être créé : ${d.error?.message}`, true);
+    else toast(`Tâche enregistrée et don de ${fmt(amount)} aUEC envoyé à ${pseudo(donationTo.created_by)} (en attente) 🎁${kept}`);
+    reloadSoon(300);
     return true;
   }
-  if (res.error) { toast(res.error.message || String(res.error), true); return false; }
-  if (donationTo) {
-    const { error: dErr } = await sb.from('goal_contributions').insert({
-      goal_id: donationTo.id, from_id: uid(), amount, kind: 'donation', status: 'pending', note: task,
-    });
-    if (dErr) toast(`Tâche enregistrée, mais le don n'a pas pu être créé : ${dErr.message}`, true);
-    else toast(`Tâche enregistrée et don de ${fmt(amount)} aUEC envoyé à ${pseudo(donationTo.created_by)} (en attente) 🎁`);
-    reloadSoon(300);
+  if (res.offline) {
+    toast(`📴 +${fmt(amount)} aUEC ${personal ? 'perso ' : ''}notés hors ligne : gardés sur ce PC et envoyés tout seuls dès que la base répond`);
     return true;
   }
   const usedShip = row.fleet_id && data.fleet.value.find((r) => r.id === row.fleet_id);
@@ -122,52 +123,11 @@ export async function saveQuick(payload) {
   rememberTarget(payload.target);
   let res;
   try { res = await insertRow(row); } catch (e) { res = { error: e }; }
-  if (res.error && isNetErr(res.error) && bridge?.offline) {
-    await bridge.offline.add({ kind: 'row', row });
-    if (payload.missionIds?.length) removePending(payload.missionIds);
-    return { ok: true, offline: true };
-  }
   if (res.error) return { ok: false, error: res.error.message || String(res.error) };
   if (payload.missionIds?.length) removePending(payload.missionIds);
+  if (res.offline) return { ok: true, offline: true };
   toast(`+${fmt(row.amount)} aUEC ${row.personal ? 'perso ' : ''}notés 💰`);
   reloadSoon(300);
   return { ok: true };
 }
 
-// ---------------------------------------------------------------- file hors ligne
-let flushing = false;
-/** envoie les gains notés hors ligne ; renvoie le nombre restant en attente (ou null) */
-export async function flushOffline() {
-  if (flushing || !bridge?.offline || !uid() || !navigator.onLine) return null;
-  flushing = true;
-  try {
-    const items = await bridge.offline.list();
-    if (!items.length) return 0;
-    const done = [];
-    let sent = 0;
-    for (const it of items) {
-      const row = it.kind === 'row' ? { ...it.row, player_id: uid() } : buildQuickRow(it.payload);
-      let { error } = await sb.from('gains').insert(row); // eslint-disable-line no-await-in-loop
-      if (error && isNetErr(error)) break; // toujours pas de réseau : on réessaiera
-      if (error && row.goal_id) {
-        // objectif supprimé ou terminé entre-temps : gardé comme gain perso
-        const { goal_id: _g, missions: _m, ...plain } = row;
-        ({ error } = await sb.from('gains').insert({ ...plain, personal: true })); // eslint-disable-line no-await-in-loop
-      }
-      if (error) toast(`Gain hors ligne refusé (${row.task}) : ${error.message}`, true);
-      else sent += 1;
-      done.push(it.qid);
-    }
-    const left = done.length ? await bridge.offline.done(done) : items.length;
-    if (sent) {
-      toast(`📶 Connexion revenue : ${sent} gain${sent > 1 ? 's' : ''} noté${sent > 1 ? 's' : ''} hors ligne envoyé${sent > 1 ? 's' : ''}`);
-      reloadSoon(300);
-    }
-    return left;
-  } catch (e) {
-    console.warn('envoi hors ligne', e);
-    return null;
-  } finally {
-    flushing = false;
-  }
-}

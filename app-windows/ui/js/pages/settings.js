@@ -1,11 +1,12 @@
 // Mon appli et mon compte : mises à jour, réglages de l'appli Windows, compte
 import { useState, useEffect } from 'preact/hooks';
 import { html } from '../lib/html.js';
-import { me, user, ask, route, lastSync, fresh } from '../lib/store.js';
-import { signOut, loadAll } from '../lib/db.js';
+import { me, user, ask, route, lastSync, fresh, offlineSession } from '../lib/store.js';
+import { signOut, loadAll, rememberMe, setRemember, lastFullCopy } from '../lib/db.js';
+import { pendingOps, flush } from '../lib/outbox.js';
 import { bridge } from '../lib/bridge.js';
 import { prefs, refreshPrefs, setPref, game, offlineCount, openQuick, toggleOverlay, launchGame } from '../lib/desk.js';
-import { fmt, keyLabel, durMs } from '../lib/util.js';
+import { fmt, keyLabel, durMs, timeAgo } from '../lib/util.js';
 import { mainGrade } from '../lib/rules.js';
 import { Panel } from '../ui/kit.js';
 
@@ -49,6 +50,8 @@ function Updates() {
 
 function Account() {
   const p = me.value;
+  const [remember, setRem] = useState(rememberMe);
+  const full = lastFullCopy();
   const g = mainGrade(user.value?.id);
   const t = lastSync.value ? new Date(lastSync.value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   return html`<${Panel} title="Mon compte">
@@ -57,10 +60,12 @@ function Account() {
       <dt>Rôle</dt><dd>${ROLE[p.role] || ROLE.member}</dd>
       ${g ? html`<dt>Grade principal</dt><dd>${g.spec.icon} ${g.spec.label} · ${g.name} (niveau ${g.n})</dd>` : null}
       <dt>Solde</dt><dd>${fmt(p.balance || 0)} aUEC</dd>
-      <dt>Données</dt><dd>${fresh.value ? `à jour (${t})` : t ? `copie locale du ${t}` : '…'}</dd>
+      <dt>Données</dt><dd>${offlineSession.value ? `mode hors ligne (copie du ${t})` : fresh.value ? `à jour (${t})` : t ? `copie locale du ${t}` : '…'}</dd>
+      <dt>Copie complète sur ce PC</dt><dd>${full ? new Date(full).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'pas encore'}</dd>
     </dl>
+    <label class="check"><input type="checkbox" checked=${remember} onChange=${(e) => { setRemember(e.currentTarget.checked); setRem(e.currentTarget.checked); }} /> <span>Se souvenir de moi sur ce PC <small class="muted">(connexion automatique au lancement, même hors ligne)</small></span></label>
     <div class="row-btns">
-      <button type="button" class="btn btn-sm btn-ghost" onClick=${() => loadAll().catch(() => {})}>Actualiser les données</button>
+      <button type="button" class="btn btn-sm btn-ghost" disabled=${offlineSession.value} onClick=${() => loadAll().catch(() => {})}>Télécharger toute la base maintenant</button>
       <button type="button" class="btn btn-sm btn-ghost" onClick=${async () => { if (await ask({ title: 'Se déconnecter ?', text: 'Il faudra entrer à nouveau ton pseudo et ton mot de passe.', ok: 'Se déconnecter' })) signOut(); }}>Se déconnecter</button>
     </div>
   <//>`;
@@ -102,15 +107,23 @@ function Features() {
       <${Check} k="ocr">Lire le montant de la récompense à l'écran à la fin d'une mission<//>
       <p class="muted small">Juste après « Contract Complete », l'appli regarde l'écran et cherche un montant en aUEC. Il est seulement <strong>proposé</strong> : tu le valides d'un clic dans le journal de bord ou la saisie rapide. Rien n'est enregistré ni envoyé. Peut ne pas marcher selon la résolution, la langue du jeu ou les patchs.</p>
     <//>
-    <${Panel} title="Hors ligne">
-      <p class="muted small">Sans internet, la console affiche les dernières données reçues, et tes gains (formulaire, saisie rapide) sont gardés sur ce PC puis envoyés tout seuls au retour du réseau.${offlineCount.value ? html` <strong>${offlineCount.value} en attente.</strong>` : null}</p>
-    <//>`;
+  `;
+}
+
+function Offline() {
+  const list = pendingOps.value;
+  const name = (it) => it.op?.label || (it.kind === 'row' ? `gain « ${it.row?.task || ''} » (${fmt(it.row?.amount)} aUEC)` : it.kind === 'quick' ? `saisie rapide (${fmt(it.payload?.amount)} aUEC)` : it.op?.fn || it.op?.table);
+  return html`<${Panel} title="Hors ligne" aside=${list.length ? `${list.length} en attente` : 'rien en attente'}>
+    <p class="muted small">La base de l'orga est copiée sur ce PC à chaque lancement puis au moins une fois par jour (et mise à jour en direct quand la connexion est bonne). Sans internet, ou si la base est en panne, la console affiche cette copie et garde <strong>tout ce que tu fais</strong> : gains, dons, réponses aux sessions, votes, locations, achats et ventes du jeu. Tout est envoyé dans l'ordre dès que la connexion revient, même après avoir fermé l'appli.</p>
+    ${list.length ? html`<ul class="rows">${list.slice(0, 30).map((it) => html`<li key=${it.qid}><span class="grow">${name(it)}</span><small class="muted">${timeAgo(it.at)}</small></li>`)}</ul>
+      <div class="row-btns"><button type="button" class="btn btn-sm" disabled=${offlineSession.value} onClick=${() => flush()}>Envoyer maintenant</button></div>` : null}
+  <//>`;
 }
 
 export function Settings() {
   return html`<div class="page settings">
     <div class="cols">
-      <div><${Account} />${bridge ? html`<${Updates} />` : null}
+      <div><${Account} /><${Offline} />${bridge ? html`<${Updates} />` : null}
         <${Panel} title="Raccourcis clavier">
           <ul class="keys">
             <li><kbd>Ctrl</kbd> + <kbd>K</kbd> aller à une page ou une action</li>

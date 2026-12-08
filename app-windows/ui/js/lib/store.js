@@ -9,6 +9,8 @@ export const route = signal('bridge');
 export const lastSync = signal(0); // dernier chargement complet réussi (ms)
 export const fresh = signal(false); // données reçues du réseau depuis le lancement (sinon : copie locale)
 export const syncError = signal('');
+export const offlineSession = signal(false); // connecté sans la base (mot de passe vérifié sur ce PC)
+export const live = signal(false); // vraie session avec la base (les envois sont possibles)
 
 /** une table de la base = un signal contenant un tableau (remplacé à chaque changement) */
 export const TABLES = {

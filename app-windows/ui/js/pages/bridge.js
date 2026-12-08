@@ -2,7 +2,8 @@
 import { useState, useEffect } from 'preact/hooks';
 import { html } from '../lib/html.js';
 import { data, user, me, pseudo, route, toast } from '../lib/store.js';
-import { sb, reloadSoon } from '../lib/db.js';
+import { reloadSoon } from '../lib/db.js';
+import { run } from '../lib/outbox.js';
 import { bridge } from '../lib/bridge.js';
 import { live, sessions, prefs, openQuick, toggleOverlay, launchGame, validateOcr } from '../lib/desk.js';
 import { pending, noteRun, noteMission } from '../lib/logsync.js';
@@ -89,11 +90,11 @@ function Account() {
 async function rsvp(ev, st) {
   const meId = user.value.id;
   const cur = data.rsvps.value.find((r) => r.event_id === ev.id && r.player_id === meId);
-  const { error } = cur?.status === st
-    ? await sb.from('event_rsvps').delete().eq('event_id', ev.id).eq('player_id', meId)
-    : await sb.from('event_rsvps').upsert({ event_id: ev.id, player_id: meId, status: st, updated_at: new Date().toISOString() });
-  if (error) { toast(error.message, true); return; }
-  toast(cur?.status === st ? 'Réponse retirée' : st === 'yes' ? 'Tu es inscrit à la session' : st === 'maybe' ? 'Noté : peut-être' : 'Noté : pas dispo');
+  const r = cur?.status === st
+    ? await run({ t: 'delete', table: 'event_rsvps', match: { event_id: ev.id, player_id: meId }, label: `réponse à « ${ev.title} »` })
+    : await run({ t: 'upsert', table: 'event_rsvps', onConflict: 'event_id,player_id', row: { event_id: ev.id, player_id: meId, status: st, updated_at: new Date().toISOString() }, label: `réponse à « ${ev.title} »` });
+  if (!r.ok) { toast(r.error?.message || 'Erreur', true); return; }
+  toast(`${cur?.status === st ? 'Réponse retirée' : st === 'yes' ? 'Tu es inscrit à la session' : st === 'maybe' ? 'Noté : peut-être' : 'Noté : pas dispo'}${r.offline ? ' (envoyé dès que la base répond)' : ''}`);
   reloadSoon(300);
 }
 function NextSession() {
