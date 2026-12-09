@@ -226,6 +226,38 @@ async function serveImage(raw) {
   } catch { return new Response('Image indisponible', { status: 502 }); }
 }
 
+// ---------------------------------------------------------------- reprise des données de l'appli 1.2
+// La 1.2 affichait le site : ses sessions de jeu sont dans le stockage du site, sur ce PC. Une fenêtre cachée
+// ouvre une page inexistante du site (page 404 de GitHub, aucun script de l'orga) pour relire ce stockage.
+let legacyRun = null;
+function legacySessions() {
+  if (legacyRun) return legacyRun;
+  legacyRun = new Promise((resolve) => {
+    const w = new BrowserWindow({ show: false, width: 400, height: 300, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    const done = (v) => { clearTimeout(timer); if (!w.isDestroyed()) w.destroy(); resolve(v); };
+    const timer = setTimeout(() => done(null), 20000);
+    w.webContents.on('will-navigate', (e) => e.preventDefault());
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    w.webContents.once('did-finish-load', async () => {
+      try {
+        const out = await w.webContents.executeJavaScript(`(() => {
+          const r = {};
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            const m = /^sark-desk-(.+)-sessions$/.exec(k || '');
+            if (m) { try { r[m[1]] = JSON.parse(localStorage.getItem(k)); } catch {} }
+          }
+          return r;
+        })()`, true);
+        done(out && typeof out === 'object' ? out : {});
+      } catch { done(null); }
+    });
+    w.webContents.once('did-fail-load', () => done(null));
+    w.loadURL('https://kulo220.github.io/SARKMAGELAN/__sark-reprise-1-2__').catch(() => done(null));
+  }).finally(() => { setTimeout(() => { legacyRun = null; }, 1000); });
+  return legacyRun;
+}
+
 // ---------------------------------------------------------------- raccourcis clavier globaux (même en jeu)
 function registerShortcuts() {
   globalShortcut.unregisterAll();
@@ -711,6 +743,8 @@ function registerIpc() {
   handle('log:show', (p) => { if (allowedLog(p)) shell.showItemInFolder(p); });
 
   // jeu, menu de l'icône, saisie rapide, overlay
+  // sessions de jeu notées par l'appli 1.2 (rangées dans le stockage du site) : récupérées une fois
+  handle('desk:legacySessions', () => legacySessions());
   handle('desk:game', () => (game ? { running: game.state.running, since: game.state.since } : { running: false, since: null }));
   handle('desk:launch-game', () => launchGame());
   handle('desk:tray-info', (o) => {

@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('sarkDesktop', {
   onFocus: on('desk:focus'),
   // Star Citizen
   game: () => call('desk:game'),
+  legacySessions: () => call('desk:legacySessions'),
   onGame: on('desk:game'),
   launchGame: () => call('desk:launch-game'),
   ocrReward: () => call('desk:ocr'),

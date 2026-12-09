@@ -79,6 +79,7 @@ export async function refreshPrefs() {
 async function onLogin() {
   sessions.value = load('sessions', []);
   session.value = load('session', null);
+  importLegacySessions();
   // les propositions de la cagnotte déjà là ne déclenchent pas de notification
   const known = new Set(load('allocSeen', []));
   for (const a of data.allocations.value) known.add(a.id);
@@ -86,8 +87,27 @@ async function onLogin() {
   await bootSync();
   let g = { running: false, since: null };
   try { g = await bridge.game(); } catch { /* ancien pont */ }
-  if (g?.running) onGame(g, true); else game.value = g || game.value;
+  if (g?.running) onGame(g, true);
+  else {
+    game.value = g || game.value;
+    // session restée ouverte (appli fermée ou PC éteint pendant la partie) : on la termine à sa dernière trace
+    if (load('session', null)) endSession(true);
+  }
   flush();
+}
+/** sessions notées par l'appli 1.2 (une seule fois, réessayé tant que ça n'a pas marché) */
+async function importLegacySessions() {
+  if (load('legacyDone', false) || !bridge.legacySessions) return;
+  let all = null;
+  try { all = await bridge.legacySessions(); } catch { all = null; }
+  if (!all || !uid()) return;
+  const old = Array.isArray(all[uid()]) ? all[uid()].filter((x) => x && Number.isFinite(x.start) && Number.isFinite(x.minutes)) : [];
+  const cur = load('sessions', []);
+  const seen = new Set(cur.map((x) => x.start));
+  const merged = [...cur, ...old.filter((x) => !seen.has(x.start))].sort((a, b) => b.start - a.start).slice(0, 30);
+  save('sessions', merged);
+  save('legacyDone', true);
+  sessions.value = merged;
 }
 function onLogout() {
   resetSync();
@@ -106,6 +126,7 @@ function tick() {
   if (ticks % 6 === 0) { reminders(); allocationVotes(); } // toutes les 30 s
   if (offlineCount.value && ticks % 12 === 0) flush(); // toutes les minutes
   if (game.value.running && ticks % 120 === 0) keepInGame(); // toutes les 10 min
+  if (game.value.running && ticks % 12 === 0) { const cur = load('session', null); if (cur) save('session', { ...cur, last: Date.now() }); } // dernière trace de la partie
 }
 
 // ---------------------------------------------------------------- session de jeu
@@ -117,7 +138,8 @@ function onGame(g, atBoot = false) {
     const cur = load('session', null);
     // appli relancée pendant le jeu : on garde la session en cours (si elle a moins de 12 h)
     const keep = (atBoot || was) && cur && Math.abs((game.value.since || Date.now()) - cur.start) < 12 * 3600000;
-    if (!keep) save('session', { start: game.value.since || Date.now() });
+    if (!keep && cur) endSession(true); // ancienne partie jamais terminée : rangée dans l'historique
+    if (!keep) save('session', { start: game.value.since || Date.now(), last: Date.now() });
     session.value = load('session', null);
     keepInGame();
     if (prefs.value.autoSync !== false) autoStartForGame(game.value.since || Date.now());
@@ -129,7 +151,7 @@ export function sessionStart() {
   const cur = session.value;
   return cur?.start || (game.value.running ? game.value.since : null);
 }
-const earnedSince = (since) => data.gains.value.filter((g) => g.player_id === uid() && new Date(g.created_at).getTime() >= since).reduce((t, g) => t + Number(g.amount), 0);
+const earnedSince = (since, until = Infinity) => data.gains.value.filter((g) => { const t = new Date(g.created_at).getTime(); return g.player_id === uid() && t >= since && t <= until; }).reduce((t, g) => t + Number(g.amount), 0);
 const syncState = () => (sync.value.running ? (sync.value.waiting ? 'waiting' : 'active') : null);
 /** chiffres de la session en direct (le Pont, l'overlay) */
 export function live() {
@@ -141,20 +163,21 @@ export function live() {
   };
 }
 
-async function endSession() {
+async function endSession(stale = false) {
   const cur = load('session', null);
   save('session', null);
   session.value = null;
   if (!cur) return;
-  const end = Date.now();
+  // session restée ouverte : elle s'est arrêtée à sa dernière trace (au moins le début), pas maintenant
+  const end = stale ? Math.max(cur.start, cur.last || cur.start) : Date.now();
   const minutes = Math.round((end - cur.start) / 60000);
   const st = sessionStats(cur.start);
-  const earned = earnedSince(cur.start);
+  const earned = earnedSince(cur.start, stale ? end + 15 * 60000 : Infinity); // gains notés juste après la partie compris
   const entry = { start: cur.start, end, minutes, missions: st.missionsDone || 0, pending: st.pendingSession || 0, earned, buys: st.buys || 0, sells: st.sells || 0 };
   if (minutes >= 1) { sessions.value = [entry, ...load('sessions', [])].slice(0, 30); save('sessions', sessions.value); }
   // statut « en jeu » retiré (le jeu est fermé)
-  if (me.value.in_game_until && sessionLive()) await sb.from('profiles').update({ in_game_until: null }).eq('id', uid());
-  if (minutes < 1) return;
+  if (!stale && me.value.in_game_until && sessionLive()) await sb.from('profiles').update({ in_game_until: null }).eq('id', uid());
+  if (minutes < 1 || stale) return; // pas de notification pour une partie déjà finie
   const parts = [
     `${entry.missions} mission${entry.missions > 1 ? 's' : ''}${entry.pending ? ` (${entry.pending} à noter)` : ''}`,
     `+${fmt(earned)} aUEC notés`,
