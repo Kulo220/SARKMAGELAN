@@ -12,6 +12,7 @@ import { loadShips, filterShips, wikiImage } from '../lib/ships.js';
 import {
   fmt, fmtShort, fmtPct, prettyDate, minutesBetween, hhmm, parseAmount, SPECIALTIES, ACTIVITIES, specById, levelFor,
 } from '../lib/util.js';
+import { ShipPic } from '../ui/shippic.js';
 import { Panel, Empty, Kpi, Grade, Icon } from '../ui/kit.js';
 import { requestRental } from './fleet.js';
 
@@ -106,7 +107,7 @@ function View({ p }) {
           const rent = activeRentalOf(r.id);
           const asked = !isMe && data.rentals.value.some((x) => x.fleet_id === r.id && x.status === 'pending' && x.renter_id === uid());
           return html`<li key=${r.id}>
-            <span class="mf-thumb">${safeUrl(r.image_url) ? html`<img src=${imgSrc(r.image_url)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />` : '🚀'}</span>
+            <span class="mf-thumb"><${ShipPic} url=${r.image_url} shipId=${r.ship_id} name=${r.ship_name} empty=${'🚀'} /></span>
             <span class="mf-name"><strong>${r.ship_name}</strong><small class="muted">${r.maker || ''}${r.rental_end ? ' · loué en jeu' : ''}${rent ? ` · loué à un membre, reste ${timeLeft(rent.ends_at)}` : ''}</small></span>
             ${asked ? html`<small class="muted">⏳ demande envoyée</small>`
               : !isMe && !r.rental_end && !rent ? html`<button type="button" class="btn btn-sm btn-ghost" onClick=${() => requestRental(r)}>🔑 Louer</button>` : null}
@@ -260,13 +261,13 @@ function MyFleet({ focus }) {
       ${err ? html`<li class="error small">Catalogue indisponible (${err}).</li>` : null}
       ${ships && !found.length ? html`<li class="muted small">Aucun vaisseau trouvé.</li>` : null}
       ${found.map((s) => html`<li key=${s.id}>
-        <span class="mf-thumb">${safeUrl(s.photo) ? html`<img src=${imgSrc(s.photo)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />` : '🚀'}</span>
+        <span class="mf-thumb"><${ShipPic} url=${s.photo} shipId=${s.id} name=${s.name} empty=${'🚀'} /></span>
         <span class="mf-name"><strong>${s.name}</strong><small class="muted">${s.maker}${s.roles[0] && s.roles[0] !== 'Autre' ? ` · ${s.roles.slice(0, 2).join(', ')}` : ''}</small></span>
         <button type="button" class="btn btn-sm btn-ghost" disabled=${adding === s.id} onClick=${async () => { setAdding(s.id); const ok = await addShip(s); setAdding(null); if (ok) setQ(''); }}>${adding === s.id ? '…' : '＋ Ajouter'}</button>
       </li>`)}
     </ul>` : null}
     ${mine.length ? html`<ul class="pr-fleet mine">${mine.map((r) => html`<li key=${r.id}>
-      <span class="mf-thumb">${safeUrl(r.image_url) ? html`<img src=${imgSrc(r.image_url)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />` : '🚀'}</span>
+      <span class="mf-thumb"><${ShipPic} url=${r.image_url} shipId=${r.ship_id} name=${r.ship_name} empty=${'🚀'} /></span>
       <span class="mf-name"><strong>${r.ship_name}</strong><small class="muted">${r.maker || ''}${r._pending ? ' · en attente d\'envoi' : ''}</small>
         ${r.rental_end ? html`<small class=${rentalOver(r) ? 'muted' : 'warn-txt'}>${rentalOver(r) ? 'Location en jeu terminée' : `Loué en jeu, reste ${timeLeft(r.rental_end)}`}</small>` : null}
         ${!rentalOver(r) && !r._pending ? html`<${Roi} r=${r} mine />` : null}</span>

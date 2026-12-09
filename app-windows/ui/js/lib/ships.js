@@ -76,6 +76,7 @@ async function fetchShips() {
     })
     .sort((a, b) => a.full.localeCompare(b.full, 'fr'));
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), ships })); } catch { /* trop gros */ }
+  memo = ships;
   return ships;
 }
 let shipsPromise = null;
@@ -83,7 +84,8 @@ export function loadShips() {
   if (!shipsPromise) shipsPromise = fetchShips().catch((e) => { shipsPromise = null; throw e; });
   return shipsPromise;
 }
-export const cachedShips = () => readCache(true);
+let memo = null; // catalogue gardé en mémoire (relu une seule fois sur le PC)
+export const cachedShips = () => memo || (memo = readCache(true));
 export const priceOf = (s, mode) => (mode === 'rent' ? s.rent : s.price);
 /** filtre + tri. f = { q, maker, role, min, max, scu, available, sort, mode } */
 export function filterShips(ships, f) {
@@ -122,7 +124,7 @@ export function shipFacets(ships) {
   };
 }
 // ---------------------------------------------------------------- fiche Star Citizen Wiki
-const wikiFound = new Map(); // nom -> fiche (ou null si le wiki ne la connaît pas)
+const wikiFound = new Map(); // nom -> { v: fiche, img: photo } (null si le wiki ne la connaît pas)
 /** fiche du wiki ; undefined = wiki injoignable (on réessaiera), null = vaisseau inconnu du wiki */
 async function wikiLookup(name) {
   if (wikiFound.has(name)) return wikiFound.get(name);
@@ -132,16 +134,21 @@ async function wikiLookup(name) {
     const list = (await res.json()).data || [];
     const n = name.toLowerCase();
     const low = (x) => String(x.name || '').toLowerCase();
-    const v = list.find((x) => low(x) === n) || list.find((x) => low(x) && (n.includes(low(x)) || low(x).includes(n))) || list[0] || null;
-    wikiFound.set(name, v);
-    return v;
+    const exact = list.filter((x) => low(x) === n);
+    const close = list.filter((x) => low(x) && low(x) !== n && (n.includes(low(x)) || low(x).includes(n)));
+    const pic = (x) => x?.images?.find((i) => i.thumbnail_url || i.original_url);
+    // le wiki a parfois plusieurs fiches du même vaisseau : on garde celle qui a une photo
+    const v = exact.find(pic) || exact[0] || close.find(pic) || close[0] || list[0] || null;
+    const p = pic(exact.find(pic) || close.find(pic));
+    const out = { v, img: p ? p.thumbnail_url || p.original_url : '' };
+    wikiFound.set(name, out);
+    return out;
   } catch { return undefined; }
 }
 /** fiche détaillée (description, dimensions, vitesse…) ; null si indisponible */
-export const wikiShip = async (name) => (await wikiLookup(name)) ?? null;
+export const wikiShip = async (name) => (await wikiLookup(name))?.v ?? null;
 /** photo de secours quand UEX n'en a pas : '' si le wiki n'en a pas, null si le wiki ne répond pas */
 export async function wikiImage(name) {
-  const v = await wikiLookup(name);
-  if (v === undefined) return null;
-  return v?.images?.[0]?.thumbnail_url || v?.images?.[0]?.original_url || '';
+  const r = await wikiLookup(name);
+  return r === undefined ? null : r.img;
 }

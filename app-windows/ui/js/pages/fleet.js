@@ -9,6 +9,7 @@ import {
   activeFleet, fleetModels, fleetKey, activeRentalOf, timeLeft, inGame, roiOf, safeUrl, imgSrc, RENT_HOURS, hLabel,
 } from '../lib/rules.js';
 import { fmt, parseAmount, store, dateTime } from '../lib/util.js';
+import { ShipPic } from '../ui/shippic.js';
 import { Panel, Empty, Kpi, Who, Icon } from '../ui/kit.js';
 import { Roi } from './profile.js';
 
@@ -95,15 +96,11 @@ function RentLines({ m }) {
   return out.length ? html`<div class="fl-rent">${out}</div>` : null;
 }
 
-function ShipImg({ url }) {
-  const [broken, setBroken] = useState(false);
-  const u = safeUrl(url);
-  return u && !broken ? html`<img src=${imgSrc(u)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />` : html`<span class="fl-noimg">🚀</span>`;
-}
+const ShipImg = ({ url, shipId, name }) => html`<${ShipPic} url=${url} shipId=${shipId} name=${name} empty=${html`<span class="fl-noimg">🚀</span>`} />`;
 
 function FleetCard({ m }) {
   return html`<article class="fl-card">
-    <div class="fl-img"><${ShipImg} url=${m.image} />${m.count > 1 ? html`<span class="fl-count">×${m.count}</span>` : null}</div>
+    <div class="fl-img"><${ShipImg} url=${m.image} shipId=${m.rows[0]?.ship_id} name=${m.name} />${m.count > 1 ? html`<span class="fl-count">×${m.count}</span>` : null}</div>
     <div class="fl-body">
       <div class="fl-maker">${m.maker}</div>
       <div class="fl-name">${m.name}</div>
@@ -124,7 +121,7 @@ function MyRoi() {
   if (!rows.length) return null;
   return html`<${Panel} class="fl-roi" title="Rentabilité de ma flotte" aside="gains des tâches notées avec chaque vaisseau ÷ prix payé">
     <ul class="pr-fleet mine">${rows.map((r) => html`<li key=${r.id}>
-      <span class="mf-thumb"><${ShipImg} url=${r.image_url} /></span>
+      <span class="mf-thumb"><${ShipImg} url=${r.image_url} shipId=${r.ship_id} name=${r.ship_name} /></span>
       <span class="mf-name"><strong>${r.ship_name}</strong><small class="muted">${roiOf(r).tasks} tâche${roiOf(r).tasks > 1 ? 's' : ''}</small><${Roi} r=${r} mine /></span>
     </li>`)}</ul>
   <//>`;

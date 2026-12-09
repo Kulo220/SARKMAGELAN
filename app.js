@@ -1,23 +1,23 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612081853';
-import * as adminMod from './admin.js?v=202612081853';
-import * as sessionsMod from './sessions.js?v=202612081853';
-import * as statsMod from './stats.js?v=202612081853';
-import * as tradeMod from './trade.js?v=202612081853';
-import * as appshellMod from './appshell.js?v=202612081853';
-import * as deskappMod from './deskapp.js?v=202612081853';
-import * as tipsMod from './tips.js?v=202612081853';
-import * as piesMod from './piecharts.js?v=202612081853';
-import * as desktopMod from './desktop.js?v=202612081853';
-import * as patchMod from './patchnotes.js?v=202612081853';
-import * as notifyMod from './notify.js?v=202612081853';
-import * as profilesMod from './profiles.js?v=202612081853';
-import * as treasuryMod from './treasury.js?v=202612081853';
-import * as payoutMod from './payout.js?v=202612081853';
-import * as logsyncMod from './logsync.js?v=202612081853';
-import { openEquipment } from './equipment.js?v=202612081853';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612081853';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612081853';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612091839';
+import * as adminMod from './admin.js?v=202612091839';
+import * as sessionsMod from './sessions.js?v=202612091839';
+import * as statsMod from './stats.js?v=202612091839';
+import * as tradeMod from './trade.js?v=202612091839';
+import * as appshellMod from './appshell.js?v=202612091839';
+import * as deskappMod from './deskapp.js?v=202612091839';
+import * as tipsMod from './tips.js?v=202612091839';
+import * as piesMod from './piecharts.js?v=202612091839';
+import * as desktopMod from './desktop.js?v=202612091839';
+import * as patchMod from './patchnotes.js?v=202612091839';
+import * as notifyMod from './notify.js?v=202612091839';
+import * as profilesMod from './profiles.js?v=202612091839';
+import * as treasuryMod from './treasury.js?v=202612091839';
+import * as payoutMod from './payout.js?v=202612091839';
+import * as logsyncMod from './logsync.js?v=202612091839';
+import { openEquipment } from './equipment.js?v=202612091839';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612091839';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612091839';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -1509,9 +1509,10 @@ async function lookupShip(name) {
     if (!res.ok) return undefined;
     const ships = ((await res.json()).data || []).map(shipFromApi);
     const n = name.toLowerCase();
-    return ships.find((s) => s.name.toLowerCase() === n)
-      || ships.find((s) => n.includes(s.name.toLowerCase()) || s.name.toLowerCase().includes(n))
-      || ships[0] || null;
+    const exact = ships.filter((s) => s.name.toLowerCase() === n);
+    const close = ships.filter((s) => s.name && s.name.toLowerCase() !== n && (n.includes(s.name.toLowerCase()) || s.name.toLowerCase().includes(n)));
+    // le wiki a parfois plusieurs fiches du même vaisseau : on garde celle qui a une photo
+    return exact.find((s) => s.image) || exact[0] || close.find((s) => s.image) || close[0] || ships[0] || null;
   } catch { return undefined; }
 }
 

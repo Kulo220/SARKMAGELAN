@@ -11,6 +11,7 @@ import {
 import { loadShips, cachedShips, filterShips, shipFacets, priceOf, RENT_DAYS, wikiImage } from '../lib/ships.js';
 import { MiningPlanner } from './mining.js';
 import { fmt, fmtShort, prettyDate, localDate, parseAmount, timeAgo, store, dateTime } from '../lib/util.js';
+import { ShipPic } from '../ui/shippic.js';
 import { Panel, Empty, Icon, Who } from '../ui/kit.js';
 
 const uid = () => user.value?.id;
@@ -118,6 +119,9 @@ async function toggleGoal(g) {
 function GoalImage({ goal, k }) {
   const [broken, setBroken] = useState(false);
   const url = safeUrl(goal.image_url);
+  if (goal.kind === 'ship' && (url || goal.details?.ship_id)) {
+    return html`<div class="gc-img"><${ShipPic} url=${goal.image_url} shipId=${goal.details?.ship_id} empty=${html`<span class="gc-sym">${k.sym}</span>`} /><span class="gc-kind">${k.label}</span></div>`;
+  }
   if (url && !broken) return html`<div class="gc-img"><img src=${imgSrc(url)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} /><span class="gc-kind">${k.label}</span></div>`;
   return html`<div class=${`gc-img sym k-${goal.kind}`}><span class="gc-sym">${k.sym}</span><span class="gc-kind">${k.label}</span></div>`;
 }
@@ -352,7 +356,7 @@ function ShipPicker({ pick, setPick }) {
       const price = priceOf(s, pick.mode);
       const on = pick.ship?.id === s.id;
       return html`<button type="button" key=${s.id} class=${`sp-card ${on ? 'on' : ''}`} aria-pressed=${on} onClick=${() => setPick({ ...pick, ship: s })}>
-        <span class="sp-img">${safeUrl(s.photo) ? html`<img src=${imgSrc(s.photo)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />` : html`<span>🚀</span>`}</span>
+        <span class="sp-img"><${ShipPic} url=${s.photo} shipId=${s.id} name=${s.name} empty=${html`<span>🚀</span>`} /></span>
         <span class="sp-maker">${s.maker}</span><span class="sp-name">${s.name}</span>
         <span class="sp-meta">${s.roles.slice(0, 2).join(' · ')}${s.scu ? ` · ${fmt(s.scu)} SCU` : ''}</span>
         <span class="sp-price">${price ? `${fmt(price)} aUEC${rent ? ' / jour' : ''}` : rent ? 'Pas en location' : 'Pas en vente'}</span>

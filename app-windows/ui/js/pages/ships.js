@@ -4,54 +4,17 @@ import { useState, useEffect } from 'preact/hooks';
 import { html } from '../lib/html.js';
 import { data, user, missing, openModal, closeModal, openGoalDraft, pseudo } from '../lib/store.js';
 import { activeFleet, safeUrl, imgSrc } from '../lib/rules.js';
-import { loadShips, cachedShips, filterShips, shipFacets, wikiShip, wikiImage } from '../lib/ships.js';
+import { loadShips, cachedShips, filterShips, shipFacets, wikiShip } from '../lib/ships.js';
 import { fmt, store } from '../lib/util.js';
+import { ShipPic } from '../ui/shippic.js';
 import { Panel, Empty, Icon } from '../ui/kit.js';
 import { addShip } from './profile.js';
 
 const PAGE = 48;
 const DEF = { q: '', maker: '', role: '', scu: '0', avail: 'all', sort: 'name' };
 
-// ---------------------------------------------------------------- photos de secours (wiki), 3 recherches à la fois
-const IMG_KEY = 'ship-wiki-photos-v1';
-const photos = store.get(IMG_KEY, {});
-const queue = [];
-const waiting = new Map();
-let active = 0;
-let saveTimer = null;
-function wikiPhoto(name) {
-  if (name in photos) return Promise.resolve(photos[name]);
-  if (!waiting.has(name)) waiting.set(name, new Promise((resolve) => { queue.push({ name, resolve }); pump(); }));
-  return waiting.get(name);
-}
-function pump() {
-  while (active < 3 && queue.length) {
-    const { name, resolve } = queue.shift();
-    active++;
-    wikiImage(name).then((u) => {
-      waiting.delete(name);
-      if (u === null) { resolve(''); return; } // wiki injoignable : on réessaiera plus tard
-      photos[name] = safeUrl(u);
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => store.set(IMG_KEY, photos), 800);
-      resolve(photos[name]);
-    }).finally(() => { active--; pump(); });
-  }
-}
 /** photo UEX, sinon celle du wiki, sinon une fusée */
-function ShipPhoto({ s }) {
-  const init = () => { const u = safeUrl(s.photo); return u ? { src: u, stage: 'uex' } : { src: photos[s.name] || '', stage: 'wiki' }; };
-  const [p, setP] = useState(init);
-  useEffect(() => { setP(init()); }, [s.id]);
-  useEffect(() => {
-    if (p.src || p.stage === 'none' || !navigator.onLine) return undefined;
-    let alive = true;
-    wikiPhoto(s.name).then((u) => { if (alive) setP(u ? { src: u, stage: 'wiki' } : { src: '', stage: 'none' }); });
-    return () => { alive = false; };
-  }, [s.id, p.src, p.stage]);
-  const onError = () => setP((o) => (o.stage === 'uex' ? { src: photos[s.name] || '', stage: 'wiki' } : { src: '', stage: 'none' }));
-  return p.src ? html`<img src=${imgSrc(p.src)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${onError} />` : html`<span class="sh-rocket">🚀</span>`;
-}
+const ShipPhoto = ({ s }) => html`<${ShipPic} url=${s.photo} shipId=${s.id} name=${s.name} />`;
 
 const myCount = (id) => activeFleet().filter((r) => r.ship_id === id && r.owner_id === user.value?.id).length;
 const orgOwners = (id) => activeFleet().filter((r) => r.ship_id === id);
