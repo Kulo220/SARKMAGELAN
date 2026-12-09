@@ -34,9 +34,9 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=202612091839">
-  <link rel="stylesheet" href="app-theme.css?v=202612091839">
-  <link rel="stylesheet" href="site-theme.css?v=202612091839">
+  <link rel="stylesheet" href="style.css?v=202612091906">
+  <link rel="stylesheet" href="app-theme.css?v=202612091906">
+  <link rel="stylesheet" href="site-theme.css?v=202612091906">
 </head>
 <body>
   <!-- barre de titre de l'appli Windows (cachée dans un navigateur) -->
@@ -111,6 +111,8 @@
             <button class="tab" data-tab="trade"><span class="si">📦</span>Commerce</button>
             <button class="tab" data-tab="payout"><span class="si">💰</span>Paye</button>
             <button class="tab" data-tab="equipment"><span class="si">🛡</span>Équipement</button>
+            <button class="tab" data-tab="refuel"><span class="si">⛽</span>Ravitaillement</button>
+            <button class="tab" data-tab="merc"><span class="si">🎯</span>Mercenaire</button>
           </div>
         </div>
         <button class="tab" data-tab="admin" id="admin-tab" hidden><span class="si">⚙</span>Admin</button>
@@ -463,6 +465,10 @@
           <div id="members-groups"></div>
         </div>
       </div>
+
+      <!-- ---------- GUIDES DES MÉTIERS (contenu : guides.js) ---------- -->
+      <div class="panel" id="tab-refuel" hidden></div>
+      <div class="panel" id="tab-merc" hidden></div>
 
       <!-- ---------- ÉQUIPEMENT ---------- -->
       <div class="panel" id="tab-equipment" hidden>
@@ -1044,6 +1050,6 @@
   </aside>
 
   <div id="toast" class="toast" hidden></div>
-  <script type="module" src="app.js?v=202612091839"></script>
+  <script type="module" src="app.js?v=202612091906"></script>
 </body>
 </html>

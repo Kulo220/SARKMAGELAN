@@ -23,6 +23,8 @@ const P = {
   history: () => html`<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V8h3.5"/><path d="M12 8v4.5l3 2"/>`,
   wrench: () => html`<path d="M14.6 5.4a4 4 0 0 0-5.2 5.2L4 16l4 4 5.4-5.4a4 4 0 0 0 5.2-5.2l-2.5 2.5-2.6-.5-.5-2.6z"/>`,
   gem: () => html`<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L12 9l2.5-5M12 9v11"/>`,
+  fuel: () => html`<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"/><path d="M3 21h13M7 8h5"/><path d="M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>`,
+  crosshair: () => html`<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>`,
   recycle: () => html`<path d="M20 12a8 8 0 0 1-13.7 5.6"/><path d="M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 3v4h-4M6 21v-4h4"/>`,
   crate: () => html`<path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/>`,
   coins: () => html`<ellipse cx="9" cy="7" rx="5" ry="2.5"/><path d="M4 7v4c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V7"/><path d="M14 10.6c3.3 0 6 1.1 6 2.5v4c0 1.4-2.7 2.5-6 2.5-2.4 0-4.4-.6-5.4-1.4"/>`,

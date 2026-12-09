@@ -18,6 +18,7 @@ import { Mining, Salvage } from './mining.js';
 import { Trade } from './trade.js';
 import { Payout } from './payout.js';
 import { Equipment } from './equipment.js';
+import { Refuel, Merc } from './guide.js';
 import { Tips } from './tips.js';
 import { PatchNotes } from './patchnotes.js';
 import { Admin } from './admin.js';
@@ -42,6 +43,7 @@ export const NAV = [
   { group: 'tools', label: 'Outils', icon: 'wrench', items: [
     P('ships', 'Vaisseaux', 'ship', { comp: Ships }), P('mining', 'Minage', 'gem', { comp: Mining }), P('salvage', 'Salvage', 'recycle', { comp: Salvage }),
     P('trade', 'Commerce', 'crate', { comp: Trade }), P('payout', 'Paye', 'coins', { comp: Payout }), P('equipment', 'Équipement', 'shield', { comp: Equipment }),
+    P('refuel', 'Ravitaillement', 'fuel', { title: 'Métier : ravitaillement', comp: Refuel }), P('merc', 'Mercenaire', 'crosshair', { title: 'Métier : mercenaire', comp: Merc }),
   ] },
   P('admin', 'Admin', 'gear', { officer: true, comp: Admin }),
 ];

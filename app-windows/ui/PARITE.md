@@ -34,6 +34,7 @@ Depuis la pré-version 1.3 (beta.9), **toutes les pages sont refaites** : l'appl
 | Fiche d'un minerai : « Ajouter au calculateur » et « En faire un objectif » | ✅ | ✅ | beta.8 |
 | Outils › Commerce : meilleures routes selon soute, capital, système, départ, illégal | ✅ | ✅ | beta.8 |
 | Outils › Paye : partage d'une session, qui donne combien à qui, validation par un admin, récap dans le chat, mes fiches envoyées | ✅ | ✅ | beta.8 |
+| Outils › Ravitaillement et Mercenaire : guides des métiers (missions, étapes, conseils, tier list de l'orga, sources) | ✅ | ✅ | 1.3.2 |
 | Outils › Équipement : catalogue du wiki par catégorie, filtres, fiche et prix des magasins | ✅ | ✅ | beta.8 |
 | Admin : fiches de paie à valider, comptes (créer, mot de passe, bloquer, rôle, solde, argent mis de côté), sauvegardes SQL / JSON, saisons, journal | ✅ | ✅ | beta.9 (pré-version 1.3) |
 | Chat de l'orga : 7 jours de messages, non lus sur l'icône de la barre du haut et le groupe Orga, envoi gardé hors ligne | ✅ | ✅ | beta.7 |

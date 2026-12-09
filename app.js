@@ -1,23 +1,24 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612091839';
-import * as adminMod from './admin.js?v=202612091839';
-import * as sessionsMod from './sessions.js?v=202612091839';
-import * as statsMod from './stats.js?v=202612091839';
-import * as tradeMod from './trade.js?v=202612091839';
-import * as appshellMod from './appshell.js?v=202612091839';
-import * as deskappMod from './deskapp.js?v=202612091839';
-import * as tipsMod from './tips.js?v=202612091839';
-import * as piesMod from './piecharts.js?v=202612091839';
-import * as desktopMod from './desktop.js?v=202612091839';
-import * as patchMod from './patchnotes.js?v=202612091839';
-import * as notifyMod from './notify.js?v=202612091839';
-import * as profilesMod from './profiles.js?v=202612091839';
-import * as treasuryMod from './treasury.js?v=202612091839';
-import * as payoutMod from './payout.js?v=202612091839';
-import * as logsyncMod from './logsync.js?v=202612091839';
-import { openEquipment } from './equipment.js?v=202612091839';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612091839';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612091839';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612091906';
+import * as adminMod from './admin.js?v=202612091906';
+import * as sessionsMod from './sessions.js?v=202612091906';
+import * as statsMod from './stats.js?v=202612091906';
+import * as tradeMod from './trade.js?v=202612091906';
+import * as appshellMod from './appshell.js?v=202612091906';
+import * as deskappMod from './deskapp.js?v=202612091906';
+import * as tipsMod from './tips.js?v=202612091906';
+import * as piesMod from './piecharts.js?v=202612091906';
+import * as desktopMod from './desktop.js?v=202612091906';
+import * as patchMod from './patchnotes.js?v=202612091906';
+import * as notifyMod from './notify.js?v=202612091906';
+import * as profilesMod from './profiles.js?v=202612091906';
+import * as treasuryMod from './treasury.js?v=202612091906';
+import * as payoutMod from './payout.js?v=202612091906';
+import * as logsyncMod from './logsync.js?v=202612091906';
+import { GUIDES } from './guides.js?v=202612091906';
+import { openEquipment } from './equipment.js?v=202612091906';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612091906';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612091906';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -930,6 +931,7 @@ function showTab(name) {
   if (name === 'fleet') renderFleet();
   if (name === 'members') renderMembers();
   if (name === 'equipment') openEquipment();
+  if (name === 'refuel' || name === 'merc') renderGuide(name);
   if (name === 'goals' && state.goalKind === 'ship' && !$('#goal-create').hidden) initShipCatalog();
   if (name === 'sessions') sessionsMod.render();
   if (name === 'stats') statsMod.render();
@@ -2889,6 +2891,32 @@ const ctx = {
   showTab, groupGains, sum, minutesBetween, hhmm, fmtDuration, prefillTask, currentSeason, safeUrl, LOGIN_DOMAIN,
   fetchAll, renderAll, goalProgress, desk: desktopMod.desk, logsync: logsyncMod, keepInGame: () => notifyMod.keepInGame(), openProfile: (id) => profilesMod.open(id),
 };
+// ---- guides des métiers (Outils › Ravitaillement, Outils › Mercenaire)
+const GUIDE_TIER = { S: '#ff4d6d', A: '#ff9f43', B: '#ffd34d', C: '#3ddc97', D: '#39c6ff' };
+function renderGuide(kind) {
+  const box = $(`#tab-${kind}`);
+  if (!box || box.dataset.done) return;
+  const g = GUIDES[kind];
+  const block = (b) => `<div class="card"><div class="card-head"><h2>${esc(b.h)}</h2></div>
+    ${b.text ? `<p class="gd-text">${esc(b.text)}</p>` : ''}
+    ${b.steps ? `<ol class="gd-steps">${b.steps.map(([t, p]) => `<li><strong>${esc(t)}</strong><p>${esc(p)}</p></li>`).join('')}</ol>` : ''}
+    ${b.list ? `<dl class="gd-list">${b.list.map(([t, p]) => `<div><dt>${esc(t)}</dt><dd>${esc(p)}</dd></div>`).join('')}</dl>` : ''}
+    ${b.after ? `<p class="gd-text muted">${esc(b.after)}</p>` : ''}</div>`;
+  const tiers = g.tiers.groups.map((gr) => `<h3 class="ls-title">${esc(gr.h)}</h3><div class="tierlist">${gr.rows.map(([t, name, why]) => `<div class="tier-row">
+      <div class="tier-label gd-tl" style="--tc:${GUIDE_TIER[t]}">${t}</div>
+      <div class="gd-tier"><strong>${esc(name)}</strong><span class="muted">${esc(why)}</span></div></div>`).join('')}</div>`).join('');
+  box.innerHTML = `<div class="card"><div class="card-head"><h2>${g.icon} ${esc(g.title)}</h2></div><p class="gd-text">${esc(g.intro)}</p></div>
+    <div class="gd-grid">
+      <div class="gd-main">${g.blocks.map(block).join('')}</div>
+      <div class="gd-side">
+        <div class="card"><div class="card-head"><h2>${esc(g.tiers.title)}</h2></div><p class="muted small">${esc(g.tiers.note)}</p>${tiers}</div>
+        <div class="card"><div class="card-head"><h2>Sources</h2></div><ul class="gd-sources">${g.sources.map(([l, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)}</a></li>`).join('')}</ul>
+          <p class="muted small">Le jeu change à chaque patch : vérifie les détails dans le Contract Manager.</p></div>
+      </div>
+    </div>`;
+  box.dataset.done = '1';
+}
+
 /** fiche d'un minerai (Outils → Minage) → objectif « Minage » avec ce minerai dans le planificateur */
 async function openMiningGoal(oreId, system = 'all') {
   showTab('goals');

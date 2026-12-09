@@ -1065,3 +1065,19 @@ textarea { resize: vertical; min-height: 70px; }
 .pay-input { width: 130px; text-align: right; height: 2.2rem; padding: 4px 8px; }
 .pay-input.edited { border-color: var(--amber); }
 .payroll-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 6px; }
+
+/* ================================================================ Guides des métiers */
+.gd-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.gd-main, .gd-side { display: flex; flex-direction: column; gap: 16px; }
+.gd-main > .pn, .gd-side > .pn { margin: 0; }
+.gd-text { margin: 0 0 8px; color: var(--ink-2); line-height: 1.55; }
+.gd-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gd-list { margin: 0; display: flex; flex-direction: column; }
+.gd-list > div { display: grid; grid-template-columns: minmax(150px, 0.4fr) minmax(0, 1fr); gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.gd-list > div:last-child { border-bottom: none; }
+.gd-list dt { font-weight: 650; color: var(--ink); }
+.gd-list dd { margin: 0; color: var(--ink-2); line-height: 1.5; }
+.gd-tgroup + .gd-tgroup { margin-top: 12px; }
+.gd-tier { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border: 1px solid var(--bezel); border-radius: 8px; background: var(--panel-2); }
+.gd-sources { margin: 0 0 8px; padding-left: 18px; }
+.gd-sources li { margin: 4px 0; }
