@@ -768,6 +768,8 @@ function registerIpc() {
       })),
       activities: (Array.isArray(o.activities) ? o.activities : []).slice(0, 12).map((x) => ({ id: str(x?.id, 40), label: str(x?.label, 40), icon: str(x?.icon, 4) })),
       targets: (Array.isArray(o.targets) ? o.targets : []).slice(0, 60).map((x) => ({ value: str(x?.value, 20), label: str(x?.label, 100) })),
+      ships: (Array.isArray(o.ships) ? o.ships : []).slice(0, 80).map((x) => ({ value: str(x?.value, 20), label: str(x?.label, 120) })).filter((x) => /^r?\d+$/.test(x.value)),
+      lastShip: str(o.lastShip, 20),
     };
     tools.sendQuickContext();
   });
@@ -816,7 +818,7 @@ function registerIpc() {
     if (!(amount > 0 && amount <= 1e11) || !task) return { ok: false, error: 'Montant ou nom invalide' };
     const payload = {
       amount, task,
-      activity: str(p?.activity, 40), target: str(p?.target, 20) || 'personal',
+      activity: str(p?.activity, 40), target: str(p?.target, 20) || 'personal', ship: /^r?\d+$/.test(str(p?.ship, 20)) ? str(p.ship, 20) : '',
       missionIds: (Array.isArray(p?.missionIds) ? p.missionIds : []).slice(0, 30).map((x) => str(x, 200)),
       missions: Math.min(999, Math.max(1, Math.floor(num(p?.missions)) || 1)),
       earned_on: /^\d{4}-\d\d-\d\d$/.test(p?.earned_on || '') ? p.earned_on : null,

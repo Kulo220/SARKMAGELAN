@@ -63,6 +63,7 @@
       <label>Activité<select id="activity"></select></label>
       <label>Pour<select id="target"></select></label>
     </div>
+    <label id="ship-box" hidden><span>Vaisseau utilisé <small>(pour sa rentabilité)</small></span><select id="ship"></select></label>
   </main>
   <footer>
     <button type="button" class="main" id="save">Enregistrer</button>
@@ -90,6 +91,7 @@
     }
     const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : `il y a ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
     const lastTarget = () => { try { return localStorage.getItem('quick-target') || ''; } catch { return ''; } };
+    const lastShip = () => { try { return localStorage.getItem('quick-ship'); } catch { return null; } };
 
     function selected() {
       if (choice === 'run') return ctx.pending;
@@ -125,6 +127,13 @@
       const targets = ctx.targets?.length ? ctx.targets : [{ value: 'personal', label: '👤 Gain perso' }, { value: 'pot', label: '🏦 Cagnotte du groupe' }];
       $('#target').innerHTML = targets.map((t) => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('');
       $('#target').value = targets.some((t) => t.value === tgt) ? tgt : targets[0].value;
+      // vaisseau utilisé : mes vaisseaux et ceux qu'on me loue (comme le formulaire de l'appli)
+      const ships = ctx.ships || [];
+      $('#ship-box').hidden = !ships.length;
+      const cur = $('#ship').value || lastShip() || ctx.lastShip || '';
+      $('#ship').innerHTML = '<option value="">— Aucun (à pied, vaisseau d\'un autre…) —</option>'
+        + ships.map((s) => `<option value="${esc(s.value)}">${esc(s.label)}</option>`).join('');
+      $('#ship').value = ships.some((s) => s.value === cur) ? cur : '';
       const pend = ctx.pending || [];
       $('#mission-box').hidden = !pend.length;
       if (pend.length && choice !== 'free' && choice !== 'run' && !pend.some((p) => p.id === choice)) choice = pend[0].id;
@@ -158,14 +167,14 @@
       const now = new Date();
       const starts = sel.map((p) => p.started || p.at).filter(Boolean).map((t) => new Date(t).getTime());
       const payload = {
-        amount, task: task.slice(0, 80), activity: $('#activity').value, target: $('#target').value,
+        amount, task: task.slice(0, 80), activity: $('#activity').value, target: $('#target').value, ship: $('#ship-box').hidden ? '' : $('#ship').value,
         missionIds: sel.map((p) => p.id), missions: Math.max(1, sel.length),
         earned_on: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
         started_at: starts.length ? new Date(Math.min(...starts)).toTimeString().slice(0, 5) : null,
         ended_at: now.toTimeString().slice(0, 5),
         note: sel.length > 1 ? `Saisie rapide : ${sel.map((p) => p.name).join(', ')}`.slice(0, 140) : 'Saisie rapide',
       };
-      try { localStorage.setItem('quick-target', payload.target); } catch { /* indisponible */ }
+      try { localStorage.setItem('quick-target', payload.target); localStorage.setItem('quick-ship', payload.ship); } catch { /* indisponible */ }
       busy = true; $('#save').disabled = true;
       status.className = ''; status.textContent = 'Enregistrement…';
       let r;

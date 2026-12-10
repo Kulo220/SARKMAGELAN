@@ -26,7 +26,7 @@ function createTools({ dir, settings, saveSettings, getQuickContext, getOverlayD
   function openQuick() {
     if (!quick || quick.isDestroyed()) {
       quick = new BrowserWindow({
-        width: 460, height: 560, show: false, frame: false, resizable: false, maximizable: false, minimizable: false,
+        width: 460, height: 610, show: false, frame: false, resizable: false, maximizable: false, minimizable: false,
         alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#0b1220', title: 'Noter un gain', webPreferences,
       });
       quick.setAlwaysOnTop(true, 'screen-saver');

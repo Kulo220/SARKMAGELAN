@@ -3,7 +3,7 @@
 import { data, user, pseudo, toast } from './store.js';
 import { reloadSoon } from './db.js';
 import { run } from './outbox.js';
-import { goalById, isCount, lockedFor, forcedActivity, fleetEarned } from './rules.js';
+import { goalById, isCount, lockedFor, forcedActivity, fleetEarned, roiText } from './rules.js';
 import { fmt, fmtPct, localDate, nowHHMM, store } from './util.js';
 import { removePending } from './logsync.js';
 
@@ -64,10 +64,7 @@ export async function submitGain(f) {
     note: String(f.note || '').trim() || null,
   };
   if (personal) row.personal = true;
-  const shipVal = String(f.ship || '');
-  if (/^\d+$/.test(shipVal)) row.fleet_id = Number(shipVal);
-  if (/^r\d+$/.test(shipVal)) row.rental_id = Number(shipVal.slice(1));
-  store.setRaw('gain-ship', shipVal);
+  applyShip(row, f.ship);
   if (targetGoal && isCount(targetGoal)) {
     const n = parseInt(f.missions, 10);
     if (!(n >= 1 && n <= 999)) { toast('Nombre de missions invalide (1 à 999)', true); return false; }
@@ -91,13 +88,25 @@ export async function submitGain(f) {
     return true;
   }
   const usedShip = row.fleet_id && data.fleet.value.find((r) => r.id === row.fleet_id);
-  const roiNow = usedShip && Number(usedShip.price) ? ((fleetEarned(usedShip.id) + amount) / Number(usedShip.price)) * 100 : null;
-  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}notés${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${roiNow != null ? ` · ${usedShip.ship_name} rentabilisé à ${fmtPct(roiNow)}${roiNow >= 100 ? ' 🎉' : ''}` : ''}${res.warn ? ` (${res.warn})` : ''}`, !!res.warn);
+  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}notés${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${shipRoi(usedShip, amount)}${res.warn ? ` (${res.warn})` : ''}`, !!res.warn);
   reloadSoon(300);
   return true;
 }
 
 // ---------------------------------------------------------------- saisie rapide et montant lu à l'écran
+/** « · Cutlass Black : 64 % rentabilisé » ou « · Cutlass Black : bénéfice de 120 000 aUEC 🎉 » après un gain */
+function shipRoi(ship, amount) {
+  if (!ship || !Number(ship.price)) return '';
+  const earned = fleetEarned(ship.id) + amount;
+  return ` · ${ship.ship_name} : ${roiText(earned, Number(ship.price))}${earned >= Number(ship.price) ? ' 🎉' : ''}`;
+}
+/** vaisseau choisi (« 12 » = de ma flotte, « r5 » = loué à un membre) -> colonnes de la tâche */
+function applyShip(row, shipVal) {
+  const v = String(shipVal || '');
+  if (/^\d+$/.test(v)) row.fleet_id = Number(v);
+  if (/^r\d+$/.test(v)) row.rental_id = Number(v.slice(1));
+  store.setRaw('gain-ship', v);
+}
 export function buildQuickRow(p) {
   const goal = /^\d+$/.test(String(p.target || '')) ? goalById(Number(p.target)) : null;
   const usable = goal && !goal.completed && (!goal.personal || goal.created_by === uid());
@@ -114,6 +123,7 @@ export function buildQuickRow(p) {
   };
   if (p.target === 'personal' || (usable && goal.personal) || (!usable && p.target !== 'pot')) row.personal = true;
   if (usable && goal.kind === 'missions') row.missions = Math.max(1, Math.min(999, Number(p.missions) || 1));
+  if (p.ship !== undefined) applyShip(row, p.ship);
   return row;
 }
 export async function saveQuick(payload) {
@@ -126,7 +136,7 @@ export async function saveQuick(payload) {
   if (res.error) return { ok: false, error: res.error.message || String(res.error) };
   if (payload.missionIds?.length) removePending(payload.missionIds);
   if (res.offline) return { ok: true, offline: true };
-  toast(`+${fmt(row.amount)} aUEC ${row.personal ? 'perso ' : ''}notés 💰`);
+  toast(`+${fmt(row.amount)} aUEC ${row.personal ? 'perso ' : ''}notés 💰${shipRoi(row.fleet_id && data.fleet.value.find((r) => r.id === row.fleet_id), row.amount)}`);
   reloadSoon(300);
   return { ok: true };
 }

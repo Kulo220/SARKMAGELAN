@@ -233,12 +233,13 @@ export function Roi({ r, mine = false }) {
   if (!x.price) {
     return html`<p class="roi-none muted small">${x.earned ? `${fmt(x.earned)} aUEC gagnés · ` : ''}${mine ? html`<button type="button" class="link" onClick=${() => setShipPrice(r)}>Indiquer le prix payé</button> pour voir la rentabilité` : 'prix payé non indiqué'}</p>`;
   }
-  const ok = x.pct >= 100;
+  const ok = x.earned >= x.price;
+  // rentabilisé : le pourcentage laisse la place au bénéfice
   return html`<div class=${`roi ${ok ? 'paid' : ''}`}>
-    <div class="roi-head"><span>${ok ? '✅ Rentabilisé' : 'Rentabilité'} <b>${fmtPct(x.pct)}</b></span>
-      <span class="muted small">${fmt(x.earned)} / ${fmt(x.price)} aUEC${mine ? html` <button type="button" class="link" title="Modifier le prix payé" onClick=${() => setShipPrice(r)}>modifier</button>` : null}</span></div>
+    <div class="roi-head"><span>${ok ? html`✅ Bénéfice de <b>${fmt(x.earned - x.price)} aUEC</b>` : html`Rentabilité <b>${fmtPct(x.pct)}</b>`}</span>
+      <span class="muted small">${ok ? `prix payé ${fmt(x.price)} aUEC remboursé` : `${fmt(x.earned)} / ${fmt(x.price)} aUEC`}${mine ? html` <button type="button" class="link" title="Modifier le prix payé" onClick=${() => setShipPrice(r)}>modifier</button>` : null}</span></div>
     <div class="roi-bar"><span style=${`width:${Math.min(100, x.pct)}%`}></span></div>
-    <div class="small ${ok ? 'good' : 'muted'}">${ok ? `Bénéfice net : +${fmt(x.earned - x.price)} aUEC` : `Encore ${fmt(x.price - x.earned)} aUEC pour le rentabiliser`}</div>
+    ${ok ? null : html`<div class="small muted">Encore ${fmt(x.price - x.earned)} aUEC pour le rentabiliser</div>`}
   </div>`;
 }
 function MyFleet({ focus }) {

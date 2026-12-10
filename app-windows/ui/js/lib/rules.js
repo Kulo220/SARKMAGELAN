@@ -1,7 +1,7 @@
 // Règles de l'orga, identiques à celles du site : périodes, objectifs, grades, flotte, locations.
 // Les fonctions lisent les signaux : appelées dans un composant, l'affichage suit les changements.
 import { data, user, pseudo } from './store.js';
-import { localDate, daysAgo, specById, levelFor } from './util.js';
+import { localDate, daysAgo, specById, levelFor, fmt, fmtPct } from './util.js';
 
 const uid = () => user.value?.id;
 export const sum = (arr) => arr.reduce((s, g) => s + Number(g.amount), 0);
@@ -123,6 +123,8 @@ export function roiOf(r) {
   const price = Number(r.price) || 0;
   return { earned, price, pct: price ? (earned / price) * 100 : null, tasks: data.gains.value.filter((g) => g.fleet_id === r.id).length };
 }
+/** « 64 % rentabilisé », puis « bénéfice de 120 000 aUEC » une fois le prix payé remboursé */
+export const roiText = (earned, price) => (earned >= price ? `bénéfice de ${fmt(earned - price)} aUEC` : `${fmtPct((earned / price) * 100)} rentabilisé`);
 /** location entre membres en cours sur un vaisseau de la flotte */
 export const activeRentalOf = (fleetId) => data.rentals.value.find((r) => r.fleet_id === fleetId && r.status === 'active' && new Date(r.ends_at) > new Date());
 export function timeLeft(iso) {

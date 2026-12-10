@@ -13,8 +13,8 @@ import { sb, reloadSoon, sessionLive } from './db.js';
 import { saveQuick, lastTarget } from './gains.js';
 import { run, flush as flushOutbox, refreshPending, pendingOps } from './outbox.js';
 import { sync, pending, sessionStats, autoStartForGame, bootSync, resetSync } from './logsync.js';
-import { gainTargets, isCount, nextEvent, inGame } from './rules.js';
-import { SPECIALTIES, fmt, durMs, localDate } from './util.js';
+import { gainTargets, isCount, nextEvent, inGame, gainShipOptions, roiOf, roiText } from './rules.js';
+import { SPECIALTIES, fmt, durMs, localDate, store } from './util.js';
 
 export const prefs = signal({}); // réglages et état de l'appli (version, mises à jour, raccourcis…)
 export const game = signal({ running: false, since: null });
@@ -214,6 +214,14 @@ function nextSessionText() {
   const when = d.getTime() <= Date.now() ? 'en cours' : d.toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return `Prochaine session : ${ev.title} — ${when}`;
 }
+/** vaisseaux proposés dans la saisie rapide, avec leur rentabilité */
+function quickShips() {
+  const { own, rented } = gainShipOptions();
+  return [
+    ...own.map((o) => { const x = roiOf(o.row); return { value: o.value, label: `${o.label}${x.price ? ` · ${roiText(x.earned, x.price)}` : ''}` }; }),
+    ...rented.map((o) => ({ value: o.value, label: o.label })),
+  ];
+}
 let pushTimer = null;
 function wireEffects() {
   effect(() => {
@@ -226,6 +234,8 @@ function wireEffects() {
       pending: pending.value.map((p) => ({ id: p.id, name: p.name, at: p.at, started: p.started, activity: p.activity, ocr: p.ocr || null })),
       activities: SPECIALTIES.map((x) => ({ id: x.id, label: x.label, icon: x.icon })),
       targets: quickTargets(),
+      ships: quickShips(),
+      lastShip: store.raw('gain-ship', ''),
     };
     const tray = { pseudo: pseudo(uid()), balance: Number(me.value.balance ?? NaN), next: nextSessionText(), sync: syncState() };
     const overlay = { ...live(), pending: pending.value.length };

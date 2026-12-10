@@ -1,24 +1,24 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612091906';
-import * as adminMod from './admin.js?v=202612091906';
-import * as sessionsMod from './sessions.js?v=202612091906';
-import * as statsMod from './stats.js?v=202612091906';
-import * as tradeMod from './trade.js?v=202612091906';
-import * as appshellMod from './appshell.js?v=202612091906';
-import * as deskappMod from './deskapp.js?v=202612091906';
-import * as tipsMod from './tips.js?v=202612091906';
-import * as piesMod from './piecharts.js?v=202612091906';
-import * as desktopMod from './desktop.js?v=202612091906';
-import * as patchMod from './patchnotes.js?v=202612091906';
-import * as notifyMod from './notify.js?v=202612091906';
-import * as profilesMod from './profiles.js?v=202612091906';
-import * as treasuryMod from './treasury.js?v=202612091906';
-import * as payoutMod from './payout.js?v=202612091906';
-import * as logsyncMod from './logsync.js?v=202612091906';
-import { GUIDES } from './guides.js?v=202612091906';
-import { openEquipment } from './equipment.js?v=202612091906';
-import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612091906';
-import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612091906';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GROUP_NAME, LOGIN_DOMAIN } from './config.js?v=202612100710';
+import * as adminMod from './admin.js?v=202612100710';
+import * as sessionsMod from './sessions.js?v=202612100710';
+import * as statsMod from './stats.js?v=202612100710';
+import * as tradeMod from './trade.js?v=202612100710';
+import * as appshellMod from './appshell.js?v=202612100710';
+import * as deskappMod from './deskapp.js?v=202612100710';
+import * as tipsMod from './tips.js?v=202612100710';
+import * as piesMod from './piecharts.js?v=202612100710';
+import * as desktopMod from './desktop.js?v=202612100710';
+import * as patchMod from './patchnotes.js?v=202612100710';
+import * as notifyMod from './notify.js?v=202612100710';
+import * as profilesMod from './profiles.js?v=202612100710';
+import * as treasuryMod from './treasury.js?v=202612100710';
+import * as payoutMod from './payout.js?v=202612100710';
+import * as logsyncMod from './logsync.js?v=202612100710';
+import { GUIDES } from './guides.js?v=202612100710';
+import { openEquipment } from './equipment.js?v=202612100710';
+import { loadShips, filterShips, shipFacets, priceOf, RENT_DAYS } from './ships.js?v=202612100710';
+import { openMining, openSalvage, ensureMiningModel, oresRanked, oreById, refiningPlan, miningSystems, setCalcHooks } from './mining.js?v=202612100710';
 
 // « Se souvenir de moi » : session gardée dans le navigateur (connexion automatique), sinon le temps de l'onglet
 const remembered = () => { try { return localStorage.getItem('sark-remember') !== '0'; } catch { return true; } };
@@ -1147,8 +1147,8 @@ $('#gain-form').addEventListener('submit', async (e) => {
   $('#gain-missions').value = '1';
   updateGainHint();
   const usedShip = row.fleet_id && (state.fleet || []).find((r) => r.id === row.fleet_id);
-  const roiNow = usedShip && Number(usedShip.price) ? ((fleetEarned(usedShip.id) + amount) / Number(usedShip.price)) * 100 : null;
-  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)}${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${roiNow != null ? ` · ${usedShip.ship_name} rentabilisé à ${fmtPct(roiNow)}${roiNow >= 100 ? ' 🎉' : ''}` : ''}${warn}`, !!warn);
+  const earnedNow = usedShip && Number(usedShip.price) ? fleetEarned(usedShip.id) + amount : null;
+  toast(`+${fmt(amount)} aUEC ${personal ? 'perso ' : ''}pour ${pseudo(row.player_id)}${row.missions ? ` · ${row.missions} mission${row.missions > 1 ? 's' : ''}` : ''} 💰${earnedNow != null ? ` · ${usedShip.ship_name} : ${roiText(earnedNow, Number(usedShip.price))}${earnedNow >= Number(usedShip.price) ? ' 🎉' : ''}` : ''}${warn}`, !!warn);
   await loadAll();
 });
 
@@ -2624,18 +2624,21 @@ function roiOf(r) {
   return { earned, price, pct: price ? (earned / price) * 100 : null, tasks: state.gains.filter((g) => g.fleet_id === r.id).length };
 }
 const fmtPct = (p) => `${(p >= 100 ? Math.floor(p) : Math.round(p * 10) / 10).toLocaleString('fr-FR')} %`;
+/** « 64 % rentabilisé », puis « bénéfice de 120 000 aUEC » une fois le prix payé remboursé */
+const roiText = (earned, price) => (earned >= price ? `bénéfice de ${fmt(earned - price)} aUEC` : `${fmtPct((earned / price) * 100)} rentabilisé`);
 /** Barre + texte de rentabilité d'un vaisseau */
 function roiBlock(r, { mine = false } = {}) {
   const x = roiOf(r);
   if (!x.price) {
     return `<div class="roi muted small">${x.earned ? `${fmt(x.earned)} aUEC gagnés · ` : ''}${mine ? '<button type="button" class="link small roi-set" data-fleet-price="' + r.id + '">💰 Indiquer le prix payé</button> pour voir la rentabilité' : 'prix payé non indiqué'}</div>`;
   }
-  const ok = x.pct >= 100;
+  const ok = x.earned >= x.price;
+  // rentabilisé : le pourcentage laisse la place au bénéfice
   return `<div class="roi ${ok ? 'paid' : ''}">
-      <div class="roi-head"><span>${ok ? '✅ Rentabilisé' : '📈 Rentabilité'} <b>${fmtPct(x.pct)}</b></span>
-        <span class="muted small">${fmt(x.earned)} / ${fmt(x.price)} aUEC${mine ? ` <button type="button" class="link small roi-set" data-fleet-price="${r.id}" title="Modifier le prix payé">✎</button>` : ''}</span></div>
+      <div class="roi-head"><span>${ok ? `✅ Bénéfice de <b>${fmt(x.earned - x.price)} aUEC</b>` : `📈 Rentabilité <b>${fmtPct(x.pct)}</b>`}</span>
+        <span class="muted small">${ok ? `prix payé ${fmt(x.price)} aUEC remboursé` : `${fmt(x.earned)} / ${fmt(x.price)} aUEC`}${mine ? ` <button type="button" class="link small roi-set" data-fleet-price="${r.id}" title="Modifier le prix payé">✎</button>` : ''}</span></div>
       <div class="roi-bar"><span style="width:${Math.min(100, x.pct)}%"></span></div>
-      ${ok ? `<div class="good small">Bénéfice net : +${fmt(x.earned - x.price)} aUEC</div>` : `<div class="muted small">Encore ${fmt(x.price - x.earned)} aUEC pour le rentabiliser</div>`}
+      ${ok ? '' : `<div class="muted small">Encore ${fmt(x.price - x.earned)} aUEC pour le rentabiliser</div>`}
     </div>`;
 }
 function renderGainShips() {
@@ -2651,7 +2654,7 @@ function renderGainShips() {
     const x = roiOf(r);
     seen[r.ship_name] = (seen[r.ship_name] || 0) + 1;
     const nb = total[r.ship_name] > 1 ? ` n°${seen[r.ship_name]}` : '';
-    return `<option value="${r.id}">${esc(r.ship_name)}${nb}${r.rental_end ? ' (loué)' : ''}${x.pct != null ? ` · ${fmtPct(x.pct)} rentabilisé` : ''}</option>`;
+    return `<option value="${r.id}">${esc(r.ship_name)}${nb}${r.rental_end ? ' (loué)' : ''}${x.price ? ` · ${roiText(x.earned, x.price)}` : ''}</option>`;
   }).join('') + rented.map((r) => `<option value="r${r.id}">🔑 ${esc(r.ship_name)} de ${esc(pseudo(r.owner_id))}${r.mode === 'share' ? ` (${r.share_pct} % pour lui)` : ''}</option>`).join('');
   sel.value = mine.some((r) => String(r.id) === cur) || rented.some((r) => `r${r.id}` === cur) ? cur : '';
 }

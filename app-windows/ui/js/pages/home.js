@@ -8,8 +8,7 @@ import { reloadSoon } from '../lib/db.js';
 import { run } from '../lib/outbox.js';
 import {
   sum, totalsByPlayer, gainsForPeriod, PERIODS, goalById, currentSeasonStart, isCount, forcedActivity, gainTargets,
-  gainShipOptions, roiOf, myPendingDonations, taskSuggestions,
-} from '../lib/rules.js';
+  gainShipOptions, roiOf, myPendingDonations, taskSuggestions, roiText } from '../lib/rules.js';
 import { submitGain, lastTarget } from '../lib/gains.js';
 import {
   fmt, fmtShort, fmtPct, localDate, daysAgo, nowHHMM, hhmm, minutesBetween, fmtDuration, parseAmount, ACTIVITIES, SPECIALTIES, timeAgo, store, cap,
@@ -214,7 +213,7 @@ function GainForm() {
     ${hasShips ? html`<label class="f"><span>Vaisseau utilisé <small>(pour sa rentabilité)</small></span>
       <select value=${validShip} onChange=${(e) => setShip(e.currentTarget.value)}>
         <option value="">— Aucun (à pied, vaisseau d'un autre…) —</option>
-        ${ships.own.map((o) => { const x = roiOf(o.row); return html`<option key=${o.value} value=${o.value}>${o.label}${x.pct != null ? ` · ${fmtPct(x.pct)} rentabilisé` : ''}</option>`; })}
+        ${ships.own.map((o) => { const x = roiOf(o.row); return html`<option key=${o.value} value=${o.value}>${o.label}${x.price ? ` · ${roiText(x.earned, x.price)}` : ''}</option>`; })}
         ${ships.rented.map((o) => html`<option key=${o.value} value=${o.value}>${o.label}</option>`)}
       </select></label>` : null}
     <label class="f">Pour qui ?
